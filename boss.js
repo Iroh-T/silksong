@@ -117,6 +117,11 @@ function tryDamageBoss(dmg, sourcePlayer) {
         boss.flashTimer = 15; 
         boss.attackDir = boss.x < (sourcePlayer ? sourcePlayer.x : ARENA_W/2) ? 1 : -1;
         playSound('parry');
+        if (typeof spawnImpactParticles === 'function') {
+            spawnImpactParticles(boss.x + boss.width / 2, boss.y + boss.height / 2, {
+                count: 16, color: '#fde047', coreColor: '#ffffff', speed: 7, dirY: -2, kind: 'spark'
+            });
+        }
         return true; 
     }
 
@@ -153,6 +158,21 @@ function tryDamageBoss(dmg, sourcePlayer) {
     boss.hp = Math.max(0, Math.round((boss.hp - finalDmg) * 100) / 100);
     boss.invuln = 10;
     playSound('hitBoss');
+    if (typeof spawnImpactParticles === 'function') {
+        let bx = boss.x + boss.width / 2;
+        let by = boss.y + boss.height / 2;
+        let knockDir = sourcePlayer ? (bx >= sourcePlayer.x ? 1 : -1) : 1;
+        let hitCol = (sourcePlayer && sourcePlayer.color) ? sourcePlayer.color : '#38bdf8';
+        spawnImpactParticles(bx, by, {
+            count: 14, color: hitCol, coreColor: '#ffffff', dirX: knockDir * 3.2, dirY: -2.0, speed: 5.8, kind: 'spark'
+        });
+        spawnImpactParticles(bx, by, {
+            count: 6, color: secretMode ? '#a855f7' : '#ef4444', coreColor: '#f8fafc', dirX: knockDir * 2.2, dirY: -2.5, speed: 4.0, kind: 'droplet', glow: false
+        });
+        if (typeof spawnSurfaceDecal === 'function') {
+            spawnSurfaceDecal(bx, by + 20, 'slash', { radius: 28, color: hitCol });
+        }
+    }
     if (sourcePlayer) recordHit(sourcePlayer);
     checkPhaseTransition();
     freezeFrames = 5;

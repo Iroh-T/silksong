@@ -319,6 +319,14 @@ function takeDamage(p, amount, isBleed = false, isStaminaBleed = false, bypassIn
             p.invuln = 60; 
             if (secretMode) p.voidDamageTimer = 45;
         }
+        if (amount > 0 && typeof spawnImpactParticles === 'function') {
+            spawnImpactParticles(p.x + p.width / 2, p.y + p.height / 2, {
+                count: 14, color: p.color || '#ef4444', coreColor: '#ffffff', speed: 5.5, dirY: -2.4, kind: 'spark'
+            });
+            spawnImpactParticles(p.x + p.width / 2, p.y + p.height / 2, {
+                count: 6, color: '#ef4444', coreColor: '#fecaca', speed: 3.8, dirY: -2.0, kind: 'droplet', glow: false
+            });
+        }
 
         // «Шипы Ярости» (Предмет на знак): урон врагам при получении удара
         if (p.hasRageThorns && amount > 0 && typeof triggerRageThornsBurst === 'function') {
@@ -2905,7 +2913,26 @@ function updatePlayers() {
                 }
                 if (p.jumpBufferTimer > 0) p.jumpBufferTimer--;
 
-                if (p.attackCooldown > 0) p.attackCooldown--; if (p.attackTimer > 0) p.attackTimer--;
+                if (p.attackCooldown > 0) p.attackCooldown--;
+                if (p.attackTimer > 0) {
+                    if (!p._attackVfxDone) {
+                        p._attackVfxDone = true;
+                        let sx = p.x + p.width / 2 + (p.attackType === 'UP' || p.attackType === 'DOWN' ? 0 : (p.facingRight ? 36 : -36));
+                        let sy = p.y + p.height / 2 + (p.attackType === 'DOWN' ? 30 : (p.attackType === 'UP' ? -30 : 4));
+                        let atkCol = (p.type === 'FIRE' || p.type === 'FIRE_HALBERD') ? '#fb923c' : (p.type === 'EARTH' ? '#4ade80' : (p.type === 'AIR' ? '#fde047' : (p.stance === 'DEMON' ? '#c084fc' : '#38bdf8')));
+                        if (typeof spawnSurfaceDecal === 'function') {
+                            spawnSurfaceDecal(sx, sy, 'slash', { radius: 26, color: atkCol, maxDist: 42 });
+                        }
+                        if (typeof spawnImpactParticles === 'function') {
+                            spawnImpactParticles(sx, sy, {
+                                count: 6, color: atkCol, coreColor: '#ffffff', dirX: p.facingRight ? 2.4 : -2.4, dirY: -1.2, speed: 3.6, size: 2.0, kind: 'spark'
+                            });
+                        }
+                    }
+                    p.attackTimer--;
+                } else {
+                    p._attackVfxDone = false;
+                }
 
                 // Water Rope: Concentration in air & Rope Riding
                 if (p.type === 'WATER_ROPE') {

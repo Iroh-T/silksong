@@ -2002,6 +2002,11 @@ function updateTutorial() {
 function update() {
     if (gameState !== "PLAYING") return;
 
+    // v91.0: Update physics impact particles & cooling surface decals (Story + Arena)
+    if (typeof updateGfxVfx === 'function') {
+        updateGfxVfx();
+    }
+
     // Story Mode: Campaign update loop
     if (window.isStoryMode && typeof updateStoryMode === 'function') {
         updateStoryMode();
@@ -2945,12 +2950,16 @@ function drawBackground() {
         ctx.restore();
     }
 
-    ctx.fillStyle = secretMode ? "#000" : "#22110a"; 
+    let arenaFloorPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, secretMode ? 'obsidianWall' : 'arenaStone') : null;
+    ctx.fillStyle = arenaFloorPat || (secretMode ? "#000" : "#22110a"); 
+    ctx.fillRect(0, FLOOR, ARENA_W, ARENA_H > FLOOR ? ARENA_H : 2000);
+    // Subtle dark atmospheric tint over stone texture + chiseled rim highlight
+    ctx.fillStyle = secretMode ? "rgba(10, 4, 20, 0.55)" : "rgba(28, 14, 8, 0.38)";
     ctx.fillRect(0, FLOOR, ARENA_W, ARENA_H > FLOOR ? ARENA_H : 2000);
 
     if (!boss.state.startsWith("L_CLIMB") && boss.phase !== 2.5) {
-        ctx.strokeStyle = secretMode ? "#2a1538" : "#111"; 
-        ctx.lineWidth = 4; ctx.beginPath(); 
+        ctx.strokeStyle = secretMode ? "#4c1d95" : "#475569"; 
+        ctx.lineWidth = 3; ctx.beginPath(); 
         ctx.moveTo(0, FLOOR); ctx.lineTo(ARENA_W, FLOOR);
         ctx.stroke();
 
@@ -4833,6 +4842,10 @@ function draw() {
     
     // 1. World Events rendering (in world coordinates)
     drawWorldEvents();
+
+    // 1b. v91.0: Persistent Attack/Explosion Decals & Physics Impact Particles
+    if (typeof drawGfxDecals === 'function') drawGfxDecals(ctx);
+    if (typeof drawGfxParticles === 'function') drawGfxParticles(ctx);
 
     // 2. Dome arena masking (in world coordinates)
     if (window.isFireBossMode && typeof maskOutsideFireDome === 'function') {

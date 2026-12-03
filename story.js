@@ -4115,11 +4115,14 @@ function drawStoryMode() {
     // 4. Distant Fir/Pine Trees ("Елки") Silhouette with 3D Depth & Horizon Mist
     drawForestFirTrees(camX, camY);
 
-    // 5. Render 3-Tier World Geometry:
+    // 5. Render 3-Tier World Geometry (v91.0 High-Res Procedural Textures):
     // 5a. Middle Tier Ground (X: 0..3820, Y: 350..490)
-    ctx.fillStyle = "#070b14";
+    let forestFloorPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, 'mossStone') : null;
+    ctx.fillStyle = forestFloorPat || "#070b14";
     ctx.fillRect(0, STORY_CONFIG.FLOOR, 3820, 130);
-    ctx.strokeStyle = "#15803d";
+    ctx.fillStyle = "rgba(4, 8, 16, 0.32)";
+    ctx.fillRect(0, STORY_CONFIG.FLOOR, 3820, 130);
+    ctx.strokeStyle = "#22c55e";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(0, STORY_CONFIG.FLOOR);
@@ -4127,7 +4130,8 @@ function drawStoryMode() {
     ctx.stroke();
 
     // Left Wall of Floor 1 (X = -42..0, Y = 0..398)
-    ctx.fillStyle = "#0f172a";
+    let wallPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, 'obsidianWall') : null;
+    ctx.fillStyle = wallPat || "#0f172a";
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 2;
     ctx.fillRect(-42, 0, 42, 398);
@@ -4141,6 +4145,11 @@ function drawStoryMode() {
 
     // 5d. Left Cliff Shaft & Lower Underground Tier (Floor 3: X = -480..3200, Y = 850)
     drawStoryUndergroundTier();
+
+    // 5d-2. v91.0 Persistent Attack & Explosion Decals (scorch craters, cracks & slash scars on world surfaces)
+    if (typeof drawGfxDecals === 'function') {
+        drawGfxDecals(ctx);
+    }
 
     // 5e. Guardian Vine Barrier (X = 3380, Y = -25..350) - Blocks path to Bench 1 until Guardian defeated + 2s
     drawStoryGuardianVineBarrier();
@@ -4247,6 +4256,11 @@ function drawStoryMode() {
 
     // 11c. Ambient Bioluminescent Fireflies & Forest Spores (Peaceful drifting motes)
     drawStoryAmbientParticles(camX, camY);
+
+    // 11d. v91.0 Physics Impact Particles (bouncing sparks, chips & embers)
+    if (typeof drawGfxParticles === 'function') {
+        drawGfxParticles(ctx);
+    }
 
     // 12. Lightning Strike VFX
     if (storyState.step === 'LIGHTNING' && storyState.lightningTimer > 0) {
@@ -5000,23 +5014,29 @@ function drawStoryMossyPlatformsAndRoof() {
     if (!platforms) return;
     ctx.save();
     let now = Date.now();
+    let mossPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, 'mossStone') : null;
+    let rockPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, 'rockSlate') : null;
     for (let plat of platforms) {
         if (!plat.mossy) continue;
+        if (plat.isRoom3 || plat.isRoom4 || plat.isRoom5) continue;
 
         if (plat.w < 200) {
-            // --- FLOATING SOLID MOSSY ROCK LEDGES (Natural stone slabs, NO table legs!) ---
-            // 1. Chiseled dark ancient slate rock body
-            let rGrad = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + plat.h);
-            rGrad.addColorStop(0, "#131f2b");
-            rGrad.addColorStop(0.5, "#0b121c");
-            rGrad.addColorStop(1, "#05080e");
-            ctx.fillStyle = rGrad;
+            // --- FLOATING SOLID MOSSY ROCK LEDGES (High-Res Layered Slate Texture) ---
+            ctx.fillStyle = mossPat || "#131f2b";
             ctx.beginPath();
             ctx.roundRect(plat.x, plat.y + 4, plat.w, plat.h - 4, [0, 0, 8, 8]);
             ctx.fill();
 
+            // Subtle underside depth shadow
+            let rGrad = ctx.createLinearGradient(plat.x, plat.y + 4, plat.x, plat.y + plat.h);
+            rGrad.addColorStop(0, "rgba(255, 255, 255, 0.06)");
+            rGrad.addColorStop(0.55, "rgba(0, 0, 0, 0.12)");
+            rGrad.addColorStop(1, "rgba(2, 6, 14, 0.65)");
+            ctx.fillStyle = rGrad;
+            ctx.fill();
+
             // Slate stone edge outline
-            ctx.strokeStyle = "rgba(45, 68, 92, 0.55)";
+            ctx.strokeStyle = "rgba(100, 140, 180, 0.45)";
             ctx.lineWidth = 1.2;
             ctx.stroke();
 
@@ -5046,11 +5066,13 @@ function drawStoryMossyPlatformsAndRoof() {
                 ctx.fill();
             }
         } else {
-            // --- WIDE CAVERN CEILINGS & FLOORS (Thick solid earth & rock) ---
-            ctx.fillStyle = "#070c16";
+            // --- WIDE CAVERN CEILINGS & FLOORS (High-Res Layered Rock Texture) ---
+            ctx.fillStyle = rockPat || "#070c16";
             ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-            ctx.strokeStyle = "#1e293b";
-            ctx.lineWidth = 2;
+            ctx.fillStyle = "rgba(4, 8, 16, 0.28)";
+            ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 1.8;
             ctx.strokeRect(plat.x, plat.y, plat.w, plat.h);
 
             // Emerald grass turf along the surface
@@ -8096,6 +8118,8 @@ function drawStoryMireWorld() {
     // =========================================================================
     // 2. SOLID PLATFORMS & LEDGES RENDERING (Clean, Visible, Never Invisible!)
     // =========================================================================
+    let mireWallPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, 'obsidianWall') : null;
+    let mireRockPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, storyState.currentRoom === 5 ? 'arenaStone' : 'rockSlate') : null;
     for (let plat of platforms) {
         if (storyState.currentRoom === 3 && !plat.isRoom3) continue;
         if (storyState.currentRoom === 4 && !plat.isRoom4) continue;
@@ -8116,18 +8140,18 @@ function drawStoryMireWorld() {
         }
 
         if (plat.isWall) {
-            ctx.fillStyle = "#060c18";
+            ctx.fillStyle = mireWallPat || "#060c18";
             ctx.fillRect(plat.x, plat.y, pw, ph);
-            ctx.strokeStyle = "#17253d";
+            ctx.strokeStyle = "#334155";
             ctx.lineWidth = 2.0;
             ctx.strokeRect(plat.x, plat.y, pw, ph);
             continue;
         }
 
         if (plat.isCeiling) {
-            ctx.fillStyle = "#070e1b";
+            ctx.fillStyle = mireWallPat || "#070e1b";
             ctx.fillRect(plat.x, plat.y, pw, ph);
-            ctx.strokeStyle = "#1b2a42";
+            ctx.strokeStyle = "#263854";
             ctx.lineWidth = 2.0;
             ctx.strokeRect(plat.x, plat.y, pw, ph);
             ctx.fillStyle = "#0b162a";
@@ -8143,11 +8167,13 @@ function drawStoryMireWorld() {
             continue;
         }
 
-        // Rich Chiseled Stone Body (Silksong Obsidian & Deep Slate with clear contrast!)
+        // Rich High-Res Chiseled Stone Body (Silksong Obsidian & Deep Slate!)
+        ctx.fillStyle = mireRockPat || "#182638";
+        ctx.fillRect(plat.x, plat.y + 2, pw, ph - 2);
         let platGrad = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + ph);
-        platGrad.addColorStop(0, "#23354d");
-        platGrad.addColorStop(0.25, "#182638");
-        platGrad.addColorStop(1, "#0c1420");
+        platGrad.addColorStop(0, "rgba(56, 189, 248, 0.08)");
+        platGrad.addColorStop(0.5, "rgba(0, 0, 0, 0.12)");
+        platGrad.addColorStop(1, "rgba(4, 8, 16, 0.62)");
         ctx.fillStyle = platGrad;
         ctx.fillRect(plat.x, plat.y + 2, pw, ph - 2);
 
