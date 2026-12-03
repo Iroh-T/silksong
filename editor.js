@@ -68,13 +68,16 @@
     };
 
     // =========================================================================
-    // 1. CREATOR CHECK (РЫБА)
+    // 1. CREATOR & CO-DEV CHECK (РЫБА & Ярослав)
     // =========================================================================
     function isCreatorRyba() {
         let cur = '';
         if (typeof getCurrentUser === 'function') cur = getCurrentUser();
         else if (typeof currentUser !== 'undefined') cur = currentUser;
-        return (cur && cur.toLowerCase() === 'рыба') || (typeof isCreatorDevice === 'function' && isCreatorDevice());
+        let low = (cur || '').toLowerCase();
+        let isYaroslav = (typeof isCarrotsUser === 'function' && isCarrotsUser(cur)) ||
+                         low.includes('carrots') || low.includes('ярослав') || low.includes('yaroslav');
+        return (low === 'рыба') || isYaroslav || (typeof isCreatorDevice === 'function' && isCreatorDevice());
     }
 
     // =========================================================================

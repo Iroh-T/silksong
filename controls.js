@@ -135,10 +135,12 @@ window.addEventListener("keydown", e => {
         }
     }
 
-    // In-game Test / Creator hotkeys
+    // In-game Test / Creator hotkeys (РЫБа & Ярослав — without Admin Panel)
     let curU = getCurrentUser() || '';
-    let isCreatorUser = (curU.toLowerCase() === 'рыба' || curU.toLowerCase() === 'admin');
-    if (gameState === "PLAYING" && (testModeUnlocked || window.testModeUnlocked || isCreatorUser)) {
+    let curLow = curU.toLowerCase();
+    let isCreatorUser = (curLow === 'рыба' || curLow === 'admin');
+    let isCoDevYaroslav = (typeof isCarrotsUser === 'function' && isCarrotsUser(curU)) || curLow.includes('carrots') || curLow.includes('ярослав') || curLow.includes('yaroslav');
+    if (gameState === "PLAYING" && (testModeUnlocked || window.testModeUnlocked || isCreatorUser || isCoDevYaroslav)) {
         if (e.key === '7' || code === 'Digit7') {
             if (typeof triggerInGameWorldEvent === 'function') triggerInGameWorldEvent('AIRDROP');
         }
