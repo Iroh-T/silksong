@@ -34,6 +34,13 @@ function applyBadgesToPlayer(p, isP1, targetKey = null) {
     if (p.badges.includes('water_heal_team')) p.hasWaterHealTeam = true;
     if (p.badges.includes('heal_reserve')) { p.hasHealReserve = true; p.healReserveUsed = false; p.healingWithReserve = false; }
     if (p.badges.includes('saver')) p.hasSaverBadge = true;
+    if (p.badges.includes('abyss_shield') || (typeof storyState !== 'undefined' && storyState.mireBadgesCollected)) {
+        p.hasAbyssShield = true;
+        if (p.abyssShieldReady === undefined) p.abyssShieldReady = true;
+    }
+    if (p.badges.includes('rage_thorns') || (typeof storyState !== 'undefined' && storyState.mireBadgesCollected)) {
+        p.hasRageThorns = true;
+    }
     if (p.inputType === 'TOUCH') { p.dmgDealtMod += 0.5; p.isMobile = true; } else { p.isMobile = false; }
 }
 
@@ -54,6 +61,7 @@ function createPlayer(id, type, keysObj, inputType, startX) {
         hasCrackedLife: false, crackedShieldBroken: false, crackedImmuneTimer: 0, hasLuckyCharm: false,
         hasLightAmulet: false, lightAmuletBroken: false, lightAmuletStreak: 0,
         hasWaterHealTeam: false, hasHealReserve: false, healReserveUsed: false, healingWithReserve: false, hasSaverBadge: false,
+        hasAbyssShield: false, abyssShieldReady: true, hasRageThorns: false,
         gooLightAmuletTimer: 0,
         dodgeFlashTimer: 0, crackedBreakFlash: 0,
         dashBurstTimer: 0, dashDir: 0, airDashed: false, fireLungeTimer: 0, fireLungeHit: false,
@@ -67,7 +75,7 @@ function createPlayer(id, type, keysObj, inputType, startX) {
     };
     let isL = (typeof secretMode !== 'undefined' && !!secretMode) || (typeof window !== 'undefined' && !!window.secretMode);
     let isFireDuel = (typeof isFireBossMode !== 'undefined' && !!isFireBossMode) || (typeof window !== 'undefined' && !!window.isFireBossMode);
-    let baseHp = (typeof activeChallenges !== 'undefined' && activeChallenges && activeChallenges.hp3) ? 3 : (isFireDuel ? 8 : (isL ? 8 : 6));
+    let baseHp = (typeof activeChallenges !== 'undefined' && activeChallenges && activeChallenges.hp3) ? 3 : (isFireDuel ? 8 : (isL ? 8 : ((typeof storyState !== 'undefined' && storyState.mireHpShardCollected) ? 6 : (window.isStoryMode ? 5 : 6))));
     if (type === 'WATER') { Object.assign(p, { speed: 5, hp: baseHp, maxHp: baseHp, color: "#3366ff", atkCdBase: 28, atkRange: 95, jumpPowerBase: -12, type: 'WATER', dmgMulti: 1 }); } 
     else if (type === 'EARTH') { Object.assign(p, { speed: 5.6, hp: baseHp, maxHp: baseHp, color: "#33cc33", atkCdBase: 9, atkRange: 65, jumpPowerBase: -12, type: 'EARTH', dmgMulti: 0.75 }); } 
     else if (type === 'AIR') { Object.assign(p, { speed: 5.5, hp: baseHp, maxHp: baseHp, color: "#ffdd00", atkCdBase: 70, atkRange: 80, jumpPowerBase: -13, type: 'AIR', dmgMulti: 1.0 }); } 
@@ -203,6 +211,22 @@ function takeDamage(p, amount, isBleed = false, isStaminaBleed = false, bypassIn
             amount = Math.max(0.5, amount - 0.5);
         }
 
+        // «Щит Бездны» (Предмет на знак): поглощает 1 удар за бой
+        if (p.hasAbyssShield && p.abyssShieldReady && amount > 0 && !isBleed) {
+            p.abyssShieldReady = false;
+            p.invuln = 75;
+            if (typeof playSound === 'function') {
+                playSound('parry');
+                playSound('lightChime');
+            }
+            if (typeof triggerShake === 'function') triggerShake(6, 12);
+            if (typeof voidExplosions !== 'undefined') {
+                voidExplosions.push({ x: p.x + p.width / 2, y: p.y + p.height / 2, timer: 25, isWhite: true, r: 50 });
+            }
+            if (typeof showStoryBanner === 'function') showStoryBanner("🔷 «Щит Бездны» поглотил удар!");
+            return;
+        }
+
         if (p.isDashing && !isBleed) {
             let curU = (p.id === 1) ? getCurrentUser() : getP2User();
             if (curU) unlockAchievement('dash_into_danger', curU);
@@ -295,6 +319,27 @@ function takeDamage(p, amount, isBleed = false, isStaminaBleed = false, bypassIn
             p.invuln = 60; 
             if (secretMode) p.voidDamageTimer = 45;
         }
+
+        // «Шипы Ярости» (Предмет на знак): урон врагам при получении удара
+        if (p.hasRageThorns && amount > 0 && typeof triggerRageThornsBurst === 'function') {
+            triggerRageThornsBurst(p);
+        }
+
+        // Возврат очков исцеления при сбивании хила Мастеру (1 очко, а Земле 2 очка)
+        if (p.isHealing) {
+            if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState.healUnlocked) {
+                let isMaster = (storyState.healMaster === p.type);
+                if (isMaster) {
+                    let refundPts = (p.type === 'EARTH') ? 2 : 1;
+                    sharedHitCount = Math.min(8, (sharedHitCount || 0) + refundPts);
+                    if (sharedHitCount >= 8 && sharedHeals < 3) {
+                        sharedHitCount -= 8;
+                        sharedHeals++;
+                    }
+                    if (typeof playSound === 'function') playSound('lightChime');
+                }
+            }
+        }
         p.isHealing = false; 
         p.isAoEHealing = false; 
         p.isFieryHealing = false; 
@@ -348,14 +393,20 @@ function triggerPlayerPogoBounce(pl, targetY, isSpike = false) {
     let kJump = (pl.keys && (checkKeyInput(pl.keys, 'jump') || pl.keys.jump || isKeyPressed(pl.keys.jump))) ||
                 keys['ArrowUp'] || keys['KeyW'] || keys['Space'] ||
                 (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.jump);
-    // Мощный взлёт: в сюжетном режиме высокий отскок для паркура (-17.5/-15.2), а на боевой арене с низким потолком (350px) комфортный сбалансированный отскок (-13.2/-11.2)
+    // Мощный взлёт: в сюжетном режиме высокий Silksong-отскок для паркура (-20.5/-18.0), а на боевой арене с низким потолком комфортный сбалансированный (-13.2/-11.2)
     let force = (!window.isStoryMode)
         ? (kJump ? -13.2 : -11.2)
-        : (kJump ? -17.5 : -15.2);
+        : (kJump ? -20.5 : -18.0);
 
-    // Дополнительная защита: на боевых аренах ограничиваем силу, если игрок уже близко к потолку
-    if (!window.isStoryMode && pl.y + force < 25) {
-        force = Math.min(-6, -(Math.max(0, pl.y - 25)));
+    // Дополнительная защита: на боевых аренах ограничиваем силу, чтобы персонаж гарантированно оставался в кадре
+    if (!window.isStoryMode) {
+        let safeMinY = (typeof camY !== 'undefined' ? camY : 0) + 38;
+        if (pl.y < safeMinY) pl.y = safeMinY;
+        if (pl.y + force < safeMinY) {
+            let availRise = Math.max(0, pl.y - safeMinY);
+            let safeForce = -Math.min(Math.abs(force), Math.sqrt(2 * 0.48 * availRise));
+            force = Math.min(-2, safeForce);
+        }
     }
 
     pl.vy = force;
@@ -383,7 +434,7 @@ function triggerPlayerPogoBounce(pl, targetY, isSpike = false) {
 
     let hitY = (targetY !== undefined && targetY > -200) ? targetY : (pl.y + pl.height);
     if (typeof clashFlash !== 'undefined') {
-        clashFlash = { x: pl.x + pl.width / 2, y: hitY, timer: 16 };
+        clashFlash = { x: pl.x + pl.width / 2, y: hitY, timer: 14 };
     }
     if (typeof voidExplosions !== 'undefined') {
         voidExplosions.push({ x: pl.x + pl.width / 2, y: hitY, timer: 14, isWhite: true, isOrange: false, r: 32 });
@@ -722,8 +773,12 @@ function updatePlayers() {
             for (let plat of platforms) {
                 if (plat.isWall || plat.isCeiling) continue;
                 if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
-                    if (storyState.currentRoom === 1 && plat.isRoom2) continue;
-                    if (storyState.currentRoom === 2 && plat.isRoom1) continue;
+                    let cr = storyState.currentRoom || 1;
+                    if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
+                    if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
                 }
                 let isJumpThrough = plat.canJumpThrough || (!plat.solid && !plat.isWall && !plat.isCeiling);
                 if (isJumpThrough) {
@@ -755,8 +810,12 @@ function updatePlayers() {
             for (let plat of platforms) {
                 if (plat.canJumpThrough || !plat.solid) continue;
                 if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
-                    if (storyState.currentRoom === 1 && plat.isRoom2) continue;
-                    if (storyState.currentRoom === 2 && plat.isRoom1) continue;
+                    let cr = storyState.currentRoom || 1;
+                    if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
+                    if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
                 }
                 let platH = plat.h || 20;
                 if (p.y >= plat.y + platH - 14 && p.y + p.vy <= plat.y + platH && p.x + p.width > plat.x + 2 && p.x < plat.x + plat.w - 2) {
@@ -1122,7 +1181,7 @@ function updatePlayers() {
 
         let rawHealKey = kHeal;
         if (typeof window !== 'undefined' && window.isStoryMode) {
-            kHeal = (typeof storyState !== 'undefined' && !!storyState.healUnlocked);
+            kHeal = (typeof storyState !== 'undefined' && !!storyState.healUnlocked) && rawHealKey;
 
             // Determine if THIS SPECIFIC PLAYER pressed their own dash input:
             let rawDashKey = kDash;
@@ -1540,7 +1599,7 @@ function updatePlayers() {
             let hitsPerCharge = (typeof getHitsPerHeal === 'function') ? getHitsPerHeal() : 8;
             let healCost = (p.type === 'FIRE' && kUp) ? 1.5 : (p.isAoEHealing ? 1 : 1);
             let pointCost = (p.type === 'FIRE' && kUp) ? Math.round(hitsPerCharge * 1.5) : hitsPerCharge;
-            let canAffordHeal = (typeof window !== 'undefined' && window.isStoryMode) ? false : (isLimited ? (sharedHealPoints >= pointCost) : (sharedHeals >= healCost));
+            let canAffordHeal = (typeof window !== 'undefined' && window.isStoryMode) ? (typeof storyState !== 'undefined' && !!storyState.healUnlocked && sharedHeals >= 1) : (isLimited ? (sharedHealPoints >= pointCost) : (sharedHeals >= healCost));
 
             // Резерв хила: синее деление используется ИСКЛЮЧИТЕЛЬНО для хила (A),
             // только если нет заряда обычного зеленого хила, и только тем, кто экипировал знак!
@@ -1958,6 +2017,58 @@ function updatePlayers() {
                         p.waterDropActive = false;
                         p.waterDrop = null;
                     }
+                } else if (window.isStoryMode && typeof storyState !== 'undefined' && storyState.mireArenaEnemies && storyState.mireArenaEnemies.some(en => en && en.hp > 0 && rectIntersect(dropHitBox, { x: en.x, y: en.y, width: en.w, height: en.h }))) {
+                    let en = storyState.mireArenaEnemies.find(e => e && e.hp > 0 && rectIntersect(dropHitBox, { x: e.x, y: e.y, width: e.w, height: e.h }));
+                    if (en) {
+                        en.hp -= (2.5 + storyBonus);
+                        en.hitTimer = 16;
+                        grantStoryTeamHealHit();
+                        playSound('hitBoss');
+                        playSound('waterSplash');
+                        triggerShake(4, 8);
+                        voidExplosions.push({ x: p.waterDrop.x, y: p.waterDrop.y, timer: 18, isWhite: false, isOrange: false, r: 32 });
+                        p.waterDropActive = false;
+                        p.waterDrop = null;
+                    }
+                } else if (window.isStoryMode && typeof storyState !== 'undefined' && storyState.mireBoss && rectIntersect(dropHitBox, { x: storyState.mireBoss.x, y: storyState.mireBoss.y, width: storyState.mireBoss.w, height: storyState.mireBoss.h })) {
+                    let b = storyState.mireBoss;
+                    b.hp -= (2.0 + storyBonus);
+                    b.hitTimer = 16;
+                    grantStoryTeamHealHit();
+                    playSound('hitBoss');
+                    playSound('waterSplash');
+                    triggerShake(5, 9);
+                    voidExplosions.push({ x: p.waterDrop.x, y: p.waterDrop.y, timer: 20, isWhite: false, isOrange: false, r: 35 });
+                    p.waterDropActive = false;
+                    p.waterDrop = null;
+                } else if (window.isStoryMode && typeof storyState !== 'undefined' && !storyState.mireSecretWallBroken && rectIntersect(dropHitBox, { x: 11220, y: 1720, width: 45, height: 160 })) {
+                    storyState.mireSecretWallHp = (storyState.mireSecretWallHp || 3) - 1;
+                    playSound('rockCrit');
+                    playSound('waterSplash');
+                    triggerShake(4, 8);
+                    if (storyState.mireSecretWallHp <= 0) {
+                        storyState.mireSecretWallBroken = true;
+                        let pSec = platforms.find(pl => pl.isMireSecretWall);
+                        if (pSec) pSec.solid = false;
+                        playSound('groundSlam');
+                        showStoryBanner("💥 Треснувшая стена тайника разрушена!");
+                    }
+                    p.waterDropActive = false;
+                    p.waterDrop = null;
+                } else if (window.isStoryMode && typeof storyState !== 'undefined' && !storyState.mireHpSecretWallBroken && rectIntersect(dropHitBox, { x: 14100, y: 1120, width: 45, height: 180 })) {
+                    storyState.mireHpSecretWallHp = (storyState.mireHpSecretWallHp || 3) - 1;
+                    playSound('rockCrit');
+                    playSound('waterSplash');
+                    triggerShake(4, 8);
+                    if (storyState.mireHpSecretWallHp <= 0) {
+                        storyState.mireHpSecretWallBroken = true;
+                        let pWall = platforms.find(pl => pl.isMireHpSecretWall);
+                        if (pWall) pWall.solid = false;
+                        playSound('groundSlam');
+                        showStoryBanner("💥 Стена тайника разрушена!");
+                    }
+                    p.waterDropActive = false;
+                    p.waterDrop = null;
                 } else if (rectIntersect(dropHitBox, boss) && boss.invuln <= 0) {
                     tryDamageBoss(1.0 + storyBonus, null);
                     playSound('hitBoss');
@@ -1978,6 +2089,14 @@ function updatePlayers() {
                     // Check solid platforms, walls, ceilings
                     let plats = platforms || [];
                     for (let plat of plats) {
+                        if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
+                            let cr = storyState.currentRoom || 1;
+                            if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                            if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                            if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
+                            if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
+                            if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
+                        }
                         let pw = plat.w;
                         let ph = plat.h || 20;
                         if ((plat.solid || plat.isWall || plat.isCeiling || plat.canJumpThrough) &&
@@ -1998,7 +2117,7 @@ function updatePlayers() {
                             dropExpired = true;
                         } else if (p.waterDrop.x >= 4780 && p.waterDrop.x <= 7700 && p.waterDrop.y >= STORY_CONFIG.LOWER_FLOOR && p.waterDrop.y <= STORY_CONFIG.LOWER_FLOOR + 25) {
                             dropExpired = true;
-                        } else if (p.waterDrop.x < -600 || p.waterDrop.x > 10500 || p.waterDrop.y < -600 || p.waterDrop.y > 2300) {
+                        } else if (p.waterDrop.x < -600 || p.waterDrop.x > 19000 || p.waterDrop.y < -600 || p.waterDrop.y > 2600) {
                             dropExpired = true;
                         }
                     }
@@ -2309,6 +2428,22 @@ function updatePlayers() {
                 if (p.parryTimer <= 0) p.isParrying = false;
             } else if (p.isHealing) {
                 p.vx = 0; p.vy = 0; p.healTimer++; 
+
+                // Air Master: непрерывный барьер ветра отталкивает врагов вокруг во время всего хила
+                if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState.healMaster === 'AIR' && p.type === 'AIR') {
+                    if (storyState.mireArenaEnemies) {
+                        for (let en of storyState.mireArenaEnemies) {
+                            let d = Math.hypot(en.x + en.w / 2 - (p.x + p.width / 2), en.y + en.h / 2 - (p.y + p.height / 2));
+                            if (d < 110) en.vx += (en.x > p.x ? 0.8 : -0.8);
+                        }
+                    }
+                    if (storyState.mireBoss) {
+                        let b = storyState.mireBoss;
+                        let d = Math.hypot(b.x + b.w / 2 - (p.x + p.width / 2), b.y + b.h / 2 - (p.y + p.height / 2));
+                        if (d < 110) b.vx += (b.x > p.x ? 0.5 : -0.5);
+                    }
+                }
+
                 let isLimited = (typeof activeChallenges !== 'undefined' && activeChallenges && activeChallenges.limitedHeal);
                 let consumeCompletedHeal = () => {
                     if (p.healingWithReserve) {
@@ -2331,9 +2466,15 @@ function updatePlayers() {
                     let half = Math.floor(120 / 2);
                     let baseAmt = p.type === 'EARTH' ? 2 : (p.type === 'AIR' || p.type === 'STAMINA' ? 2.5 : 3);
                     let amt = baseAmt - 0.75;
-                    if (p.healTimer === half) { p.hp = Math.min(p.maxHp, p.hp + amt); playSound('heal'); if (p.type === 'STAMINA' && !p.isDowned) p.stamina = Math.min(p.maxStamina, p.stamina + 2); }
+                    if (p.healTimer === half) { 
+                        p.hp = Math.min(p.maxHp, p.hp + amt); 
+                        p.healMaskFlashTimer = 30;
+                        playSound('heal'); 
+                        if (p.type === 'STAMINA' && !p.isDowned) p.stamina = Math.min(p.maxStamina, p.stamina + 2); 
+                    }
                     if (p.healTimer >= 120) { 
                         p.hp = Math.min(p.maxHp, p.hp + amt); 
+                        p.healMaskFlashTimer = 30;
                         if (p.type === 'STAMINA' && !p.isDowned) p.stamina = Math.min(p.maxStamina, p.stamina + 2); 
                         if (p.type !== 'FIRE') consumeCompletedHeal(); 
                         if (typeof healsUsedInBattle !== 'undefined') healsUsedInBattle++;
@@ -2374,6 +2515,18 @@ function updatePlayers() {
                     }
                 } else {
                     let targetTime = (p.type === 'WATER' && p.stance === 'DEMON') ? 60 : (p.isAoEHealing ? 240 : p.healFramesTotal);
+                    if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState.healUnlocked) {
+                        let isMaster = (storyState.healMaster === p.type);
+                        let inMireOrWater = (storyState.currentRoom === 3 || storyState.currentRoom === 4 || (p.y > 2300 && p.x > 11000));
+                        let onGround = (p.y >= (p.floorY || 350) - 10 || Math.abs(p.vy) < 0.1);
+                        if (p.type === 'WATER') {
+                            targetTime = isMaster ? (inMireOrWater ? 84 : 108) : (inMireOrWater ? 96 : 120);
+                        } else if (p.type === 'AIR') {
+                            targetTime = isMaster ? 84 : 102;
+                        } else if (p.type === 'EARTH') {
+                            targetTime = isMaster ? (onGround ? 84 : 108) : (onGround ? 96 : 120);
+                        }
+                    }
                     if (p.healTimer >= targetTime) { 
                         // Дистанционно воскрешать союзников завершением хила могут ТОЛЬКО оба героя Воды (WATER и WATER_ROPE)!
                         let didRevive = false;
@@ -2403,6 +2556,40 @@ function updatePlayers() {
                             } 
                             consumeCompletedHeal();
                         } 
+                        else if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState.healUnlocked) {
+                            let isMaster = (storyState.healMaster === p.type);
+                            let healAmt = 2.0;
+                            if (p.type === 'WATER') {
+                                healAmt = isMaster ? 3.0 : 2.5;
+                                if (isMaster && Math.random() < 0.5) {
+                                    for (let pl of players) {
+                                        if (pl !== p && pl.hp > 0 && !pl.isDowned) {
+                                            pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+                                            if (typeof voidExplosions !== 'undefined') {
+                                                voidExplosions.push({ x: pl.x + pl.width / 2, y: pl.y + pl.height / 2, timer: 20, isWhite: true, r: 30 });
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (p.type === 'AIR') {
+                                healAmt = isMaster ? 2.5 : 2.0;
+                                if (storyState.mireArenaEnemies) {
+                                    for (let en of storyState.mireArenaEnemies) {
+                                        if (Math.hypot(en.x + en.w / 2 - (p.x + p.width / 2), en.y + en.h / 2 - (p.y + p.height / 2)) < 130) {
+                                            en.vx += (en.x > p.x ? 5 : -5);
+                                        }
+                                    }
+                                }
+                            } else if (p.type === 'EARTH') {
+                                healAmt = isMaster ? 2.5 : 2.0;
+                            }
+                            p.hp = Math.min(p.maxHp, p.hp + healAmt);
+                            consumeCompletedHeal();
+                            playSound('heal');
+                            if (isMaster && typeof triggerStoryAzureWave === 'function') {
+                                triggerStoryAzureWave(p.x + p.width / 2, p.y + p.height / 2);
+                            }
+                        }
                         else if (p.type === 'WATER') {
                             p.hp = Math.min(p.maxHp, p.hp + 3);
                             consumeCompletedHeal();
@@ -2446,7 +2633,9 @@ function updatePlayers() {
                             playSound('heal');
                         }
                         else { 
-                            let amt = p.type === 'EARTH' ? 2 : (p.type === 'AIR' || p.type === 'STAMINA' ? 2.5 : 3); p.hp = Math.min(p.maxHp, p.hp + amt); 
+                            let amt = p.type === 'EARTH' ? 2 : (p.type === 'AIR' || p.type === 'STAMINA' ? 2.5 : 3); 
+                            p.hp = Math.min(p.maxHp, p.hp + amt); 
+                            p.healMaskFlashTimer = 30;
                             if (p.type === 'STAMINA' && !p.isDowned) p.stamina = Math.min(p.maxStamina, p.stamina + 2); 
                             consumeCompletedHeal();
                         }
@@ -3305,13 +3494,38 @@ function updatePlayers() {
                             }
                         }
 
-                        // --- SILKSONG SPIKE POGO ---
-                        if (typeof STORY_SPIKES !== 'undefined' && swordHitbox && (p.attackType === "DOWN" || p.attackType === "DIVE" || p.attackType === "SUPER_POGO")) {
-                            for (let sp of STORY_SPIKES) {
-                                let spBox = { x: sp.x - 4, y: sp.y - 4, width: sp.w + 8, height: sp.h + 8 };
-                                if (rectIntersect(swordHitbox, spBox)) {
-                                    triggerPlayerPogoBounce(p, sp.y + 4, true);
-                                    break;
+                        // --- SILKSONG SPIKE POGO & MOVING SPIKE BALL POGO ---
+                        if (swordHitbox && (p.attackType === "DOWN" || p.attackType === "DIVE" || p.attackType === "SUPER_POGO")) {
+                            // 1. Static Spike Pits
+                            if (typeof STORY_SPIKES !== 'undefined') {
+                                for (let sp of STORY_SPIKES) {
+                                    let spBox = { x: sp.x - 8, y: sp.y - 10, width: sp.w + 16, height: sp.h + 20 };
+                                    if (rectIntersect(swordHitbox, spBox)) {
+                                        triggerPlayerPogoBounce(p, sp.y + 4, true);
+                                        break;
+                                    }
+                                }
+                            }
+                            // 2. Moving Rail Spike Balls (Room 4)
+                            if (window.isStoryMode && typeof storyState !== 'undefined' && storyState.currentRoom === 4) {
+                                let balls = [
+                                    { x: 15300, y: storyState.mireRailSpikeBall1Y || 1250, r: 24 },
+                                    { x: 14850, y: storyState.mireRailSpikeBall2Y || 1050, r: 24 }
+                                ];
+                                for (let b of balls) {
+                                    let bBox = { x: b.x - b.r - 8, y: b.y - b.r - 8, width: (b.r + 8) * 2, height: (b.r + 8) * 2 };
+                                    if (rectIntersect(swordHitbox, bBox)) {
+                                        triggerPlayerPogoBounce(p, b.y, true);
+                                        if (typeof playSound === 'function') {
+                                            playSound('parry');
+                                            playSound('clash');
+                                        }
+                                        if (typeof triggerShake === 'function') triggerShake(6, 12);
+                                        if (typeof voidExplosions !== 'undefined') {
+                                            voidExplosions.push({ x: b.x, y: b.y, timer: 14, isWhite: true, r: 35 });
+                                        }
+                                        break;
+                                    }
                                 }
                             }
                         }
@@ -3354,8 +3568,12 @@ function updatePlayers() {
             let ph = p.height;
             for (let plat of platforms) {
                 if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
-                    if (storyState.currentRoom === 1 && plat.isRoom2) continue;
-                    if (storyState.currentRoom === 2 && plat.isRoom1) continue;
+                    let cr = storyState.currentRoom || 1;
+                    if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
+                    if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
+                    if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
                 }
 
                 let isJumpThrough = plat.canJumpThrough || (!plat.solid && !plat.isWall && !plat.isCeiling);
@@ -3477,9 +3695,13 @@ function updatePlayers() {
                     p.vy = 0;
                     p.invuln = 60;
                 }
+            } else if (typeof storyState !== 'undefined' && storyState.currentRoom === 5) {
+                if (p.x < 17030) { p.x = 17030; if (p.vx < 0) p.vx = 0; }
+                if (p.x > 17970 - p.width) { p.x = 17970 - p.width; if (p.vx > 0) p.vx = 0; }
             } else {
+                let storyMaxX = Math.max(ARENA_W, 19500);
                 if (p.x < -480) { p.x = -480; if (p.vx < 0) p.vx = 0; }
-                if (p.x > ARENA_W - p.width) { p.x = ARENA_W - p.width; if (p.vx > 0) p.vx = 0; }
+                if (p.x > storyMaxX - p.width) { p.x = storyMaxX - p.width; if (p.vx > 0) p.vx = 0; }
                 // In Story Mode exploration, falling between tiers (Y: 850 -> 1400 -> 1950) is natural!
                 // Teleport back ONLY happens if player takes fall damage from spikes or an actual out-of-bounds abyss (Y > 2300)
                 let inDropShaft = (p.x >= 2280 && p.x <= 2520 && p.y >= 1920) || 
@@ -3509,9 +3731,33 @@ function updatePlayers() {
             }
         } else {
             let isClimbPhase = boss.state.startsWith("L_CLIMB") || boss.phase === 2.5;
-            let ceilingLimit = isClimbPhase ? -2000 : (secretMode ? Math.max(8, FLOOR - 540) : 8);
-            if (p.y < ceilingLimit) { p.y = ceilingLimit; if (p.vy < 0) p.vy = 0; } 
+            let ceilingLimit = isClimbPhase ? -2000 : (secretMode ? Math.max(35, FLOOR - 540) : 35);
             if (p.x < 0) p.x = 0; if (p.x > ARENA_W - p.width) p.x = ARENA_W - p.width;
+        }
+
+        // v90.0: Custom Map Playtest Hazards & Pogo Handling
+        if (window.isCustomMapTest && window.customHazards && window.customHazards.length > 0) {
+            for (let hz of window.customHazards) {
+                if (p.x + p.width > hz.x && p.x < hz.x + hz.w && p.y + p.height > hz.y && p.y < hz.y + hz.h) {
+                    if (p.vy > 0 && (p.attackTimer > 0) && (p.isDownSlashing || (typeof keys !== 'undefined' && (keys['ArrowDown'] || keys['KeyS'])))) {
+                        // Crisp Pogo Bounce!
+                        p.vy = -10.5;
+                        p.jumps = 0;
+                        p.canAirDash = true;
+                        p.dashCooldown = 0;
+                        p.lastSpikePogoTimer = 14;
+                        if (typeof playSound === 'function') playSound('parry');
+                        if (typeof triggerShake === 'function') triggerShake(4, 6);
+                    } else if (!p.invuln || p.invuln <= 0) {
+                        damagePlayer(1, p, false, true);
+                        p.x = p.lastSafeX || 100;
+                        p.y = (p.lastSafeY || 400) - 10;
+                        p.vx = 0;
+                        p.vy = 0;
+                        p.invuln = 60;
+                    }
+                }
+            }
         }
         if (Math.abs(p.vx) > 0 && (onFloor || onPlatform) && !boss.state.startsWith("CINEMATIC")) applyPhysicsPushToLeaves(p.x + 15, p.y + 25, 1);
         let isGrounded = (onFloor || onPlatform || (!window.isStoryMode && p.y + p.height >= FLOOR - 2));
@@ -3745,6 +3991,367 @@ function drawGnomeHat(p) {
     ctx.restore();
 }
 
+// ==========================================
+// DETAILED VECTOR WEAPON MODELS (Silksong & Hollow Knight Style)
+// ==========================================
+
+// 1. Water Hero's Ancient Needle-Sword (Стальной Игловидный Меч)
+function drawDetailedSword(ctx, x, y, angle, len = 28, isDemon = false) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    let bladeLen = len;
+    let bladeW = 4.8;
+    let guardW = 11;
+    let hiltLen = 7.5;
+    let pommelR = 2.4;
+
+    let edgeGlow   = isDemon ? "#d946ef" : "#38bdf8";
+    let edgeShadow = isDemon ? "#701a75" : "#0284c7";
+    let steelLight = isDemon ? "#475569" : "#f8fafc";
+    let steelMid   = isDemon ? "#334155" : "#cbd5e1";
+    let steelDark  = isDemon ? "#0f172a" : "#475569";
+
+    // 1. Pommel with Embedded Gem
+    ctx.fillStyle = isDemon ? "#a855f7" : "#0284c7";
+    ctx.beginPath();
+    ctx.arc(-hiltLen - 1, 0, pommelR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Gem highlight core
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-hiltLen - 1.5, -0.6, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Leather Wrapped Grip
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-hiltLen, -1.5, hiltLen, 3);
+    // Wire wrap rings
+    ctx.strokeStyle = isDemon ? "#c084fc" : "#94a3b8";
+    ctx.lineWidth = 0.9;
+    for (let gx = -hiltLen + 2; gx < 0; gx += 2) {
+        ctx.beginPath();
+        ctx.moveTo(gx, -1.5);
+        ctx.lineTo(gx - 0.5, 1.5);
+        ctx.stroke();
+    }
+
+    // 3. Forged Crossguard with swept quillons
+    ctx.fillStyle = isDemon ? "#3b0764" : "#1e293b";
+    ctx.strokeStyle = isDemon ? "#c084fc" : "#94a3b8";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -guardW / 2);
+    ctx.quadraticCurveTo(1.5, 0, 0, guardW / 2);
+    ctx.lineTo(2.2, guardW / 2 - 1.5);
+    ctx.quadraticCurveTo(3.2, 0, 2.2, -guardW / 2 + 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Guard runic gem
+    ctx.fillStyle = edgeGlow;
+    ctx.beginPath();
+    ctx.arc(1.5, 0, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Double-beveled 3D Steel Blade
+    // Top reflective facet
+    ctx.fillStyle = steelLight;
+    ctx.beginPath();
+    ctx.moveTo(2.2, 0);
+    ctx.lineTo(2.2, -bladeW / 2);
+    ctx.lineTo(bladeLen - 4, -bladeW * 0.3);
+    ctx.lineTo(bladeLen, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bottom shadow facet
+    ctx.fillStyle = steelDark;
+    ctx.beginPath();
+    ctx.moveTo(2.2, 0);
+    ctx.lineTo(2.2, bladeW / 2);
+    ctx.lineTo(bladeLen - 4, bladeW * 0.3);
+    ctx.lineTo(bladeLen, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Blade ridge line
+    ctx.strokeStyle = steelMid;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // Central Fuller with Runic Shimmer
+    ctx.strokeStyle = edgeGlow;
+    ctx.lineWidth = 1.1;
+    ctx.shadowColor = edgeGlow;
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.moveTo(3.5, 0);
+    ctx.lineTo(bladeLen - 5, 0);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// 2. Earth Hero's Twin Hunting Daggers (Изогнутые боевые клыки)
+function drawDetailedDagger(ctx, x, y, angle, len = 20, glowColor = "#22c55e") {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    let dLen = len;
+    let dW = 4.2;
+    let hiltLen = 6.5;
+
+    // 1. Pommel Ring (Кольцевое навершие)
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-hiltLen - 2, 0, 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 2. Cord-wrapped Hilt
+    ctx.fillStyle = "#14532d";
+    ctx.fillRect(-hiltLen, -1.4, hiltLen, 2.8);
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 0.8;
+    for (let gx = -hiltLen + 2; gx < 0; gx += 2) {
+        ctx.beginPath();
+        ctx.moveTo(gx, -1.4);
+        ctx.lineTo(gx, 1.4);
+        ctx.stroke();
+    }
+
+    // 3. Compact Guard with parrying quillon
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.moveTo(0, -dW - 1);
+    ctx.lineTo(2, -dW * 0.5);
+    ctx.lineTo(2, dW * 0.5);
+    ctx.lineTo(0, dW + 1);
+    ctx.lineTo(-1, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Curved Hunting Blade with spine parrying notch
+    // Spine face (Темная грань обуха с зубцом)
+    ctx.fillStyle = "#15803d";
+    ctx.beginPath();
+    ctx.moveTo(2, -dW * 0.5);
+    ctx.lineTo(dLen * 0.35, -dW * 0.7);
+    ctx.lineTo(dLen * 0.45, -dW * 0.3); // Hook notch
+    ctx.lineTo(dLen * 0.55, -dW * 0.6);
+    ctx.lineTo(dLen, 0);
+    ctx.lineTo(2, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Razor belly face (Светлая острая грань)
+    ctx.fillStyle = "#86efac";
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(2, dW * 0.5);
+    ctx.quadraticCurveTo(dLen * 0.6, dW * 0.85, dLen, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing Razor Edge
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 1.2;
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.moveTo(2, dW * 0.5);
+    ctx.quadraticCurveTo(dLen * 0.6, dW * 0.85, dLen, 0);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// 3. Legendary Dagger of Light (Кинжал Света)
+function drawDetailedLightDagger(ctx, x, y, angle, chargeProg = 1.0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    let dLen = 22 + chargeProg * 6;
+    let dW = 4.8 + chargeProg * 2;
+    let hiltLen = 7;
+
+    // Prismatic Light Halo
+    let pulse = Math.sin(Date.now() * 0.01) * 0.2 + 0.8;
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 12 * pulse;
+
+    // Sacred Hilt of pure light
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-hiltLen, -1.4, hiltLen, 2.8);
+
+    // Radiant Crossguard
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -dW - 2);
+    ctx.lineTo(2.5, 0);
+    ctx.lineTo(0, dW + 2);
+    ctx.stroke();
+
+    // Crystalline Light Blade (Facet 1: White brilliant crystal)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(dLen * 0.3, -dW * 0.6);
+    ctx.lineTo(dLen, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crystalline Light Blade (Facet 2: Cyan prism crystal)
+    ctx.fillStyle = "rgba(186, 230, 253, 0.9)";
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(dLen * 0.3, dW * 0.6);
+    ctx.lineTo(dLen, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brilliant Photon Spine Core
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(1, 0);
+    ctx.lineTo(dLen - 2, 0);
+    ctx.stroke();
+
+    // Orbiting sacred light particles
+    if (chargeProg > 0.3) {
+        ctx.fillStyle = "#ffffff";
+        for (let i = 0; i < 3; i++) {
+            let sparkOff = ((Date.now() * 0.04 + i * 8) % dLen);
+            let sparkY = Math.sin(Date.now() * 0.01 + i) * 3;
+            ctx.beginPath();
+            ctx.arc(sparkOff, sparkY, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    ctx.restore();
+}
+
+// 4. Fire Hero's Ember Rapier (Огненная Рапира)
+function drawDetailedRapier(ctx, x, y, angle, len = 34, isHeat = false) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    let hiltLen = 8;
+    let rLen = len;
+
+    // Swept Pommel
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(-hiltLen - 1, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Grip
+    ctx.fillStyle = "#451a03";
+    ctx.fillRect(-hiltLen, -1.2, hiltLen, 2.4);
+
+    // Swept Bell Guard (Витая чашеобразная гарда)
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(-2, 0, 5.5, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-2, 5.5);
+    ctx.quadraticCurveTo(-hiltLen * 0.6, 6, -hiltLen, 1);
+    ctx.stroke();
+
+    // Slender Stiletto / Rapier Blade (Тонкий граненый клинок)
+    let bladeColor = isHeat ? "#ff4400" : "#f1f5f9";
+    ctx.fillStyle = bladeColor;
+    ctx.beginPath();
+    ctx.moveTo(0, -1.4);
+    ctx.lineTo(rLen, 0);
+    ctx.lineTo(0, 1.4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing core
+    let glow = isHeat ? "#ffaa00" : "#ffffff";
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 1;
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = isHeat ? 8 : 4;
+    ctx.beginPath();
+    ctx.moveTo(1, 0);
+    ctx.lineTo(rLen, 0);
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// 5. Fire Halberd (Алебарда Ярости)
+function drawDetailedHalberd(ctx, x, y, angle, poleLen = 48) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    let tailLen = poleLen * 0.35;
+    let headLen = poleLen * 0.65;
+
+    // Hardwood Ash Shaft
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-tailLen, 0);
+    ctx.lineTo(headLen, 0);
+    ctx.stroke();
+
+    // Steel Collars / Langets
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(headLen - 12, -2, 10, 4);
+    ctx.fillRect(-tailLen + 2, -2, 4, 4);
+
+    // Spear Point (Копейное острие)
+    ctx.fillStyle = "#f1f5f9";
+    ctx.beginPath();
+    ctx.moveTo(headLen, -2);
+    ctx.lineTo(headLen + 14, 0);
+    ctx.lineTo(headLen, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crescent Axe Blade (Секира)
+    ctx.fillStyle = "#ea580c";
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(headLen - 10, -2);
+    ctx.bezierCurveTo(headLen - 8, -12, headLen + 6, -12, headLen + 8, -3);
+    ctx.quadraticCurveTo(headLen, -5, headLen - 10, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Rear Piercing Hook
+    ctx.fillStyle = "#94a3b8";
+    ctx.beginPath();
+    ctx.moveTo(headLen - 8, 2);
+    ctx.lineTo(headLen - 4, 8);
+    ctx.lineTo(headLen - 2, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+}
+
 // --- ARTICULATED STICKMAN HERO SYSTEM (v73) ---
 function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bodyColor) {
     ctx.save();
@@ -3775,32 +4382,10 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.lineTo(handX, handY);
         ctx.stroke();
 
-        // Steel Rapier with guard and burning tip
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(handX, handY);
-        ctx.lineTo(handX + facing * 32, handY);
-        ctx.stroke();
-
-        // Bell guard
-        ctx.strokeStyle = "#ffaa00";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(handX + facing * 2, handY, 4, -Math.PI / 2, Math.PI / 2);
-        ctx.stroke();
-
-        // Gleaming fiery tip
-        ctx.fillStyle = (p.heatBladeTimer > 0) ? "#ff2200" : "#ff8800";
-        ctx.shadowColor = "#ff5500";
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(handX + facing * 32, handY, 3, 0, Math.PI * 2);
-        ctx.fill();
+        drawDetailedRapier(ctx, handX, handY, facing > 0 ? 0 : Math.PI, 34, p.heatBladeTimer > 0);
 
     } else if (p.type === 'AIR') {
         // Air Hero: Кидает ветряные ловушки! Меча у него нет!
-        // Динамичная поза броска руки с закрученной ветряной ловушкой
         let throwAng = -Math.PI * 0.35 + atkProg * Math.PI * 0.65;
         let armReach = 16 + Math.sin(atkProg * Math.PI) * 4;
         let elX = shX + facing * Math.cos(throwAng - 0.2) * (armReach * 0.55);
@@ -3823,7 +4408,6 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.translate(trapX, trapY);
         let spin = Date.now() * 0.02 + atkProg * 8;
         ctx.rotate(spin);
-        // Classic original golden spinning triangle caltrop
         ctx.beginPath();
         ctx.moveTo(0, -9);
         ctx.lineTo(7, 7);
@@ -3840,7 +4424,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.restore();
 
     } else if (p.type === 'EARTH') {
-        // Earth Hero: Она, 2 кинжала, бьет быстро!
+        // Earth Hero: 2 detailed hunting daggers
         let isFirstStrike = atkProg < 0.5;
         let subProg = isFirstStrike ? (atkProg * 2) : ((atkProg - 0.5) * 2);
 
@@ -3854,15 +4438,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.lineTo(h1X, h1Y);
         ctx.stroke();
 
-        // Dagger 1 (Emerald)
-        ctx.strokeStyle = "#33ff55";
-        ctx.lineWidth = 2.5;
-        ctx.shadowColor = "#33ff55";
-        ctx.shadowBlur = 6;
-        ctx.beginPath();
-        ctx.moveTo(h1X, h1Y);
-        ctx.lineTo(h1X + facing * 16, h1Y + Math.sin(ang1) * 10);
-        ctx.stroke();
+        drawDetailedDagger(ctx, h1X, h1Y, facing > 0 ? ang1 : (Math.PI - ang1), 20, "#22c55e");
 
         // Arm 2 (Second dagger follow-up slash)
         let ang2 = 0.5 - (isFirstStrike ? 0 : subProg * 0.9);
@@ -3874,15 +4450,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.lineTo(h2X, h2Y);
         ctx.stroke();
 
-        // Dagger 2 (Jade)
-        ctx.strokeStyle = "#44cc44";
-        ctx.lineWidth = 2.5;
-        ctx.shadowColor = "#44cc44";
-        ctx.shadowBlur = 6;
-        ctx.beginPath();
-        ctx.moveTo(h2X, h2Y);
-        ctx.lineTo(h2X + facing * 16, h2Y + Math.sin(ang2) * 8);
-        ctx.stroke();
+        drawDetailedDagger(ctx, h2X, h2Y, facing > 0 ? ang2 : (Math.PI - ang2), 18, "#4ade80");
 
     } else if (p.type === 'FIRE_HALBERD') {
         // Fire Halberd: Two-handed polearm sweep
@@ -3897,27 +4465,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.lineTo(h2X, h2Y);
         ctx.stroke();
 
-        // Halberd shaft
-        let poleLen = 48;
-        let pTipX = h2X + facing * Math.cos(spinAng) * (poleLen * 0.65);
-        let pTipY = h2Y + Math.sin(spinAng) * (poleLen * 0.65);
-        let pTailX = h2X - facing * Math.cos(spinAng) * (poleLen * 0.35);
-        let pTailY = h2Y - Math.sin(spinAng) * (poleLen * 0.35);
-
-        ctx.strokeStyle = "#854d0e";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(pTailX, pTailY);
-        ctx.lineTo(pTipX, pTipY);
-        ctx.stroke();
-
-        // Axe Head & Spearpoint
-        ctx.fillStyle = "#ffaa00";
-        ctx.shadowColor = "#ff4400";
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(pTipX, pTipY, 4.5, 0, Math.PI * 2);
-        ctx.fill();
+        drawDetailedHalberd(ctx, h2X, h2Y, spinAng, 48);
 
     } else if (p.type === 'WATER_ROPE') {
         // Water Rope: Harpoon Thrust / Cast
@@ -3929,20 +4477,20 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.lineTo(castX, castY);
         ctx.stroke();
 
-        // Harpoon Tip
-        ctx.strokeStyle = "#00f0ff";
-        ctx.lineWidth = 3;
+        // Harpoon Barbed Head
+        ctx.fillStyle = "#00f0ff";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.5;
+        let hTipX = castX + facing * 24;
         ctx.beginPath();
         ctx.moveTo(castX, castY);
-        ctx.lineTo(castX + facing * 24, castY);
+        ctx.lineTo(hTipX, castY);
         ctx.stroke();
-
-        // Harpoon barb
-        ctx.fillStyle = "#00ffff";
         ctx.beginPath();
-        ctx.moveTo(castX + facing * 24, castY);
-        ctx.lineTo(castX + facing * 18, castY - 4);
-        ctx.lineTo(castX + facing * 18, castY + 4);
+        ctx.moveTo(hTipX + facing * 6, castY);
+        ctx.lineTo(hTipX - facing * 4, castY - 4);
+        ctx.lineTo(hTipX - facing * 2, castY);
+        ctx.lineTo(hTipX - facing * 4, castY + 4);
         ctx.closePath();
         ctx.fill();
 
@@ -3959,7 +4507,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
             ctx.lineTo(hX, hY);
             ctx.stroke();
 
-            // Pink curved blade
+            // Pink curved sickle blade
             ctx.strokeStyle = "#ff0088";
             ctx.lineWidth = 3;
             ctx.shadowColor = "#ff0077";
@@ -3976,7 +4524,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
             ctx.lineTo(hX, hY);
             ctx.stroke();
 
-            // Undulating whip line
+            // Undulating energy whip
             ctx.strokeStyle = "#00e5ff";
             ctx.lineWidth = 2.5;
             ctx.beginPath();
@@ -3988,42 +4536,53 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         }
 
     } else {
-        // Water Hero (Default): Sword Slash (Меч)
-        let swingAng = -Math.PI * 0.4 + atkProg * Math.PI * 0.75;
-        let armReach = 14;
-        let elX = shX + facing * Math.cos(swingAng - 0.2) * (armReach * 0.55);
-        let elY = shY + Math.sin(swingAng - 0.2) * (armReach * 0.55);
-        let handX = shX + facing * Math.cos(swingAng) * armReach;
-        let handY = shY + Math.sin(swingAng) * armReach;
+        // Water Hero (Default) or Light Dagger Slash
+        if (p.attackType === "LIGHT") {
+            // Light Dagger Radiant Slash
+            let swingAng = -Math.PI * 0.35 + atkProg * Math.PI * 0.7;
+            let handX = shX + facing * Math.cos(swingAng) * 14;
+            let handY = shY + Math.sin(swingAng) * 14;
+            ctx.beginPath();
+            ctx.moveTo(shX, shY);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
 
-        // Front arm swinging
-        ctx.beginPath();
-        ctx.moveTo(shX, shY);
-        ctx.lineTo(elX, elY);
-        ctx.lineTo(handX, handY);
-        ctx.stroke();
+            let dAng = facing > 0 ? swingAng : (Math.PI - swingAng);
+            drawDetailedLightDagger(ctx, handX, handY, dAng, 1.0);
 
-        // Sword Blade (Стальной меч)
-        let bladeLen = 28;
-        let tipX = handX + facing * Math.cos(swingAng) * bladeLen;
-        let tipY = handY + Math.sin(swingAng) * bladeLen;
+        } else if (p.attackType === "DOWN" || p.attackType === "DIVE" || p.attackType === "SUPER_POGO") {
+            // Downward Pogo / Plunge Attack
+            let handX = shX + facing * 4;
+            let handY = shY + 12 + atkProg * 6;
 
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(handX, handY);
-        ctx.lineTo(tipX, tipY);
-        ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(shX, shY);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
 
-        // Sword Edge Glow (Cyan or Demon Purple)
-        ctx.strokeStyle = (p.type === 'WATER' && p.stance === 'DEMON') ? "#d000ff" : "#00f0ff";
-        ctx.lineWidth = 1.5;
-        ctx.shadowColor = ctx.strokeStyle;
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.moveTo(handX, handY);
-        ctx.lineTo(tipX, tipY);
-        ctx.stroke();
+            // Sword plunged vertically downwards!
+            drawDetailedSword(ctx, handX, handY, Math.PI * 0.5, 30, (p.stance === 'DEMON'));
+
+        } else {
+            // Horizontal / Upward Sword Slash (Меч Воды)
+            let swingAng = -Math.PI * 0.4 + atkProg * Math.PI * 0.75;
+            let armReach = 14;
+            let elX = shX + facing * Math.cos(swingAng - 0.2) * (armReach * 0.55);
+            let elY = shY + Math.sin(swingAng - 0.2) * (armReach * 0.55);
+            let handX = shX + facing * Math.cos(swingAng) * armReach;
+            let handY = shY + Math.sin(swingAng) * armReach;
+
+            // Front arm swinging
+            ctx.beginPath();
+            ctx.moveTo(shX, shY);
+            ctx.lineTo(elX, elY);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
+
+            // Detailed Steel Needle-Sword model
+            let sAng = facing > 0 ? swingAng : (Math.PI - swingAng);
+            drawDetailedSword(ctx, handX, handY, sAng, 30, (p.stance === 'DEMON'));
+        }
     }
 
     ctx.restore();
@@ -4036,6 +4595,11 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
     ctx.lineJoin = "round";
     ctx.strokeStyle = bodyColor;
 
+    let isMoving = (p.onGround || p.y + p.height >= FLOOR - 3) && Math.abs(p.vx) > 0.3;
+    let walkPhase = (p.walkDist || 0) * 0.22;
+    let armSwing = -Math.sin(walkPhase) * 6.5;
+    let breath = Math.sin(Date.now() / 300) * 0.8;
+
     if (p.isDashing) {
         // Ninja dash: arms swept back
         ctx.beginPath();
@@ -4043,6 +4607,29 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
         ctx.lineTo(shX - facing * 10, shY + 5);
         ctx.lineTo(shX - facing * 18, shY + 7);
         ctx.stroke();
+
+        // Weapon trailing behind during dash
+        if (p.type === 'EARTH') {
+            drawDetailedDagger(ctx, shX - facing * 18, shY + 7, facing > 0 ? Math.PI * 0.9 : Math.PI * 0.1, 18, "#22c55e");
+        } else if (p.type !== 'AIR') {
+            let swordAng = facing > 0 ? Math.PI * 0.85 : Math.PI * 0.15;
+            drawDetailedSword(ctx, shX - facing * 18, shY + 7, swordAng, 26, (p.stance === 'DEMON'));
+        }
+
+    } else if (p.lightCharge > 0) {
+        // Charging the Dagger of Light (Кинжал Света)
+        let req = (typeof boss !== 'undefined' && boss && boss.state === "VOID_SINK_STUN") ? 15 : 60;
+        let prog = Math.min(1, p.lightCharge / req);
+        let handX = shX + facing * 8, handY = shY - 10 - prog * 4;
+
+        ctx.beginPath();
+        ctx.moveTo(shX, shY);
+        ctx.lineTo(handX, handY);
+        ctx.stroke();
+
+        let dAng = facing > 0 ? -Math.PI * 0.25 : -Math.PI * 0.75;
+        drawDetailedLightDagger(ctx, handX, handY, dAng, prog);
+
     } else if (p.type === 'FIRE' && p.isParrying) {
         // Parry ready stance: rapier held forward
         let handX = shX + facing * 10, handY = shY;
@@ -4051,43 +4638,77 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
         ctx.lineTo(handX, handY);
         ctx.stroke();
 
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(handX, handY);
-        ctx.lineTo(handX + facing * 24, handY - 8);
-        ctx.stroke();
-    } else if (p.type === 'EARTH' && !p.isDashing) {
-        // Earth Hero: holds 2 daggers in agile combat guard
-        let breath = Math.sin(Date.now() / 300) * 0.8;
+        drawDetailedRapier(ctx, handX, handY, facing > 0 ? -0.15 : Math.PI + 0.15, 32, p.heatBladeTimer > 0);
+
+    } else if (p.type === 'EARTH') {
+        // Earth Hero: holds 2 detailed hunting daggers in agile combat guard
         let h1X = shX + facing * 8, h1Y = shY + 6 + breath;
         let h2X = shX - facing * 5, h2Y = shY + 7 + breath;
         ctx.beginPath(); ctx.moveTo(shX, shY); ctx.lineTo(h1X, h1Y); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(shX, shY); ctx.lineTo(h2X, h2Y); ctx.stroke();
-        // Dagger 1
-        ctx.strokeStyle = "#33ff55"; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.moveTo(h1X, h1Y); ctx.lineTo(h1X + facing * 12, h1Y + 3); ctx.stroke();
-        // Dagger 2
-        ctx.strokeStyle = "#44cc44"; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.moveTo(h2X, h2Y); ctx.lineTo(h2X - facing * 10, h2Y + 4); ctx.stroke();
-    } else if ((p.onGround || p.y + p.height >= FLOOR - 3) && Math.abs(p.vx) > 0.3) {
-        // Running arm swing in natural opposition to stepping legs
-        let walkPhase = (p.walkDist || 0) * 0.22;
-        let armSwing = -Math.sin(walkPhase) * 6.5;
 
+        // Forward dagger (Primary)
+        drawDetailedDagger(ctx, h1X, h1Y, facing > 0 ? 0.35 : Math.PI - 0.35, 18, "#22c55e");
+        // Reverse guard dagger (Secondary)
+        drawDetailedDagger(ctx, h2X, h2Y, facing > 0 ? -Math.PI * 0.75 : -Math.PI * 0.25, 16, "#4ade80");
+
+    } else if (p.type === 'FIRE') {
+        // Fire Hero: holds rapier forward in fencing guard
+        let handX = shX + facing * 8, handY = shY + 6 + (isMoving ? armSwing * 0.6 : breath);
         ctx.beginPath();
         ctx.moveTo(shX, shY);
-        ctx.lineTo(shX + facing * 4 + armSwing, shY + 6);
-        ctx.lineTo(shX + facing * 8 + armSwing * 1.4, shY + 12);
+        ctx.lineTo(handX, handY);
         ctx.stroke();
+
+        let rAng = facing > 0 ? (0.2 + (isMoving ? armSwing * 0.03 : 0)) : (Math.PI - 0.2 - (isMoving ? armSwing * 0.03 : 0));
+        drawDetailedRapier(ctx, handX, handY, rAng, 30, p.heatBladeTimer > 0);
+
+    } else if (p.type === 'FIRE_HALBERD') {
+        // Fire Halberd: holds polearm upright across shoulder
+        let handX = shX + facing * 7, handY = shY + 6 + (isMoving ? armSwing * 0.6 : breath);
+        ctx.beginPath();
+        ctx.moveTo(shX, shY);
+        ctx.lineTo(handX, handY);
+        ctx.stroke();
+
+        let hAng = facing > 0 ? -0.55 : Math.PI + 0.55;
+        drawDetailedHalberd(ctx, handX, handY, hAng, 42);
+
+    } else if (p.type === 'AIR') {
+        // Air Hero: ninja posture with empty hand ready to throw traps
+        let handX = shX + facing * 6, handY = shY + 8 + (isMoving ? armSwing : breath);
+        ctx.beginPath();
+        ctx.moveTo(shX, shY);
+        ctx.lineTo(handX, handY);
+        ctx.stroke();
+
     } else {
-        // Idle ready stance: front arm bent at waist
-        let breath = Math.sin(Date.now() / 300) * 0.8;
-        ctx.beginPath();
-        ctx.moveTo(shX, shY);
-        ctx.lineTo(shX + facing * 5, shY + 6 + breath);
-        ctx.lineTo(shX + facing * 8, shY + 10 + breath);
-        ctx.stroke();
+        // Water Hero (Default): proud ready stance with detailed steel sword!
+        if (isMoving) {
+            // Running arm swing holding sword
+            let handX = shX + facing * 8 + armSwing * 1.4;
+            let handY = shY + 11;
+            ctx.beginPath();
+            ctx.moveTo(shX, shY);
+            ctx.lineTo(shX + facing * 4 + armSwing, shY + 6);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
+
+            let runSwordAng = facing > 0 ? (0.35 + armSwing * 0.04) : (Math.PI - 0.35 - armSwing * 0.04);
+            drawDetailedSword(ctx, handX, handY, runSwordAng, 26, (p.stance === 'DEMON'));
+        } else {
+            // Idle ready stance: sword held at hip ready to draw and strike!
+            let handX = shX + facing * 7;
+            let handY = shY + 9 + breath;
+            ctx.beginPath();
+            ctx.moveTo(shX, shY);
+            ctx.lineTo(shX + facing * 4, shY + 5 + breath);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
+
+            let idleSwordAng = facing > 0 ? (0.42 + breath * 0.03) : (Math.PI - 0.42 - breath * 0.03);
+            drawDetailedSword(ctx, handX, handY, idleSwordAng, 28, (p.stance === 'DEMON'));
+        }
     }
 
     ctx.restore();
@@ -4830,21 +5451,53 @@ function drawPlayer(p) {
         ctx.fillText((secretMode ? 7 : 5) - p.tieClicks, p.x - 10, p.y - 10); 
     }
 
-    if (p.isHealing && !p.isAoEHealing && !p.isFieryHealing) { 
-        ctx.fillStyle = (p.type === 'WATER' && p.stance === 'DEMON') ? "rgba(180, 0, 255, 0.4)" : "rgba(0, 255, 100, 0.3)"; 
-        ctx.beginPath(); 
+    if (p.isHealing) {
         let target = (p.type === 'WATER' && p.stance === 'DEMON') ? 60 : (p.isMultiHeal ? (p.healFramesTotal / 2) : p.healFramesTotal);
-        let progress = (p.healTimer % target) / target;
-        ctx.arc(p.x + 15, p.y + 25, 40, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * progress)); 
-        ctx.lineTo(p.x + 15, p.y + 25); 
-        ctx.fill(); 
-    } else if (p.isHealing && p.isFieryHealing) {
-        ctx.fillStyle = "rgba(255, 100, 0, 0.3)"; 
-        ctx.beginPath(); 
-        let progress = p.healTimer / p.healFramesTotal;
-        ctx.arc(p.x + 15, p.y + 25, 40, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * progress)); 
-        ctx.lineTo(p.x + 15, p.y + 25); 
+        let progress = Math.min(1, (p.healTimer % target) / target);
+        
+        ctx.save();
+        let centerX = p.x + p.width / 2;
+        let centerY = p.y + p.height / 2;
+        let t = Date.now() / 1000;
+
+        // 1. Silksong Binding Ribbons (3 glowing cyan/white silk threads wrapping around the hero's body)
+        let threadCount = 3;
+        for (let i = 0; i < threadCount; i++) {
+            let offsetAngle = (i * (Math.PI * 2 / threadCount)) + t * 9;
+            let radiusX = 22 + Math.sin(t * 8 + i) * 6;
+            let radiusY = 32 - progress * 14; // threads tighten closer to body as heal completes
+            let rot = Math.sin(t * 5 + i * 1.5) * 0.45;
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, radiusX, radiusY, offsetAngle, 0, Math.PI * 2);
+            ctx.strokeStyle = i === 0 ? "rgba(255, 255, 255, 0.95)" : "rgba(56, 189, 248, 0.85)";
+            ctx.lineWidth = 2.4;
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 12;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 2. Central Silk Gathering Core (pulsing needle aura)
+        let corePulse = 0.5 + 0.5 * Math.sin(t * 16);
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 8 + corePulse * 6 + progress * 8, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(56, 189, 248, " + (0.2 + progress * 0.35) + ")";
         ctx.fill();
+
+        // 3. Motes of solid light spiraling inward to chest
+        for (let j = 0; j < 5; j++) {
+            let pAngle = t * 7 + j * (Math.PI * 2 / 5);
+            let pDist = (35 * (1 - progress)) + 6;
+            let mx = centerX + Math.cos(pAngle) * pDist;
+            let my = centerY + Math.sin(pAngle) * pDist * 0.8;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+        }
+        ctx.restore();
     }
 
     // --- TRANSLUCENT SWORD SLASH ARCS & WEAPONS ---

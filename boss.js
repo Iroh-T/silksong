@@ -2867,7 +2867,8 @@ function drawBoss() {
 
     if (clashFlash && clashFlash.timer > 0) { 
         ctx.beginPath(); 
-        ctx.arc(clashFlash.x, clashFlash.y, (15 - clashFlash.timer) * 8, 0, Math.PI*2); 
+        let flashR = Math.max(0, (15 - clashFlash.timer) * 8);
+        ctx.arc(clashFlash.x, clashFlash.y, flashR, 0, Math.PI*2); 
         ctx.fillStyle = "rgba(255, 255, 0, 0.8)"; 
         ctx.fill(); 
         ctx.strokeStyle = "cyan"; 

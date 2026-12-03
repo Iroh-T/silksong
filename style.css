@@ -198,30 +198,54 @@ canvas {
     left: 30px; 
     pointer-events: none; 
 }
-.m-btn-group { 
+.m-utility-dock {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+}
+.m-btn-util {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    font-size: 19px;
+    background: rgba(15, 23, 42, 0.92);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.3);
+    cursor: pointer;
+}
+.m-btn-cluster { 
     display: flex; 
-    flex-wrap: wrap; 
-    max-width: 220px; 
-    justify-content: flex-end; 
-    gap: 8px; 
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-end;
+    justify-content: center;
+}
+.m-btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    align-items: center;
 }
 .m-btn { 
-    width: 46px; 
-    height: 46px; 
+    width: 50px; 
+    height: 50px; 
     border-radius: 50%; 
-    background: rgba(15, 23, 42, 0.85); 
+    background: rgba(15, 23, 42, 0.9); 
     border: 2px solid cyan; 
     color: white; 
     display: flex; 
     justify-content: center; 
     align-items: center; 
     font-weight: bold; 
-    font-size: 11px; 
+    font-size: 11.5px; 
     letter-spacing: 0.5px;
     user-select: none; 
     touch-action: none; 
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
     transition: transform 0.08s, background 0.08s, border-color 0.08s;
+    cursor: pointer;
 }
 .m-btn:active { 
     background: rgba(0, 255, 255, 0.45); 
@@ -230,6 +254,7 @@ canvas {
 .m-btn-l { 
     border-color: #a855f7; 
     color: #c084fc; 
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.4);
 }
 #void-vignette { 
     position: absolute; 
@@ -1069,4 +1094,74 @@ canvas {
     font-size: 26px;
     box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
     flex-shrink: 0;
+}
+
+/* ==========================================================================
+   v90.0: MAP EDITOR (РЫБА) & SILKSONG HEAL HUD STYLES
+   ========================================================================== */
+.ed-ctrl-btn {
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #f1f5f9;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.15s ease;
+}
+.ed-ctrl-btn:hover {
+    background: #334155;
+    border-color: #38bdf8;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+}
+.ed-tool-btn {
+    flex: 1;
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #94a3b8;
+    padding: 6px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    text-align: center;
+}
+.ed-tool-btn.active {
+    background: #0369a1;
+    border-color: #38bdf8;
+    color: #ffffff;
+    font-weight: bold;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+}
+.ed-pal-btn {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    padding: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
+}
+.ed-pal-btn:hover {
+    background: #334155;
+    border-color: #38bdf8;
+}
+.ed-pal-btn.active {
+    background: #1e3a8a;
+    border-color: #60a5fa;
+    box-shadow: 0 0 12px rgba(96, 165, 250, 0.5);
+    color: #ffffff;
+    font-weight: bold;
+}
+
+/* Silksong HUD Mask Flash */
+@keyframes maskRestoredFlash {
+    0% { transform: scale(1.6); filter: drop-shadow(0 0 16px #38bdf8) brightness(2.2); }
+    50% { transform: scale(1.2); filter: drop-shadow(0 0 10px #00e5ff) brightness(1.6); }
+    100% { transform: scale(1.0); filter: none; }
+}
+.hud-mask-burst {
+    animation: maskRestoredFlash 0.5s ease-out forwards;
 }

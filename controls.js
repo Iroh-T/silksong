@@ -302,6 +302,24 @@ if (joyBase && joyStick) {
     };
     joyBase.addEventListener('touchend', resetJoy, { passive: false });
     joyBase.addEventListener('touchcancel', resetJoy, { passive: false });
+
+    // Mouse drag support for virtual joystick
+    joyBase.addEventListener('mousedown', e => {
+        joyActive = true;
+        let r = joyBase.getBoundingClientRect();
+        joyCenter = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        updateJoy(e);
+    });
+    window.addEventListener('mousemove', e => {
+        if (joyActive && joyTouchId === null) {
+            updateJoy(e);
+        }
+    });
+    window.addEventListener('mouseup', e => {
+        if (joyActive && joyTouchId === null) {
+            resetJoy(e);
+        }
+    });
 }
 
 function updateJoy(touch) {
@@ -326,31 +344,46 @@ const tMap = { 'm-jmp': 'jump', 'm-atk': 'atk', 'm-dash': 'dash', 'm-spec': 'spe
 tBtns.forEach(id => {
     let el = document.getElementById(id);
     if (el) {
-        el.addEventListener('touchstart', e => { 
-            e.preventDefault(); 
+        const pressBtn = (e) => { 
+            if (e && e.cancelable) e.preventDefault(); 
             touchInputs[tMap[id]] = true; 
             el.style.transform = 'scale(0.9)'; 
-            el.style.background = 'rgba(0,255,255,0.6)'; 
             tryEscapeTie(); 
-        }, { passive: false });
+        };
         const releaseBtn = (e) => {
-            if (e) e.preventDefault(); 
+            if (e && e.cancelable) e.preventDefault(); 
             touchInputs[tMap[id]] = false; 
             el.style.transform = 'scale(1)'; 
-            el.style.background = 'rgba(0,255,255,0.15)'; 
         };
+        el.addEventListener('touchstart', pressBtn, { passive: false });
         el.addEventListener('touchend', releaseBtn, { passive: false });
         el.addEventListener('touchcancel', releaseBtn, { passive: false });
+        el.addEventListener('mousedown', pressBtn);
+        el.addEventListener('mouseup', releaseBtn);
+        el.addEventListener('mouseleave', releaseBtn);
     }
 });
 
 let mb = document.getElementById('m-backpack');
 if (mb) {
-    mb.addEventListener('touchstart', e => {
-        e.preventDefault();
-        e.stopPropagation();
+    const triggerBackpack = (e) => {
+        if (e && e.cancelable) e.preventDefault();
+        if (e) e.stopPropagation();
         if (typeof openStoryBackpackModal === 'function') openStoryBackpackModal();
-    }, { passive: false });
+    };
+    mb.addEventListener('touchstart', triggerBackpack, { passive: false });
+    mb.addEventListener('click', triggerBackpack);
+}
+
+let mh = document.getElementById('m-hero-select');
+if (mh) {
+    const triggerHeroSelect = (e) => {
+        if (e && e.cancelable) e.preventDefault();
+        if (e) e.stopPropagation();
+        if (typeof openStoryHeroSelectModal === 'function') openStoryHeroSelectModal();
+    };
+    mh.addEventListener('touchstart', triggerHeroSelect, { passive: false });
+    mh.addEventListener('click', triggerHeroSelect);
 }
 
 // Gamepad API Polling
@@ -878,12 +911,11 @@ function openScreen(screenId, pushHistory = true) {
     let targetEl = document.getElementById(screenId);
     if (targetEl) targetEl.style.display = 'block';
 
-    if (screenId !== 'hero-select') {
-        let mobUi = document.getElementById("mobile-ui");
-        if (mobUi) mobUi.style.display = 'none';
-        let ctrlCont = document.getElementById("controls-container");
-        if (ctrlCont) ctrlCont.style.display = 'block';
-    }
+    let mobUi = document.getElementById("mobile-ui");
+    if (mobUi) mobUi.style.display = 'none';
+    let ctrlCont = document.getElementById("controls-container");
+    if (ctrlCont) ctrlCont.style.display = (p1InputType === 'TOUCH') ? 'none' : 'block';
+    if (typeof updateSecretMobileUI === 'function') updateSecretMobileUI();
 
     // Universal Back Button: visible on sub-screens EXCEPT root-menu and auth-screen!
     let backBtn = document.getElementById('menu-back-btn');
@@ -1002,17 +1034,46 @@ function cancelSecretMode() {
     if (lMusic) { lMusic.pause(); lMusic.currentTime = 0; }
     let mMusic = document.getElementById("menuMusic");
     if (mMusic && mMusic.paused && typeof playMenuMusic === 'function') { playMenuMusic(); }
+    updateSecretMobileUI();
 }
 window.cancelSecretMode = cancelSecretMode;
 
 function toggleSecretMobile() {
-    secretMode = true; 
-    playSound('heal'); 
-    document.body.style.backgroundColor = "#000000";
-    let ml = document.getElementById("m-light");
-    if (ml) ml.style.display = "flex";
+    secretMode = !secretMode; 
+    window.secretMode = secretMode;
+    if (secretMode) {
+        playSound('heal'); 
+        if (typeof unlockAchievement === 'function') unlockAchievement('whisper_of_void');
+        document.body.style.backgroundColor = "#000000";
+    } else {
+        document.body.style.backgroundColor = "#0a0a0a";
+    }
+    updateSecretMobileUI();
 }
 window.toggleSecretMobile = toggleSecretMobile;
+
+function updateSecretMobileUI() {
+    let lBtn1 = document.getElementById("mobile-l-btn-input");
+    let lBtn2 = document.getElementById("hero-l-mode-btn");
+    let ml = document.getElementById("m-light");
+    let label = secretMode ? "⚡ Режим [L]: ВКЛ (Босс воздуха / света)" : "⚡ Режим [L]: ВЫКЛ (Обычный босс)";
+    let borderCol = secretMode ? "#c084fc" : "#64748b";
+    let textCol = secretMode ? "#e9d5ff" : "#94a3b8";
+    if (lBtn1) {
+        lBtn1.innerText = label;
+        lBtn1.style.borderColor = borderCol;
+        lBtn1.style.color = textCol;
+    }
+    if (lBtn2) {
+        lBtn2.innerText = label;
+        lBtn2.style.borderColor = borderCol;
+        lBtn2.style.color = textCol;
+    }
+    if (ml) {
+        ml.style.display = secretMode ? "flex" : "none";
+    }
+}
+window.updateSecretMobileUI = updateSecretMobileUI;
 
 // --- PLAYER 2 AUTHENTICATION UI HANDLERS ---
 let currentP2AuthTab = 'login';
@@ -1392,21 +1453,11 @@ function selectInput(in1, in2) {
     let p2Ui = document.getElementById("p2-select-ui");
     if (p2Ui) p2Ui.style.display = (numPlayers === 2) ? "block" : "none";
 
-    if (in1 === 'TOUCH' || in2 === 'TOUCH') {
-        let mobUi = document.getElementById("mobile-ui");
-        if (mobUi) mobUi.style.display = "flex";
-        let ctrlCont = document.getElementById("controls-container");
-        if (ctrlCont) ctrlCont.style.display = "none";
-        if (!secretMode) {
-            let lBtn = document.getElementById("mobile-l-btn-input");
-            if (lBtn) lBtn.style.display = "block";
-        }
-    } else {
-        let mobUi = document.getElementById("mobile-ui");
-        if (mobUi) mobUi.style.display = "none";
-        let ctrlCont = document.getElementById("controls-container");
-        if (ctrlCont) ctrlCont.style.display = "block";
-    }
+    let mobUi = document.getElementById("mobile-ui");
+    if (mobUi) mobUi.style.display = "none";
+    let ctrlCont = document.getElementById("controls-container");
+    if (ctrlCont) ctrlCont.style.display = (in1 === 'TOUCH' || in2 === 'TOUCH') ? "none" : "block";
+    if (typeof updateSecretMobileUI === 'function') updateSecretMobileUI();
 }
 window.selectInput = selectInput;
 

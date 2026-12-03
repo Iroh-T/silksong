@@ -495,6 +495,8 @@ function buildAndStartGame() {
         let isTouch = (p1InputType === 'TOUCH' || (numPlayers === 2 && p2InputType === 'TOUCH'));
         let mobUi = document.getElementById("mobile-ui");
         if (mobUi) mobUi.style.display = isTouch ? "flex" : "none";
+        let ml = document.getElementById("m-light");
+        if (ml) ml.style.display = (secretMode && isTouch) ? "flex" : "none";
         let ctrlCont = document.getElementById("controls-container");
         if (ctrlCont) ctrlCont.style.display = isTouch ? "none" : "block";
         players = [];
@@ -2161,7 +2163,10 @@ function update() {
     }
 
     // Camera follow
-    let shouldFollowCam = (secretMode || window.isFireBossMode || boss.state.startsWith("L_CLIMB") || boss.phase >= 2.5) && (!secretMode ? boss.state !== "SA1_ACTIVE" : true);
+    let isClimbPhase = boss.state.startsWith("L_CLIMB") || boss.phase === 2.5;
+    let isFallingTransition = (boss.state === "L_CLIMB_TRANSITION" && boss.transitionTimer < 120);
+    let shouldFollowCam = isClimbPhase || isFallingTransition || window.isFireBossMode || secretMode;
+
     if (activeCinematic) {
         // Во время катсцены камера сохраняет свои текущие координаты, не сбрасываясь в 0!
     } else if (gooCinematicTimer > 0) {
@@ -2197,7 +2202,23 @@ function update() {
                 if (targetCamY > maxCamY) targetCamY = maxCamY;
                 camY += (targetCamY - camY) * 0.08;
             }
+        } else if (!secretMode) {
+            // Normal Mode (including Air Boss / Phase 3): Arena is a fixed 1000x500 box. Camera Y is ALWAYS 0!
+            camY = 0;
+            if (ARENA_W > GAME_WIDTH) {
+                let ax = 0, c = 0;
+                for (let p of players) { 
+                    if (p.hp > 0 && !p.isDowned) { ax += p.x; c++; } 
+                }
+                if (c > 0) ax /= c;
+                camX += (ax - GAME_WIDTH / 2 - camX) * 0.1;
+                if (camX < 0) camX = 0;
+                if (camX > ARENA_W - GAME_WIDTH) camX = ARENA_W - GAME_WIDTH;
+            } else {
+                camX = 0;
+            }
         } else {
+            // Secret Mode (L-Mode):
             let ax = 0, ay = 0, c = 0;
             for (let p of players) { 
                 if (p.hp > 0 && !p.isDowned) { ax += p.x; ay += p.y; c++; } 
@@ -2210,13 +2231,22 @@ function update() {
             } else {
                 camX = 0;
             }
-            let isFallingTransition = (boss.state === "L_CLIMB_TRANSITION" && boss.transitionTimer < 120);
-            let lerpY = isFallingTransition ? 0.35 : 0.1;
-            camY += (ay - GAME_HEIGHT/2 - camY) * lerpY;
-            let minCamY = -2000;
-            if (camY < minCamY) camY = minCamY;
-            let maxCamY = isFallingTransition ? 99999 : (FLOOR - GAME_HEIGHT + 100);
-            if (camY > maxCamY && maxCamY > 0) camY = maxCamY;
+
+            // Only track vertical motion during climb phase or abyss freefall!
+            if (isClimbPhase || isFallingTransition) {
+                let lerpY = isFallingTransition ? 0.35 : 0.1;
+                camY += (ay - GAME_HEIGHT/2 - camY) * lerpY;
+                let minCamY = -2000;
+                if (camY < minCamY) camY = minCamY;
+                let maxCamY = isFallingTransition ? 99999 : (FLOOR - GAME_HEIGHT + 100);
+                if (camY > maxCamY && maxCamY > 0) camY = maxCamY;
+            } else {
+                // In standard L combat, frame floor comfortably while smoothly keeping jumping heroes in view
+                let maxCamY = Math.max(0, FLOOR - GAME_HEIGHT + 50);
+                let targetCamY = Math.min(maxCamY, Math.max(0, ay - GAME_HEIGHT / 2));
+                camY += (targetCamY - camY) * 0.08;
+                if (camY < 0) camY = 0;
+            }
         }
     } else { 
         camX = 0; camY = 0; 
@@ -3028,7 +3058,42 @@ function drawBackground() {
         ctx.restore();
     }
     
+    // v90.0: Render Custom Map Hazards (Spikes) in playtest mode
+    if (window.isCustomMapTest && window.customHazards) {
+        for (let hz of window.customHazards) {
+            ctx.save();
+            ctx.fillStyle = "#ef4444";
+            ctx.strokeStyle = "#dc2626";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            let x = hz.x, y = hz.y, s = hz.w;
+            if (hz.dir === 'up') {
+                ctx.moveTo(x, y + s); ctx.lineTo(x + s/2, y + 2); ctx.lineTo(x + s, y + s);
+            } else if (hz.dir === 'down') {
+                ctx.moveTo(x, y); ctx.lineTo(x + s/2, y + s - 2); ctx.lineTo(x + s, y);
+            } else if (hz.dir === 'left') {
+                ctx.moveTo(x + s, y); ctx.lineTo(x + 2, y + s/2); ctx.lineTo(x + s, y + s);
+            } else {
+                ctx.moveTo(x, y); ctx.lineTo(x + s - 2, y + s/2); ctx.lineTo(x, y + s);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
     for (let p of platforms) {
+        if (p.isCustomMap) {
+            ctx.save();
+            ctx.fillStyle = p.canJumpThrough ? "rgba(56, 189, 248, 0.45)" : "#1e293b";
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.strokeStyle = p.canJumpThrough ? "#38bdf8" : "#475569";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(p.x, p.y, p.w, p.h);
+            ctx.restore();
+            continue;
+        }
         if (secretMode || boss.state.startsWith("L_CLIMB") || boss.phase >= 2.5) {
             if (p.num === 10) {
                 // Summit platform (Golden altar)
@@ -3424,7 +3489,25 @@ function drawMasks() {
                 } else {
                     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 10, -Math.PI/2, -Math.PI/2 + (Math.PI * 2 * fraction)); ctx.closePath(); ctx.fillStyle = hpColor; ctx.fill();
                 }
+
+                // v90.0: Silksong Mask Restored Flash Burst (flashes in top-left corner upon heal completion)
+                if (p.healMaskFlashTimer > 0 && i >= Math.floor(p.hp) - 1) {
+                    let burstAlpha = p.healMaskFlashTimer / 30;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 14 + (1 - burstAlpha) * 10, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${burstAlpha})`;
+                    ctx.lineWidth = 3;
+                    ctx.shadowColor = "#38bdf8";
+                    ctx.shadowBlur = 18;
+                    ctx.stroke();
+
+                    ctx.fillStyle = `rgba(56, 189, 248, ${burstAlpha * 0.45})`;
+                    ctx.fill();
+                    ctx.restore();
+                }
             }
+            if (p.healMaskFlashTimer > 0) p.healMaskFlashTimer--;
 
             // Cracked Life Badge: синий защитный ореол с трещиной на 1-м HP (Потрескавшаяся маска)
             if (i === 0 && p.hasCrackedLife && !p.crackedShieldBroken) {
@@ -4478,8 +4561,9 @@ function draw() {
             ctx.strokeStyle = "yellow"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); 
         }
         for (let e of voidExplosions) { 
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.timer * (e.r ? (e.r/30) : 1), 0, Math.PI*2); 
-            ctx.fillStyle = e.isOrange ? `rgba(255,100,0,${e.timer/30})` : (e.isWhite ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)"); 
+            let expR = Math.max(0, e.timer * (e.r ? (e.r/30) : 1));
+            ctx.beginPath(); ctx.arc(e.x, e.y, expR, 0, Math.PI*2); 
+            ctx.fillStyle = e.isOrange ? `rgba(255,100,0,${Math.max(0, e.timer/30)})` : (e.isWhite ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)"); 
             ctx.fill(); 
         }
 
@@ -4829,6 +4913,11 @@ function draw() {
 
         ctx.restore();
         ctx.textAlign = "left"; 
+    }
+
+    // Dynamic Atmospheric Lighting (Silksong Two-Pass Lightmap)
+    if (!activeCinematic && typeof renderDynamicLighting === 'function') {
+        renderDynamicLighting('ARENA');
     }
 
     // 1. Fire Boss Intro blinding white flash overlay (screen space)
@@ -5782,5 +5871,47 @@ window.addEventListener('keydown', function(e) {
         }
     }
 });
+// =============================================================================
+// v90.0: CUSTOM MAP PLAYTEST CONTROLLER (РЫБА)
+// =============================================================================
+window.launchCustomMapTest = function(mapData) {
+    if (!mapData || !mapData.platforms) return;
+    
+    // Hide menus & overlays
+    let overlay = document.getElementById('overlay');
+    if (overlay) overlay.style.display = 'none';
+
+    window.isCustomMapTest = true;
+    window.isStoryMode = false;
+    ARENA_W = mapData.width || 1920;
+    ARENA_H = mapData.height || 960;
+    FLOOR = mapData.height - 32;
+
+    platforms = mapData.platforms.slice();
+    window.customHazards = (mapData.hazards || []).slice();
+
+    let p1 = players[0];
+    if (!p1) {
+        p1 = createPlayer(1, 'WATER', P1_CONTROLS, 'KEYBOARD_1', mapData.spawnX, mapData.spawnY);
+        players = [p1];
+    }
+    p1.x = mapData.spawnX;
+    p1.y = mapData.spawnY;
+    p1.vx = 0;
+    p1.vy = 0;
+    p1.hp = p1.maxHp || 5;
+    p1.isDowned = false;
+    p1.invuln = 60;
+    p1.lastSafeX = mapData.spawnX;
+    p1.lastSafeY = mapData.spawnY;
+
+    // Reset camera to player
+    camX = Math.max(0, Math.min(ARENA_W - GAME_WIDTH, p1.x - GAME_WIDTH / 2));
+    camY = Math.max(0, Math.min(ARENA_H - GAME_HEIGHT, p1.y - GAME_HEIGHT / 2));
+
+    if (typeof showTutorialAlert === 'function') {
+        showTutorialAlert("🛠 ТЕСТ КАРТЫ [v90.0]: Проверяй прыжки и пого! Нажми Esc для возврата в редактор.");
+    }
+};
 
 requestAnimationFrame(loop);

@@ -36,19 +36,28 @@
             </div>
 
             <!-- Discreet Corner Version Tag -->
-            <div class="game-version-display" style="position: absolute; bottom: 5px; right: 8px; font-size: 10px; color: rgba(255, 255, 255, 0.22); font-family: monospace; pointer-events: none; z-index: 5; user-select: none;">v85.0</div>
+            <div class="game-version-display" style="position: absolute; bottom: 5px; right: 8px; font-size: 10px; color: rgba(255, 255, 255, 0.22); font-family: monospace; pointer-events: none; z-index: 5; user-select: none;">v90.0</div>
         </div>
         <div id="mobile-ui">
             <div id="joy-base"><div id="joy-stick"></div></div>
-            <div class="m-btn" id="m-backpack" style="position: absolute; top: 12px; right: 16px; border-color: #38bdf8; color: #38bdf8; width: 44px; height: 44px; border-radius: 50%; font-size: 20px; display: none; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.88); box-shadow: 0 0 12px rgba(56, 189, 248, 0.35); pointer-events: auto; z-index: 100;" onclick="openStoryBackpackModal()">🎒</div>
-            <div class="m-btn-group">
-                <div class="m-btn" id="m-dash" style="border-color: #f59e0b; color: #fbbf24;">DASH</div>
-                <div class="m-btn" id="m-spec" style="border-color: #eab308; color: #fde047;">SPEC</div>
-                <div class="m-btn" id="m-stance" style="border-color: #c084fc; color: #e9d5ff;">S</div>
-                <div class="m-btn" id="m-atk" style="border-color: #ef4444; color: #f87171;">ATK</div>
-                <div class="m-btn" id="m-jmp" style="border-color: #ffffff; color: #ffffff;">JMP</div>
-                <div class="m-btn" id="m-heal" style="border-color: #22c55e; color: #4ade80;">HEAL</div>
-                <div class="m-btn m-btn-l" id="m-light" style="display:none;">L</div>
+            <div class="m-utility-dock">
+                <div class="m-btn m-btn-util" id="m-backpack" style="display: none; border-color: #38bdf8; color: #38bdf8;" onclick="openStoryBackpackModal()" title="Рюкзак и Карта">🎒</div>
+                <div class="m-btn m-btn-util" id="m-hero-select" style="display: none; border-color: #c084fc; color: #e9d5ff;" onclick="openStoryHeroSelectModal()" title="Отряд / Смена героев">👥</div>
+            </div>
+            <div class="m-btn-cluster">
+                <!-- Верхний ряд: слева направо — Хил (левый), S (центр), Спец (правый) -->
+                <div class="m-btn-row">
+                    <div class="m-btn" id="m-heal" style="border-color: #22c55e; color: #4ade80;" title="Лечение">HEAL</div>
+                    <div class="m-btn" id="m-stance" style="border-color: #c084fc; color: #e9d5ff;" title="Стойка / Смена оружия">S</div>
+                    <div class="m-btn" id="m-spec" style="border-color: #eab308; color: #fde047;" title="Специальная атака">SPEC</div>
+                </div>
+                <!-- Нижний ряд: слева направо — Клинок (самый левый в L-режиме), Прыжок (левый), Удар (центр), Рывок (правый) -->
+                <div class="m-btn-row">
+                    <div class="m-btn m-btn-l" id="m-light" style="display:none; border-color: #a855f7; color: #c084fc;" title="Кинжал Света">🗡️ L</div>
+                    <div class="m-btn" id="m-jmp" style="border-color: #ffffff; color: #ffffff;" title="Прыжок">JMP</div>
+                    <div class="m-btn" id="m-atk" style="border-color: #ef4444; color: #f87171;" title="Атака">ATK</div>
+                    <div class="m-btn" id="m-dash" style="border-color: #f59e0b; color: #fbbf24;" title="Рывок">DASH</div>
+                </div>
             </div>
         </div>
     </div>
@@ -348,6 +357,7 @@
                 <span id="online-hero-p2-text" style="color: #ffd700; font-weight: bold;">Игрок 2: Выбирает...</span>
             </div>
             <div class="menu-btn easy-boss-btn" onclick="toggleEasyBossMode()" style="margin-bottom: 8px; background: rgba(30, 41, 59, 0.6); border-color: #64748b; color: #94a3b8; font-size: 13px;">🌱 Ослабление Босса: ВЫКЛ (Обычный)</div>
+            <div class="menu-btn m-btn-l" id="hero-l-mode-btn" onclick="toggleSecretMobile()" style="margin-bottom: 8px; border-color: #64748b; color: #94a3b8; font-size: 13px;">⚡ Режим [L]: ВЫКЛ (Обычный босс)</div>
             <div class="menu-btn banana-peel-btn" onclick="openHeroCodexModal()" style="margin-bottom: 14px; border-color: #38bdf8; color: #38bdf8; font-size: 13px; background: rgba(56, 189, 248, 0.1);">
                 <span class="corner-banana corner-tl">🍌</span>
                 <span class="corner-banana corner-br">🍌</span>
@@ -994,12 +1004,14 @@
     <script src="audio.js?v=84.4"></script>
     <script src="controls.js?v=84.4"></script>
     <script src="ai.js?v=84.4"></script>
-    <script src="player.js?v=84.4"></script>
-    <script src="story.js?v=84.4"></script>
-    <script src="boss.js?v=84.4"></script>
-    <script src="game.js?v=84.4"></script>
+    <script src="player.js?v=90.1"></script>
+    <script src="lighting.js?v=90.1"></script>
+    <script src="story.js?v=90.1"></script>
+    <script src="boss.js?v=90.1"></script>
+    <script src="game.js?v=90.1"></script>
+    <script src="editor.js?v=90.1"></script>
 
     <!-- Pure Firebase Online Multiplayer Module -->
-    <script src="network.js?v=84.4"></script>
+    <script src="network.js?v=90.1"></script>
 </body>
 </html>
