@@ -72,18 +72,25 @@
 
     // Palette of new objects you can draw directly on the real map
     const DRAW_PRESETS = [
-        { id: 'mossy',        icon: '🌿', name: 'Мшистая платформа',     props: { solid: true, mossy: true } },
-        { id: 'jumpthrough',  icon: '🪜', name: 'Уступ (Прыжок снизу)',  props: { solid: false, canJumpThrough: true, mossy: true } },
-        { id: 'stone',        icon: '🪨', name: 'Каменный блок/пол',     props: { solid: true, isEditorAdded: true } },
-        { id: 'wall',         icon: '🧱', name: 'Стена (Wall-Jump)',     props: { solid: true, isWall: true, isEditorAdded: true } },
-        { id: 'ceiling',      icon: '🪨', name: 'Потолок',               props: { solid: true, isCeiling: true, isEditorAdded: true } },
-        { id: 'spike',        icon: '▲',  name: 'Шипы (Опасность)',      isSpike: true },
-        { id: 'rail',         icon: '🚝', name: 'Подвижная платформа',   props: { solid: true, mossy: true, isMireRailPlatform: true } },
-        { id: 'custom_col',   icon: '🎨', name: 'Цветной блок',          props: { solid: true, isEditorAdded: true, customColor: '#3b82f6' } },
+        { id: 'mossy',        icon: '🌿', name: 'Мшистая платформа',     group: 'blocks', props: { solid: true, mossy: true } },
+        { id: 'jumpthrough',  icon: '🪜', name: 'Уступ (Прыжок снизу)',  group: 'blocks', props: { solid: false, canJumpThrough: true, mossy: true } },
+        { id: 'stone',        icon: '🪨', name: 'Каменный блок/пол',     group: 'blocks', props: { solid: true, isEditorAdded: true } },
+        { id: 'wall',         icon: '🧱', name: 'Стена (Wall-Jump)',     group: 'blocks', props: { solid: true, isWall: true, isEditorAdded: true } },
+        { id: 'ceiling',      icon: '🪨', name: 'Потолок',               group: 'blocks', props: { solid: true, isCeiling: true, isEditorAdded: true } },
+        { id: 'spike',        icon: '▲',  name: 'Шипы (Опасность)',      group: 'blocks', isSpike: true },
+        { id: 'rail',         icon: '🚝', name: 'Подвижная платформа',   group: 'blocks', props: { solid: true, mossy: true, isMireRailPlatform: true } },
+        { id: 'custom_col',   icon: '🎨', name: 'Цветной блок',          group: 'blocks', props: { solid: true, isEditorAdded: true, customColor: '#3b82f6' } },
         // --- TRANSITIONS (A <-> B) & PORTALS (Entry -> Target) ---
-        { id: 'tr_ab',        icon: '↔️', name: 'Переход (Сторона A ↔ B)', isLink: true, kindType: 'transition', color: '#38bdf8' },
-        { id: 'pt_touch',     icon: '🌀', name: 'Портал (Касание)',        isLink: true, kindType: 'portal', triggerType: 'touch', style: 'portal', color: '#a855f7' },
-        { id: 'pt_down',      icon: '⬇️', name: 'Портал (Нажать ↓)',       isLink: true, kindType: 'portal', triggerType: 'down',  style: 'portal', color: '#facc15' }
+        { id: 'tr_ab',        icon: '↔️', name: 'Переход (Сторона A ↔ B)', group: 'links', isLink: true, kindType: 'transition', color: '#38bdf8' },
+        { id: 'pt_touch',     icon: '🌀', name: 'Портал (Касание)',        group: 'links', isLink: true, kindType: 'portal', triggerType: 'touch', style: 'portal', color: '#a855f7' },
+        { id: 'pt_down',      icon: '⬇️', name: 'Портал (Нажать ↓)',       group: 'links', isLink: true, kindType: 'portal', triggerType: 'down',  style: 'portal', color: '#facc15' },
+        { id: 'pt_silent',    icon: '👻', name: 'Портал (Без эффектов)',   group: 'links', isLink: true, kindType: 'portal', triggerType: 'touch', style: 'invisible', noEffects: true, fadeEffect: false, color: '#94a3b8' },
+        // --- OBJECTS, ENEMIES & BACKGROUNDS ---
+        { id: 'pk_key',       icon: '🔑', name: 'Ключ (Открывает двери)',  group: 'objects', isPickup: true, pickupKind: 'key',  color: '#facc15' },
+        { id: 'pk_hp',        icon: '❤️', name: 'Сердце (+ХП)',            group: 'objects', isPickup: true, pickupKind: 'hp',   color: '#ef4444' },
+        { id: 'pk_mask',      icon: '🎭', name: 'Маска (+Макс. ХП)',       group: 'objects', isPickup: true, pickupKind: 'mask', color: '#38bdf8' },
+        { id: 'enemy_place',  icon: '👾', name: 'Враг (Поставить)',        group: 'objects', isEnemy: true, color: '#4ade80' },
+        { id: 'bg_zone',      icon: '🖼️', name: 'Фон / Задний план',       group: 'objects', isBackground: true, color: '#6366f1' }
     ];
 
     // Movable Story World Markers (tied directly to STORY_CONFIG)
@@ -131,7 +138,8 @@
         redoStack: [],
         activeZoneId: 'forest',
         wasPausedBefore: false,
-        customDrawColor: '#3b82f6'
+        customDrawColor: '#3b82f6',
+        selectedEnemyTplId: 'tpl_crawler'
     };
 
     // =========================================================================
@@ -155,7 +163,40 @@
         if (typeof storyState === 'undefined' || !storyState) return true;
         if (tr.requireFlag === 'mireLockUnlocked') return !!storyState.mireLockUnlocked;
         if (tr.requireFlag === 'mireBossDefeated') return !!storyState.mireBossDefeated;
+        if (tr.requireFlag.startsWith('key:')) {
+            let kid = tr.requireFlag.slice(4);
+            if (typeof window.hasStoryKey === 'function') return window.hasStoryKey(kid);
+            return !!(storyState.customKeys && storyState.customKeys[kid]);
+        }
         return true;
+    }
+
+    // Push a newly spawned/teleported player cleanly outside any overlapping solid wall!
+    function resolveSafeSpawnPos(pl) {
+        if (!pl) return;
+        let plats = getLivePlatforms();
+        if (!plats || plats.length === 0) return;
+        let pw = pl.width || 30, ph = pl.height || 45;
+        for (let pass = 0; pass < 4; pass++) {
+            let fixed = false;
+            for (let plat of plats) {
+                if (!plat || !plat.solid || plat.canJumpThrough) continue;
+                let platW = plat.w, platH = plat.h || 20;
+                if (pl.x + pw > plat.x && pl.x < plat.x + platW && pl.y + ph > plat.y && pl.y < plat.y + platH) {
+                    let penL = (pl.x + pw) - plat.x;
+                    let penR = (plat.x + platW) - pl.x;
+                    let penT = (pl.y + ph) - plat.y;
+                    let penB = (plat.y + platH) - pl.y;
+                    let minP = Math.min(penL, penR, penT, penB);
+                    if (minP === penT) pl.y = plat.y - ph;
+                    else if (minP === penB) pl.y = plat.y + platH;
+                    else if (minP === penL) pl.x = plat.x - pw;
+                    else pl.x = plat.x + platW;
+                    fixed = true;
+                }
+            }
+            if (!fixed) break;
+        }
     }
 
     // Compute clean spawn coordinates exiting a Transition Side (A or B)
@@ -196,7 +237,9 @@
             pl.y = pay.destY;
             pl.vx = 0;
             pl.vy = 0;
+            if (pl.dashTimer > 0) pl.dashTimer = 0;
             if (pay.facingRight !== undefined) pl.facingRight = pay.facingRight;
+            resolveSafeSpawnPos(pl);
             pl.invuln = Math.max(pl.invuln || 0, 45);
             pl.isDowned = false;
             pl.lastSafeX = pl.x;
@@ -216,13 +259,15 @@
             }
         }
 
-        if (typeof spawnImpactParticles === 'function') {
-            spawnImpactParticles(pay.destX + 15, pay.destY + 22, {
-                count: 14, color: pay.color || '#38bdf8', coreColor: '#ffffff', speed: 4.2, dirY: -1.4, kind: 'spark'
-            });
-        }
-        if (typeof playSound === 'function') {
-            playSound(pay.sound || 'step');
+        if (!pay.noEffects) {
+            if (typeof spawnImpactParticles === 'function') {
+                spawnImpactParticles(pay.destX + 15, pay.destY + 22, {
+                    count: 14, color: pay.color || '#38bdf8', coreColor: '#ffffff', speed: 4.2, dirY: -1.4, kind: 'spark'
+                });
+            }
+            if (typeof playSound === 'function') {
+                playSound(pay.sound || 'step');
+            }
         }
     }
 
@@ -286,7 +331,7 @@
                         destX: sp.x, destY: sp.y,
                         destRoom: item.roomB || detectRoomNumberAt(item.bx, item.by) || 1,
                         facingRight: sp.facingRight,
-                        color: item.color, sound: 'step'
+                        color: item.color, sound: 'step', noEffects: !!item.noEffects
                     }, item.fadeEffect);
                     break;
                 }
@@ -299,7 +344,7 @@
                         destX: sp.x, destY: sp.y,
                         destRoom: item.roomA || detectRoomNumberAt(item.ax, item.ay) || 1,
                         facingRight: sp.facingRight,
-                        color: item.color, sound: 'step'
+                        color: item.color, sound: 'step', noEffects: !!item.noEffects
                     }, item.fadeEffect);
                     break;
                 }
@@ -320,7 +365,7 @@
                         destY: item.targetY - ph,
                         destRoom: item.targetRoom || detectRoomNumberAt(item.targetX, item.targetY) || 1,
                         facingRight: p1.facingRight,
-                        color: item.color, sound: 'teleport'
+                        color: item.color, sound: 'teleport', noEffects: !!item.noEffects
                     }, item.fadeEffect);
                     break;
                 }
@@ -341,6 +386,8 @@
         targetCtx.save();
         for (let item of window.STORY_TRANSITIONS) {
             if (!item || !isLinkConditionMet(item)) continue;
+            // Completely invisible when creator chose "Без эффектов" / style === 'invisible'
+            if (item.noEffects || item.style === 'invisible') continue;
             let col = item.color || '#38bdf8';
 
             if (item.kindType === 'transition') {
@@ -477,6 +524,27 @@
         return window.STORY_TRANSITIONS;
     }
 
+    function getLiveBackgrounds() {
+        if (!Array.isArray(window.STORY_BACKGROUNDS)) window.STORY_BACKGROUNDS = [];
+        return window.STORY_BACKGROUNDS;
+    }
+
+    function getLivePickups() {
+        if (!Array.isArray(window.STORY_PICKUPS)) window.STORY_PICKUPS = [];
+        return window.STORY_PICKUPS;
+    }
+
+    function getLiveEnemies() {
+        if (!Array.isArray(window.STORY_CUSTOM_ENEMIES)) window.STORY_CUSTOM_ENEMIES = [];
+        return window.STORY_CUSTOM_ENEMIES;
+    }
+
+    function serializeEnemy(en) {
+        let c = Object.assign({}, en);
+        delete c.projectiles;
+        return c;
+    }
+
     function saveWorldOverrides() {
         if (ed.mode !== 'story') return;
         try {
@@ -488,11 +556,14 @@
                 });
             }
             localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                v: '92.0',
+                v: '92.1',
                 savedAt: Date.now(),
                 platforms: getLivePlatforms().map(p => Object.assign({}, p)),
                 spikes: getLiveSpikes().map(s => Object.assign({}, s)),
                 transitions: getLiveTransitions().map(t => Object.assign({}, t)),
+                backgrounds: getLiveBackgrounds().map(b => Object.assign({}, b)),
+                pickups: getLivePickups().map(pk => Object.assign({}, pk)),
+                enemies: getLiveEnemies().map(serializeEnemy),
                 config: cfg
             }));
             setStatus('💾 Сохранено в текущей карте игры', '#4ade80');
@@ -524,6 +595,24 @@
                 data.transitions.forEach(t => liveT.push(Object.assign({}, t)));
             }
 
+            if (Array.isArray(data.backgrounds)) {
+                let liveB = getLiveBackgrounds();
+                liveB.length = 0;
+                data.backgrounds.forEach(b => liveB.push(Object.assign({}, b)));
+            }
+
+            if (Array.isArray(data.pickups)) {
+                let livePk = getLivePickups();
+                livePk.length = 0;
+                data.pickups.forEach(pk => livePk.push(Object.assign({}, pk)));
+            }
+
+            if (Array.isArray(data.enemies)) {
+                let liveEn = getLiveEnemies();
+                liveEn.length = 0;
+                data.enemies.forEach(en => liveEn.push(Object.assign({ projectiles: [] }, en)));
+            }
+
             if (data.config && window.STORY_CONFIG) {
                 for (let k in data.config) {
                     if (typeof data.config[k] === 'number' && !isNaN(data.config[k])) {
@@ -540,7 +629,7 @@
     window.applyEditorWorldOverrides = applyEditorWorldOverrides;
 
     function resetWorldToOriginal() {
-        if (!confirm('Сбросить ВСЕ изменения текущей карты (платформы, шипы, переходы и порталы) к оригиналу?')) return;
+        if (!confirm('Сбросить ВСЕ изменения текущей карты (платформы, шипы, переходы, фоны, ключи, враги) к оригиналу?')) return;
         pushUndo();
         localStorage.removeItem(STORAGE_KEY);
         if (window._ORIGINAL_STORY_CONFIG && window.STORY_CONFIG) {
@@ -554,6 +643,9 @@
             window.STORY_TRANSITIONS.length = 0;
             window._ORIGINAL_STORY_TRANSITIONS.forEach(t => window.STORY_TRANSITIONS.push(Object.assign({}, t)));
         }
+        getLiveBackgrounds().length = 0;
+        getLivePickups().length = 0;
+        getLiveEnemies().length = 0;
         if (typeof window.setupStoryPlatforms === 'function') {
             window.setupStoryPlatforms();
         }
@@ -578,6 +670,9 @@
             platforms: getLivePlatforms().map(p => Object.assign({}, p)),
             spikes: getLiveSpikes().map(s => Object.assign({}, s)),
             transitions: getLiveTransitions().map(t => Object.assign({}, t)),
+            backgrounds: getLiveBackgrounds().map(b => Object.assign({}, b)),
+            pickups: getLivePickups().map(pk => Object.assign({}, pk)),
+            enemies: getLiveEnemies().map(serializeEnemy),
             config: cfg
         };
     }
@@ -592,6 +687,15 @@
 
         let liveT = getLiveTransitions(); liveT.length = 0;
         (snap.transitions || []).forEach(t => liveT.push(Object.assign({}, t)));
+
+        let liveB = getLiveBackgrounds(); liveB.length = 0;
+        (snap.backgrounds || []).forEach(b => liveB.push(Object.assign({}, b)));
+
+        let livePk = getLivePickups(); livePk.length = 0;
+        (snap.pickups || []).forEach(pk => livePk.push(Object.assign({}, pk)));
+
+        let liveEn = getLiveEnemies(); liveEn.length = 0;
+        (snap.enemies || []).forEach(en => liveEn.push(Object.assign({ projectiles: [] }, en)));
 
         if (snap.config && window.STORY_CONFIG) {
             for (let k in snap.config) window.STORY_CONFIG[k] = snap.config[k];
@@ -686,7 +790,7 @@
         if (!item || !item.ref) return null;
         if (item.kind === 'tr_a') return { x: item.ref.ax, y: item.ref.ay, w: item.ref.aw, h: item.ref.ah };
         if (item.kind === 'tr_b') return { x: item.ref.bx, y: item.ref.by, w: item.ref.bw, h: item.ref.bh };
-        if (item.kind === 'platform' || item.kind === 'spike' || item.kind === 'portal') {
+        if (item.kind === 'platform' || item.kind === 'spike' || item.kind === 'portal' || item.kind === 'background') {
             return { x: item.ref.x, y: item.ref.y, w: item.ref.w, h: item.ref.h || 24 };
         }
         return null;
@@ -748,6 +852,23 @@
             }
         }
 
+        // 2B. Custom Pickups (Keys, HP, Masks) & Custom Enemies (top priority for easy clicking)
+        if (ed.mode === 'story') {
+            let pkR = Math.max(20, 18 / ed.zoom);
+            let pks = getLivePickups();
+            for (let i = pks.length - 1; i >= 0; i--) {
+                let pk = pks[i];
+                if (Math.hypot(wx - pk.x, wy - pk.y) <= pkR) return { kind: 'pickup', ref: pk };
+            }
+            let ens = getLiveEnemies();
+            for (let i = ens.length - 1; i >= 0; i--) {
+                let en = ens[i];
+                if (wx >= en.x - 6 && wx <= en.x + (en.w || 36) + 6 && wy >= en.y - 6 && wy <= en.y + (en.h || 28) + 6) {
+                    return { kind: 'enemy', ref: en };
+                }
+            }
+        }
+
         // 3. Transitions (Side A & Side B) and Portals
         if (ed.mode === 'story') {
             let list = getLiveTransitions();
@@ -797,6 +918,17 @@
                 return { kind: 'platform', ref: p };
             }
         }
+
+        // 7. Custom Background Zones (lowest priority so objects on top are always clickable first!)
+        if (ed.mode === 'story') {
+            let bgs = getLiveBackgrounds();
+            for (let i = bgs.length - 1; i >= 0; i--) {
+                let bg = bgs[i];
+                if (wx >= bg.x && wx <= bg.x + bg.w && wy >= bg.y && wy <= bg.y + bg.h) {
+                    return { kind: 'background', ref: bg };
+                }
+            }
+        }
         return null;
     }
 
@@ -824,7 +956,7 @@
             <!-- TOP TOOLBAR -->
             <div style="background: #0f172a; border-bottom: 2px solid #38bdf8; padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 15px; font-weight: 900; color: #38bdf8; letter-spacing: 0.5px;">🛠 РЕДАКТОР КАРТЫ [v92.0]</span>
+                    <span style="font-size: 15px; font-weight: 900; color: #38bdf8; letter-spacing: 0.5px;">🛠 РЕДАКТОР КАРТЫ [v92.1]</span>
                     <span id="ed-mode-badge" style="font-size: 11px; font-weight: 800; background: #1e3a8a; color: #bae6fd; padding: 3px 8px; border-radius: 5px;">СЮЖЕТНЫЙ МИР</span>
                     <span id="ed-status" style="font-size: 11.5px; color: #94a3b8;">Готов</span>
                 </div>
@@ -863,13 +995,13 @@
             <div style="flex: 1; display: flex; position: relative; overflow: hidden;">
 
                 <!-- LEFT SIDEBAR: TOOLS & CREATE PALETTE -->
-                <div style="width: 248px; background: #0f172a; border-right: 1px solid #334155; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex-shrink: 0;">
+                <div style="width: 254px; background: #0f172a; border-right: 1px solid #334155; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex-shrink: 0;">
                     <div>
                         <div style="font-size: 10.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px;">Инструменты</div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
                             <button id="tool-select" class="ed-tool-btn active" title="Выбирать, выделять рамкой, двигать и растягивать (1 / V)">👆 Выбор / Двиг</button>
                             <button id="tool-marquee" class="ed-tool-btn" title="Выделить прямоугольником целую часть карты и перетащить её (M)">⬚ Выделить часть</button>
-                            <button id="tool-draw" class="ed-tool-btn" title="Рисовать блоки, шипы, переходы или порталы (2 / B)">➕ Добавить</button>
+                            <button id="tool-draw" class="ed-tool-btn" title="Рисовать блоки, шипы, переходы, фоны, врагов и предметы (2 / B)">➕ Добавить</button>
                             <button id="tool-teleport" class="ed-tool-btn" title="Кликни на карту — герой переместится туда (3 / T)">👤 Герой сюда</button>
                             <button id="tool-erase" class="ed-tool-btn" style="grid-column: span 2;" title="Кликни по объекту, чтобы удалить (4 / E)">🧹 Ластик (Удалить кликом)</button>
                         </div>
@@ -885,15 +1017,25 @@
                     </div>
 
                     <div>
-                        <div style="font-size: 10.5px; font-weight: 800; color: #c084fc; text-transform: uppercase; margin-bottom: 5px;">↔️ Переходы (A↔B) и 🌀 Порталы</div>
+                        <div style="font-size: 10.5px; font-weight: 800; color: #c084fc; text-transform: uppercase; margin-bottom: 5px;">↔️ Переходы и 🌀 Порталы</div>
                         <div id="ed-draw-palette-transitions" style="display: flex; flex-direction: column; gap: 4px;"></div>
                     </div>
 
+                    <div>
+                        <div style="font-size: 10.5px; font-weight: 800; color: #4ade80; text-transform: uppercase; margin-bottom: 5px;">✨ Ключи, ХП, Маски, Враги и Фоны</div>
+                        <div id="ed-draw-palette-objects" style="display: flex; flex-direction: column; gap: 4px;"></div>
+                        <div style="margin-top: 6px; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px;">
+                            <label style="font-size: 10.5px; color: #94a3b8;">Шаблон врага для постановки:</label>
+                            <select id="ed-enemy-tpl-select" style="width: 100%; background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 4px; padding: 4px; font-size: 11px;"></select>
+                            <button id="ed-btn-enemy-creator" class="ed-ctrl-btn" style="background: #14532d; border-color: #4ade80; color: #bbf7d0; font-weight: 800; font-size: 11px; padding: 6px;">🧬 Создать своего врага</button>
+                        </div>
+                    </div>
+
                     <div style="margin-top: auto; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 7px; font-size: 10.5px; color: #cbd5e1; line-height: 1.45;">
-                        <b>Разница:</b><br>
-                        • <b>↔️ Переход (A↔B)</b>: вошёл в <b>A</b> → вышел из <b>B</b>, вошёл в <b>B</b> → вышел из <b>A</b>.<br>
-                        • <b>🌀 Портал</b>: телепорт со сдвигом в настраиваемую точку <b>🎯 ВЫХОД</b>.<br>
-                        • <b>Рамка</b>: тяни по пустому месту → двигай выделенный кусок целиком!
+                        <b>Подсказки:</b><br>
+                        • <b>🔑 / ❤️ / 🎭 / 👾</b> — кликни по карте чтобы поставить.<br>
+                        • <b>🖼️ Фон</b> — растяни прямоугольник, настрой узор и атмосферу справа.<br>
+                        • <b>👻 Без эффектов</b> — портал работает без искр и свечения.
                     </div>
                 </div>
 
@@ -909,9 +1051,65 @@
                 </div>
 
                 <!-- RIGHT SIDEBAR: LIVE OBJECT / GROUP / TRANSITION INSPECTOR -->
-                <div style="width: 270px; background: #0f172a; border-left: 1px solid #334155; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex-shrink: 0;">
+                <div style="width: 278px; background: #0f172a; border-left: 1px solid #334155; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex-shrink: 0;">
                     <div style="font-size: 11px; font-weight: 800; color: #38bdf8; text-transform: uppercase; border-bottom: 1px solid #1e293b; padding-bottom: 6px;">📐 Настройка объекта</div>
                     <div id="ed-inspector-body" style="font-size: 12px; color: #94a3b8;"></div>
+                </div>
+            </div>
+
+            <!-- ENEMY CREATOR MODAL -->
+            <div id="ed-modal-enemy-creator" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100001; align-items: center; justify-content: center; padding: 16px;">
+                <div style="background: #0f172a; border: 2px solid #4ade80; border-radius: 12px; max-width: 540px; width: 100%; padding: 18px; box-shadow: 0 0 35px rgba(74,222,128,0.35); display: flex; flex-direction: column; gap: 10px; max-height: 92vh; overflow-y: auto;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 15px; font-weight: 900; color: #4ade80;">🧬 КОНСТРУКТОР ВРАГОВ</span>
+                        <button class="ed-ctrl-btn" onclick="document.getElementById('ed-modal-enemy-creator').style.display='none'">✕</button>
+                    </div>
+                    <div style="display: flex; gap: 12px; align-items: center; background: #070c17; border: 1px solid #1e293b; border-radius: 8px; padding: 10px;">
+                        <canvas id="ed-enemy-preview-canvas" width="110" height="86" style="background: #040711; border: 1px solid #334155; border-radius: 6px; aspect-ratio: auto !important; flex-shrink: 0;"></canvas>
+                        <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+                            <label style="font-size: 11px; color: #94a3b8;">Название врага:
+                                <input id="ec-name" type="text" value="Новый Монстр" style="width: 100%; background: #1e293b; border: 1px solid #475569; color: #fff; padding: 5px 8px; border-radius: 5px; box-sizing: border-box; margin-top: 2px;">
+                            </label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                <label style="font-size: 11px; color: #94a3b8;">Форма / Вид:
+                                    <select id="ec-shape" style="width: 100%; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 4px; padding: 4px; margin-top: 2px;">
+                                        <option value="crawler">🐛 Ползун</option>
+                                        <option value="fly">🦋 Летающая мошка</option>
+                                        <option value="slime">🟣 Слизень / Плевун</option>
+                                        <option value="demon">🦇 Крылатый демон</option>
+                                        <option value="knight">⚔️ Рогатый рыцарь</option>
+                                        <option value="orb">🔮 Сфера Бездны</option>
+                                    </select>
+                                </label>
+                                <label style="font-size: 11px; color: #94a3b8;">Поведение (ИИ):
+                                    <select id="ec-ai" style="width: 100%; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 4px; padding: 4px; margin-top: 2px;">
+                                        <option value="patrol">🚶 Патруль по земле</option>
+                                        <option value="flyer">🕊️ Летает (для пого)</option>
+                                        <option value="shooter">🧪 Стреляет в героя</option>
+                                        <option value="chaser">🔥 Преследует героя</option>
+                                        <option value="jumper">🦘 Прыгает на героя</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 11px;">
+                        <label>❤️ ХП <input id="ec-hp" type="number" value="4" min="1" max="100" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                        <label>⚔️ Урон <input id="ec-dmg" type="number" value="1" min="0.5" max="5" step="0.5" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                        <label>⚡ Скорость <input id="ec-spd" type="number" value="1.8" min="0.2" max="8" step="0.2" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                        <label>↔️ Ширина <input id="ec-w" type="number" value="36" min="18" max="120" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                        <label>↕️ Высота <input id="ec-h" type="number" value="30" min="18" max="120" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                        <label>📏 Радиус <input id="ec-range" type="number" value="180" min="40" max="900" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 8px 10px; border-radius: 6px; font-size: 11.5px; gap: 10px; flex-wrap: wrap;">
+                        <label style="display:flex; align-items:center; gap:5px;">Цвет тела: <input id="ec-color" type="color" value="#1e1b4b" style="width:30px; height:22px; border:none; background:transparent;"></label>
+                        <label style="display:flex; align-items:center; gap:5px;">Свечение/Глаза: <input id="ec-glow" type="color" value="#f43f5e" style="width:30px; height:22px; border:none; background:transparent;"></label>
+                        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input id="ec-pogo" type="checkbox" checked> Можно делать пого</label>
+                    </div>
+                    <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px;">
+                        <button id="ec-btn-save-place" class="ed-ctrl-btn" style="background: #15803d; border-color: #4ade80; color: #fff; font-weight: 800; padding: 8px 16px;">✅ Сохранить и выбрать для карты</button>
+                        <button class="ed-ctrl-btn" onclick="document.getElementById('ed-modal-enemy-creator').style.display='none'">Отмена</button>
+                    </div>
                 </div>
             </div>
 
@@ -919,7 +1117,7 @@
             <div id="ed-modal-export" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100000; align-items: center; justify-content: center; padding: 20px;">
                 <div style="background: #0f172a; border: 2px solid #a855f7; border-radius: 12px; max-width: 680px; width: 100%; padding: 20px; box-shadow: 0 0 35px rgba(168,85,247,0.4); display: flex; flex-direction: column; gap: 12px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 15px; font-weight: 900; color: #d8b4fe;">💬 ЭКСПОРТ ТЕКУЩЕЙ КАРТЫ И ПЕРЕХОДОВ ДЛЯ ИИ</span>
+                        <span style="font-size: 15px; font-weight: 900; color: #d8b4fe;">💬 ЭКСПОРТ ТЕКУЩЕЙ КАРТЫ И ОБЪЕКТОВ ДЛЯ ИИ</span>
                         <button class="ed-ctrl-btn" onclick="document.getElementById('ed-modal-export').style.display='none'">✕</button>
                     </div>
                     <div>
@@ -954,6 +1152,7 @@
         // Populate Palettes
         let blockBox = document.getElementById('ed-draw-palette-blocks');
         let trBox = document.getElementById('ed-draw-palette-transitions');
+        let objBox = document.getElementById('ed-draw-palette-objects');
         DRAW_PRESETS.forEach(pr => {
             let b = document.createElement('button');
             b.className = `ed-pal-btn ${pr.id === ed.drawPreset ? 'active' : ''}`;
@@ -965,10 +1164,20 @@
                 b.classList.add('active');
                 setTool('draw');
             };
-            (pr.isLink ? trBox : blockBox).appendChild(b);
+            if (pr.group === 'links') trBox.appendChild(b);
+            else if (pr.group === 'objects') objBox.appendChild(b);
+            else blockBox.appendChild(b);
         });
 
+        refreshEnemyTemplateSelect();
         setupEventListeners();
+    }
+
+    function refreshEnemyTemplateSelect() {
+        let sel = document.getElementById('ed-enemy-tpl-select');
+        if (!sel) return;
+        let tpls = window.CUSTOM_ENEMY_TEMPLATES || [];
+        sel.innerHTML = tpls.map(t => `<option value="${t.tplId}" ${t.tplId === ed.selectedEnemyTplId ? 'selected' : ''}>${t.isCustomTemplate ? '⭐ ' : ''}${t.name} (${t.hp} HP)</option>`).join('');
     }
 
     function setStatus(msg, color = '#94a3b8') {
@@ -1054,6 +1263,29 @@
             <option value="down"  ${selectedDir === 'down'  ? 'selected' : ''}>↓ Вниз</option>
             <option value="up"    ${selectedDir === 'up'    ? 'selected' : ''}>↑ Вверх</option>
         `;
+    }
+
+    function requireFlagOptionsHtml(selectedFlag) {
+        let cur = selectedFlag || 'none';
+        let html = `
+            <option value="none"             ${cur === 'none' ? 'selected' : ''}>✅ Всегда работает</option>
+            <option value="mireLockUnlocked" ${cur === 'mireLockUnlocked' ? 'selected' : ''}>🔓 После открытия замка Топи</option>
+            <option value="mireBossDefeated" ${cur === 'mireBossDefeated' ? 'selected' : ''}>😈 После победы над Боссом</option>
+        `;
+        let seen = new Set();
+        getLivePickups().forEach(pk => {
+            if (pk && pk.kind === 'key') {
+                let kid = pk.keyId || pk.id;
+                if (!kid || seen.has(kid)) return;
+                seen.add(kid);
+                let val = 'key:' + kid;
+                html += `<option value="${val}" ${cur === val ? 'selected' : ''}>🔑 Нужен ключ: ${pk.name || kid}</option>`;
+            }
+        });
+        if (cur.startsWith('key:') && !seen.has(cur.slice(4))) {
+            html += `<option value="${cur}" selected>🔑 Нужен ключ: ${cur.slice(4)}</option>`;
+        }
+        return html;
     }
 
     function updateInspectorUI() {
@@ -1196,9 +1428,15 @@
                     </div>
                 </div>
 
-                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11.5px;">
-                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="tr-fade" ${tr.fadeEffect !== false ? 'checked' : ''}> Затемнение экрана</label>
-                    <input type="color" id="tr-color" value="${tr.color || '#38bdf8'}" style="width:28px; height:20px; border:none; background:transparent; cursor:pointer;">
+                <div style="display:flex; flex-direction:column; gap:5px; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11.5px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="tr-fade" ${tr.fadeEffect !== false ? 'checked' : ''}> Затемнение экрана</label>
+                        <input type="color" id="tr-color" value="${tr.color || '#38bdf8'}" style="width:28px; height:20px; border:none; background:transparent; cursor:pointer;">
+                    </div>
+                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="tr-nofx" ${tr.noEffects ? 'checked' : ''}> 👻 Без эффектов (без свечения/искр)</label>
+                    <label style="font-size:10.5px; color:#94a3b8;">Условие / Ключ:
+                        <select id="tr-req" style="width:100%; background:#0f172a; color:#e2e8f0; border:1px solid #475569; border-radius:4px; padding:4px; font-size:11px; margin-top:2px;">${requireFlagOptionsHtml(tr.requireFlag)}</select>
+                    </label>
                 </div>
 
                 <div style="display:flex; gap:6px;">
@@ -1210,6 +1448,8 @@
 
             document.getElementById('tr-name').onchange = e => { pushUndo(); tr.name = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('tr-fade').onchange = e => { pushUndo(); tr.fadeEffect = e.target.checked; saveWorldOverrides(); };
+            document.getElementById('tr-nofx').onchange = e => { pushUndo(); tr.noEffects = e.target.checked; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('tr-req').onchange = e => { pushUndo(); tr.requireFlag = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('tr-color').onchange = e => { pushUndo(); tr.color = e.target.value; saveWorldOverrides(); renderEditor(); };
 
             bindNumberInput('tr-ax', v => { pushUndo(); tr.ax = v; saveWorldOverrides(); renderEditor(); });
@@ -1254,22 +1494,24 @@
                     <option value="up"    ${pt.triggerType === 'up'    ? 'selected' : ''}>⬆️ Нажать ВВЕРХ (↑ / W)</option>
                 </select>
 
-                <label style="font-size:11px; color:#94a3b8;">Внешний вид:</label>
+                <label style="font-size:11px; color:#94a3b8;">Внешний вид в игре:</label>
                 <select id="pt-style" style="width:100%; background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:3px 0 8px 0;">
-                    <option value="portal" ${pt.style === 'portal' ? 'selected' : ''}>Светящийся вихрь (Портал)</option>
-                    <option value="door"   ${pt.style === 'door'   ? 'selected' : ''}>Светящаяся арка / дверь</option>
+                    <option value="portal"    ${pt.style === 'portal'    ? 'selected' : ''}>🌀 Светящийся вихрь (Портал)</option>
+                    <option value="door"      ${pt.style === 'door'      ? 'selected' : ''}>🚪 Светящаяся арка / дверь</option>
+                    <option value="invisible" ${pt.style === 'invisible' ? 'selected' : ''}>👻 Невидимый (без эффекта)</option>
                 </select>
 
-                <label style="font-size:11px; color:#94a3b8;">Условие работы:</label>
+                <label style="font-size:11px; color:#94a3b8;">Условие / Ключ:</label>
                 <select id="pt-req" style="width:100%; background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:3px 0 8px 0;">
-                    <option value="none"             ${(!pt.requireFlag || pt.requireFlag === 'none') ? 'selected' : ''}>✅ Всегда работает</option>
-                    <option value="mireLockUnlocked" ${pt.requireFlag === 'mireLockUnlocked' ? 'selected' : ''}>🔑 После открытия замка Топи</option>
-                    <option value="mireBossDefeated" ${pt.requireFlag === 'mireBossDefeated' ? 'selected' : ''}>😈 После победы над Боссом</option>
+                    ${requireFlagOptionsHtml(pt.requireFlag)}
                 </select>
 
-                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11.5px;">
-                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="pt-fade" ${pt.fadeEffect !== false ? 'checked' : ''}> Плавное затемнение</label>
-                    <input type="color" id="pt-color" value="${pt.color || '#a855f7'}" style="width:28px; height:20px; border:none; background:transparent; cursor:pointer;">
+                <div style="display:flex; flex-direction:column; gap:5px; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11.5px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="pt-fade" ${pt.fadeEffect !== false ? 'checked' : ''}> Плавное затемнение</label>
+                        <input type="color" id="pt-color" value="${pt.color || '#a855f7'}" style="width:28px; height:20px; border:none; background:transparent; cursor:pointer;">
+                    </div>
+                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="pt-nofx" ${pt.noEffects ? 'checked' : ''}> 👻 Без эффектов (без свечения, искр и звука)</label>
                 </div>
 
                 <div style="font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:3px;">📥 ВХОД ПОРТАЛА:</div>
@@ -1306,9 +1548,10 @@
 
             document.getElementById('pt-name').onchange = e => { pushUndo(); pt.name = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('pt-trigger').onchange = e => { pushUndo(); pt.triggerType = e.target.value; saveWorldOverrides(); renderEditor(); };
-            document.getElementById('pt-style').onchange = e => { pushUndo(); pt.style = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('pt-style').onchange = e => { pushUndo(); pt.style = e.target.value; if (e.target.value === 'invisible') pt.noEffects = true; saveWorldOverrides(); updateInspectorUI(); renderEditor(); };
             document.getElementById('pt-req').onchange = e => { pushUndo(); pt.requireFlag = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('pt-fade').onchange = e => { pushUndo(); pt.fadeEffect = e.target.checked; saveWorldOverrides(); };
+            document.getElementById('pt-nofx').onchange = e => { pushUndo(); pt.noEffects = e.target.checked; if (e.target.checked) pt.style = 'invisible'; saveWorldOverrides(); updateInspectorUI(); renderEditor(); };
             document.getElementById('pt-color').onchange = e => { pushUndo(); pt.color = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('pt-room').onchange = e => { pushUndo(); pt.room = parseInt(e.target.value, 10); saveWorldOverrides(); renderEditor(); };
             document.getElementById('pt-troom').onchange = e => { pushUndo(); pt.targetRoom = parseInt(e.target.value, 10); saveWorldOverrides(); renderEditor(); };
@@ -1441,6 +1684,237 @@
             document.getElementById('ins-color-clear').onclick = () => { pushUndo(); delete p.customColor; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-dup').onclick = duplicateSelected;
             document.getElementById('ins-del').onclick = deleteSelected;
+            return;
+        }
+
+        // C) CUSTOM BACKGROUND ZONE INSPECTOR
+        if (sel.kind === 'background') {
+            let bg = sel.ref;
+            box.innerHTML = `
+                <div style="font-weight:900; color:#818cf8; margin-bottom:6px; font-size:13px;">🖼️ ФОН / ЗАДНИЙ ПЛАН</div>
+                <label style="font-size:11px; color:#94a3b8;">Название:
+                    <input id="bg-name" type="text" value="${(bg.name || 'Фон').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px 7px; border-radius:5px; box-sizing:border-box; margin:2px 0 8px 0; font-size:11.5px;">
+                </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
+                    <label style="font-size:11px;">X <input id="ins-x" type="number" value="${Math.round(bg.x)}" class="ed-num-inp"></label>
+                    <label style="font-size:11px;">Y <input id="ins-y" type="number" value="${Math.round(bg.y)}" class="ed-num-inp"></label>
+                    <label style="font-size:11px;">Ширина <input id="ins-w" type="number" value="${Math.round(bg.w)}" class="ed-num-inp"></label>
+                    <label style="font-size:11px;">Высота <input id="ins-h" type="number" value="${Math.round(bg.h)}" class="ed-num-inp"></label>
+                </div>
+                <label style="font-size:11px; color:#94a3b8;">Тип заливки:
+                    <select id="bg-theme" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
+                        <option value="gradient" ${bg.theme !== 'solid' ? 'selected' : ''}>Градиент (верх → низ)</option>
+                        <option value="solid"    ${bg.theme === 'solid' ? 'selected' : ''}>Однотонный цвет</option>
+                    </select>
+                </label>
+                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11px;">
+                    <label style="display:flex; align-items:center; gap:5px;">Верх: <input id="bg-top" type="color" value="${bg.topColor || '#07101f'}" style="width:28px; height:20px; border:none; background:transparent;"></label>
+                    <label style="display:flex; align-items:center; gap:5px;">Низ: <input id="bg-bot" type="color" value="${bg.bottomColor || '#0f2438'}" style="width:28px; height:20px; border:none; background:transparent;"></label>
+                </div>
+                <label style="font-size:11px; color:#94a3b8;">Узор / Декор:
+                    <select id="bg-pattern" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
+                        <option value="none"     ${(!bg.pattern || bg.pattern === 'none') ? 'selected' : ''}>Без узора</option>
+                        <option value="bricks"   ${bg.pattern === 'bricks' ? 'selected' : ''}>🧱 Каменная кладка</option>
+                        <option value="pillars"  ${bg.pattern === 'pillars' ? 'selected' : ''}>🏛️ Древние колонны</option>
+                        <option value="arches"   ${bg.pattern === 'arches' ? 'selected' : ''}>⛩️ Готические арки</option>
+                        <option value="trees"    ${bg.pattern === 'trees' ? 'selected' : ''}>🌲 Силуэты леса</option>
+                        <option value="crystals" ${bg.pattern === 'crystals' ? 'selected' : ''}>💎 Светящиеся кристаллы</option>
+                        <option value="vines"    ${bg.pattern === 'vines' ? 'selected' : ''}>🌿 Свисающие лианы</option>
+                    </select>
+                </label>
+                <label style="font-size:11px; color:#94a3b8;">Атмосфера (частицы):
+                    <select id="bg-atm" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
+                        <option value="none"   ${(!bg.atmosphere || bg.atmosphere === 'none') ? 'selected' : ''}>Без частиц</option>
+                        <option value="rain"   ${bg.atmosphere === 'rain' ? 'selected' : ''}>🌧️ Дождь</option>
+                        <option value="spores" ${bg.atmosphere === 'spores' ? 'selected' : ''}>✨ Лесные споры</option>
+                        <option value="embers" ${bg.atmosphere === 'embers' ? 'selected' : ''}>🔥 Искры / Пепел</option>
+                        <option value="mist"   ${bg.atmosphere === 'mist' ? 'selected' : ''}>🌫️ Нижний туман</option>
+                    </select>
+                </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+                    <label style="font-size:11px;">Прозрачн. (0.1..1) <input id="bg-op" type="number" min="0.1" max="1" step="0.05" value="${bg.opacity !== undefined ? bg.opacity : 0.95}" class="ed-num-inp"></label>
+                    <label style="font-size:11px;">Слой (zIndex) <input id="bg-z" type="number" value="${bg.zIndex || 0}" class="ed-num-inp"></label>
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <button id="ins-dup" class="ed-ctrl-btn" style="flex:1;">📋 Дубль</button>
+                    <button id="ins-del" class="ed-ctrl-btn" style="flex:1; border-color:#ef4444; color:#fca5a5;">🗑️ Удалить</button>
+                </div>
+            `;
+            styleNumInputs();
+            document.getElementById('bg-name').onchange = e => { pushUndo(); bg.name = e.target.value; saveWorldOverrides(); renderEditor(); };
+            bindNumberInput('ins-x', v => { pushUndo(); bg.x = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-y', v => { pushUndo(); bg.y = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-w', v => { pushUndo(); bg.w = Math.max(40, v); saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-h', v => { pushUndo(); bg.h = Math.max(40, v); saveWorldOverrides(); renderEditor(); });
+            document.getElementById('bg-theme').onchange = e => { pushUndo(); bg.theme = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('bg-top').onchange = e => { pushUndo(); bg.topColor = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('bg-bot').onchange = e => { pushUndo(); bg.bottomColor = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('bg-pattern').onchange = e => { pushUndo(); bg.pattern = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('bg-atm').onchange = e => { pushUndo(); bg.atmosphere = e.target.value; saveWorldOverrides(); renderEditor(); };
+            bindNumberInput('bg-op', v => { pushUndo(); bg.opacity = Math.max(0.1, Math.min(1, v)); saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('bg-z', v => { pushUndo(); bg.zIndex = v; saveWorldOverrides(); renderEditor(); });
+            document.getElementById('ins-dup').onclick = duplicateSelected;
+            document.getElementById('ins-del').onclick = deleteSelected;
+            return;
+        }
+
+        // D) PICKUP INSPECTOR (KEY / HP HEART / MAX-HP MASK)
+        if (sel.kind === 'pickup') {
+            let pk = sel.ref;
+            let title = pk.kind === 'key' ? '🔑 КЛЮЧ' : (pk.kind === 'mask' ? '🎭 МАСКА (+Макс. ХП)' : '❤️ СЕРДЦЕ (ХП)');
+            let col = pk.color || (pk.kind === 'key' ? '#facc15' : (pk.kind === 'mask' ? '#38bdf8' : '#ef4444'));
+            box.innerHTML = `
+                <div style="font-weight:900; color:${col}; margin-bottom:6px; font-size:13px;">${title}</div>
+                <label style="font-size:11px; color:#94a3b8;">Тип предмета:
+                    <select id="pk-kind" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
+                        <option value="key"  ${pk.kind === 'key'  ? 'selected' : ''}>🔑 Ключ (для дверей/порталов)</option>
+                        <option value="hp"   ${pk.kind === 'hp'   ? 'selected' : ''}>❤️ Сердце (лечит ХП)</option>
+                        <option value="mask" ${pk.kind === 'mask' ? 'selected' : ''}>🎭 Маска (+Макс. ХП навсегда)</option>
+                    </select>
+                </label>
+                <label style="font-size:11px; color:#94a3b8;">Название:
+                    <input id="pk-name" type="text" value="${(pk.name || '').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px 7px; border-radius:5px; box-sizing:border-box; margin:2px 0 8px 0; font-size:11.5px;">
+                </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
+                    <label style="font-size:11px;">X <input id="ins-x" type="number" value="${Math.round(pk.x)}" class="ed-num-inp"></label>
+                    <label style="font-size:11px;">Y <input id="ins-y" type="number" value="${Math.round(pk.y)}" class="ed-num-inp"></label>
+                </div>
+                ${pk.kind === 'key' ? `
+                    <label style="font-size:11px; color:#facc15;">ID ключа (выбирается в порталах/переходах):
+                        <input id="pk-keyid" type="text" value="${(pk.keyId || pk.id || 'key_1').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #facc15; color:#fff; padding:4px 7px; border-radius:5px; box-sizing:border-box; margin:2px 0 8px 0; font-family:monospace; font-size:11px;">
+                    </label>
+                ` : `
+                    <label style="font-size:11px; color:#94a3b8;">${pk.kind === 'mask' ? 'Прибавка Макс. ХП:' : 'Сколько ХП лечит:'}
+                        <input id="pk-amt" type="number" min="1" max="20" value="${pk.amount || (pk.kind === 'mask' ? 1 : 2)}" class="ed-num-inp" style="margin-bottom:8px;">
+                    </label>
+                `}
+                ${pk.kind === 'hp' ? `
+                    <label style="display:flex; align-items:center; gap:6px; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11.5px; cursor:pointer;">
+                        <input type="checkbox" id="pk-respawn" ${pk.respawnOnBench !== false ? 'checked' : ''}> Возрождать после скамейки
+                    </label>
+                ` : ''}
+                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11px;">
+                    <span>Цвет свечения:</span>
+                    <input id="pk-color" type="color" value="${col}" style="width:30px; height:22px; border:none; background:transparent; cursor:pointer;">
+                </div>
+                ${pk.collected ? `<button id="pk-reset-col" class="ed-ctrl-btn" style="width:100%; margin-bottom:8px; border-color:#4ade80; color:#4ade80;">🔄 Вернуть предмет (сейчас собран)</button>` : ''}
+                <div style="display:flex; gap:6px;">
+                    <button id="ins-dup" class="ed-ctrl-btn" style="flex:1;">📋 Дубль</button>
+                    <button id="ins-del" class="ed-ctrl-btn" style="flex:1; border-color:#ef4444; color:#fca5a5;">🗑️ Удалить</button>
+                </div>
+            `;
+            styleNumInputs();
+            document.getElementById('pk-kind').onchange = e => {
+                pushUndo();
+                pk.kind = e.target.value;
+                if (pk.kind === 'key' && !pk.keyId) pk.keyId = 'key_' + Date.now().toString(36).slice(-4);
+                saveWorldOverrides(); updateInspectorUI(); renderEditor();
+            };
+            document.getElementById('pk-name').onchange = e => { pushUndo(); pk.name = e.target.value; saveWorldOverrides(); renderEditor(); };
+            bindNumberInput('ins-x', v => { pushUndo(); pk.x = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-y', v => { pushUndo(); pk.y = v; saveWorldOverrides(); renderEditor(); });
+            if (document.getElementById('pk-keyid')) {
+                document.getElementById('pk-keyid').onchange = e => { pushUndo(); pk.keyId = e.target.value.trim() || 'custom_key'; saveWorldOverrides(); renderEditor(); };
+            }
+            if (document.getElementById('pk-amt')) {
+                bindNumberInput('pk-amt', v => { pushUndo(); pk.amount = Math.max(1, v); saveWorldOverrides(); renderEditor(); });
+            }
+            if (document.getElementById('pk-respawn')) {
+                document.getElementById('pk-respawn').onchange = e => { pushUndo(); pk.respawnOnBench = e.target.checked; saveWorldOverrides(); };
+            }
+            document.getElementById('pk-color').onchange = e => { pushUndo(); pk.color = e.target.value; saveWorldOverrides(); renderEditor(); };
+            if (document.getElementById('pk-reset-col')) {
+                document.getElementById('pk-reset-col').onclick = () => { pushUndo(); pk.collected = false; saveWorldOverrides(); updateInspectorUI(); renderEditor(); };
+            }
+            document.getElementById('ins-dup').onclick = duplicateSelected;
+            document.getElementById('ins-del').onclick = deleteSelected;
+            return;
+        }
+
+        // E) CUSTOM ENEMY INSPECTOR (LIVE EDIT & SAVE AS TEMPLATE)
+        if (sel.kind === 'enemy') {
+            let en = sel.ref;
+            box.innerHTML = `
+                <div style="font-weight:900; color:${en.glowColor || '#4ade80'}; margin-bottom:6px; font-size:13px;">👾 ВРАГ: ${(en.name || 'Монстр').replace(/</g, '&lt;')}</div>
+                <label style="font-size:11px; color:#94a3b8;">Название:
+                    <input id="en-name" type="text" value="${(en.name || '').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px 7px; border-radius:5px; box-sizing:border-box; margin:2px 0 8px 0; font-size:11.5px;">
+                </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
+                    <label style="font-size:10.5px;">Форма:
+                        <select id="en-shape" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:4px; font-size:11px;">
+                            <option value="crawler" ${en.shape === 'crawler' ? 'selected' : ''}>🐛 Ползун</option>
+                            <option value="fly"     ${en.shape === 'fly'     ? 'selected' : ''}>🦋 Мошка</option>
+                            <option value="slime"   ${en.shape === 'slime'   ? 'selected' : ''}>🟣 Слизень</option>
+                            <option value="demon"   ${en.shape === 'demon'   ? 'selected' : ''}>🦇 Демон</option>
+                            <option value="knight"  ${en.shape === 'knight'  ? 'selected' : ''}>⚔️ Рыцарь</option>
+                            <option value="orb"     ${en.shape === 'orb'     ? 'selected' : ''}>🔮 Сфера</option>
+                        </select>
+                    </label>
+                    <label style="font-size:10.5px;">ИИ:
+                        <select id="en-ai" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:4px; font-size:11px;">
+                            <option value="patrol"  ${en.ai === 'patrol'  ? 'selected' : ''}>🚶 Патруль</option>
+                            <option value="flyer"   ${en.ai === 'flyer'   ? 'selected' : ''}>🕊️ Летает</option>
+                            <option value="shooter" ${en.ai === 'shooter' ? 'selected' : ''}>🧪 Стрелок</option>
+                            <option value="chaser"  ${en.ai === 'chaser'  ? 'selected' : ''}>🔥 Охотник</option>
+                            <option value="jumper"  ${en.ai === 'jumper'  ? 'selected' : ''}>🦘 Прыгун</option>
+                        </select>
+                    </label>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
+                    <label style="font-size:10.5px;">X <input id="ins-x" type="number" value="${Math.round(en.x)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">Y <input id="ins-y" type="number" value="${Math.round(en.y)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">Ширина <input id="ins-w" type="number" value="${Math.round(en.w || 36)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">Высота <input id="ins-h" type="number" value="${Math.round(en.h || 28)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">❤️ ХП <input id="en-hp" type="number" min="1" value="${en.maxHp || 3}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">⚔️ Урон <input id="en-dmg" type="number" min="0.5" step="0.5" value="${en.dmg || 1}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">⚡ Скор. <input id="en-spd" type="number" min="0.2" step="0.2" value="${en.speed || 1.5}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">📏 Радиус <input id="en-rng" type="number" min="40" value="${en.patrolRange || 180}" class="ed-num-inp"></label>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:6px; font-size:11px;">
+                    <label style="display:flex; align-items:center; gap:4px;">Тело <input id="en-col" type="color" value="${en.color || '#15803d'}" style="width:26px; height:20px; border:none; background:transparent;"></label>
+                    <label style="display:flex; align-items:center; gap:4px;">Свет <input id="en-glow" type="color" value="${en.glowColor || '#4ade80'}" style="width:26px; height:20px; border:none; background:transparent;"></label>
+                </div>
+                <label style="display:flex; align-items:center; gap:6px; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11.5px; cursor:pointer;">
+                    <input type="checkbox" id="en-pogo" ${en.pogoable !== false ? 'checked' : ''}> Можно отталкиваться пого
+                </label>
+                <button id="en-save-tpl" class="ed-ctrl-btn" style="width:100%; margin-bottom:8px; background:#14532d; border-color:#4ade80; color:#bbf7d0; font-weight:700;">💾 Сохранить как свой шаблон</button>
+                <div style="display:flex; gap:6px;">
+                    <button id="ins-dup" class="ed-ctrl-btn" style="flex:1;">📋 Дубль</button>
+                    <button id="ins-del" class="ed-ctrl-btn" style="flex:1; border-color:#ef4444; color:#fca5a5;">🗑️ Удалить</button>
+                </div>
+            `;
+            styleNumInputs();
+            document.getElementById('en-name').onchange = e => { pushUndo(); en.name = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('en-shape').onchange = e => { pushUndo(); en.shape = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('en-ai').onchange = e => { pushUndo(); en.ai = e.target.value; saveWorldOverrides(); renderEditor(); };
+            bindNumberInput('ins-x', v => { pushUndo(); en.x = v; en.spawnX = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-y', v => { pushUndo(); en.y = v; en.spawnY = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-w', v => { pushUndo(); en.w = Math.max(18, v); saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-h', v => { pushUndo(); en.h = Math.max(18, v); saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('en-hp', v => { pushUndo(); en.maxHp = Math.max(1, v); en.hp = en.maxHp; en.dead = false; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('en-dmg', v => { pushUndo(); en.dmg = Math.max(0.5, v); saveWorldOverrides(); });
+            bindNumberInput('en-spd', v => { pushUndo(); en.speed = Math.max(0.2, v); saveWorldOverrides(); });
+            bindNumberInput('en-rng', v => { pushUndo(); en.patrolRange = Math.max(40, v); saveWorldOverrides(); renderEditor(); });
+            document.getElementById('en-col').onchange = e => { pushUndo(); en.color = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('en-glow').onchange = e => { pushUndo(); en.glowColor = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('en-pogo').onchange = e => { pushUndo(); en.pogoable = e.target.checked; saveWorldOverrides(); };
+            document.getElementById('en-save-tpl').onclick = () => {
+                if (typeof window.saveUserEnemyTemplate === 'function') {
+                    let saved = window.saveUserEnemyTemplate({
+                        tplId: 'tpl_user_' + Date.now().toString(36),
+                        name: en.name || 'Мой враг',
+                        ai: en.ai, shape: en.shape, hp: en.maxHp, dmg: en.dmg,
+                        speed: en.speed, w: en.w, h: en.h, patrolRange: en.patrolRange,
+                        color: en.color, glowColor: en.glowColor, pogoable: en.pogoable
+                    });
+                    ed.selectedEnemyTplId = saved.tplId;
+                    refreshEnemyTemplateSelect();
+                    setStatus(`⭐ Шаблон «${saved.name}» сохранён!`, '#4ade80');
+                }
+            };
+            document.getElementById('ins-dup').onclick = duplicateSelected;
+            document.getElementById('ins-del').onclick = deleteSelected;
+            return;
         }
     }
 
@@ -1458,8 +1932,11 @@
 
     function shiftSelectedGroup(dx, dy) {
         ed.selectedItems.forEach(it => {
-            if (it.kind === 'platform' || it.kind === 'spike' || it.kind === 'portal') {
+            if (it.kind === 'platform' || it.kind === 'spike' || it.kind === 'portal' || it.kind === 'background' || it.kind === 'pickup') {
                 it.ref.x += dx; it.ref.y += dy;
+            } else if (it.kind === 'enemy') {
+                it.ref.x += dx; it.ref.y += dy;
+                it.ref.spawnX = it.ref.x; it.ref.spawnY = it.ref.y;
             } else if (it.kind === 'tr_a') {
                 it.ref.ax += dx; it.ref.ay += dy;
             } else if (it.kind === 'tr_b') {
@@ -1482,6 +1959,9 @@
         let plats = getLivePlatforms();
         let spikes = getLiveSpikes();
         let trs = getLiveTransitions();
+        let bgs = getLiveBackgrounds();
+        let pks = getLivePickups();
+        let ens = getLiveEnemies();
         let dupedTrRefs = new Set();
 
         ed.selectedItems.forEach(it => {
@@ -1493,6 +1973,22 @@
                 let copy = Object.assign({}, it.ref, { x: it.ref.x + 40, y: it.ref.y });
                 spikes.push(copy);
                 newSel.push({ kind: 'spike', ref: copy });
+            } else if (it.kind === 'background') {
+                let copy = Object.assign({}, it.ref, { id: 'bg_' + Date.now() + '_' + Math.floor(Math.random() * 999), x: it.ref.x + 40, y: it.ref.y + 40 });
+                bgs.push(copy);
+                newSel.push({ kind: 'background', ref: copy });
+            } else if (it.kind === 'pickup') {
+                let copy = Object.assign({}, it.ref, { id: 'pk_' + Date.now() + '_' + Math.floor(Math.random() * 999), x: it.ref.x + 36, y: it.ref.y, collected: false });
+                pks.push(copy);
+                newSel.push({ kind: 'pickup', ref: copy });
+            } else if (it.kind === 'enemy') {
+                let copy = Object.assign({}, serializeEnemy(it.ref), {
+                    id: 'en_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+                    x: it.ref.x + 50, y: it.ref.y, spawnX: it.ref.x + 50, spawnY: it.ref.y,
+                    hp: it.ref.maxHp || 3, dead: false, projectiles: []
+                });
+                ens.push(copy);
+                newSel.push({ kind: 'enemy', ref: copy });
             } else if ((it.kind === 'tr_a' || it.kind === 'tr_b') && !dupedTrRefs.has(it.ref)) {
                 dupedTrRefs.add(it.ref);
                 let copy = Object.assign({}, it.ref, {
@@ -1524,17 +2020,23 @@
 
     function deleteSelected() {
         if (ed.selectedItems.length === 0) return;
-        let deletables = ed.selectedItems.filter(it => ['platform', 'spike', 'tr_a', 'tr_b', 'portal'].includes(it.kind));
+        let deletables = ed.selectedItems.filter(it => ['platform', 'spike', 'tr_a', 'tr_b', 'portal', 'background', 'pickup', 'enemy'].includes(it.kind));
         if (deletables.length === 0) return;
 
         pushUndo();
         let plats = getLivePlatforms();
         let spikes = getLiveSpikes();
         let trs = getLiveTransitions();
+        let bgs = getLiveBackgrounds();
+        let pks = getLivePickups();
+        let ens = getLiveEnemies();
 
         deletables.forEach(it => {
             if (it.kind === 'platform') { let idx = plats.indexOf(it.ref); if (idx >= 0) plats.splice(idx, 1); }
             else if (it.kind === 'spike') { let idx = spikes.indexOf(it.ref); if (idx >= 0) spikes.splice(idx, 1); }
+            else if (it.kind === 'background') { let idx = bgs.indexOf(it.ref); if (idx >= 0) bgs.splice(idx, 1); }
+            else if (it.kind === 'pickup') { let idx = pks.indexOf(it.ref); if (idx >= 0) pks.splice(idx, 1); }
+            else if (it.kind === 'enemy') { let idx = ens.indexOf(it.ref); if (idx >= 0) ens.splice(idx, 1); }
             else { let idx = trs.indexOf(it.ref); if (idx >= 0) trs.splice(idx, 1); }
         });
 
@@ -1577,11 +2079,75 @@
 
         document.getElementById('ed-snap-select').onchange = e => { ed.snap = parseInt(e.target.value, 10) || 1; };
         document.getElementById('ed-draw-color-picker').onchange = e => { ed.customDrawColor = e.target.value; };
+        let tplSel = document.getElementById('ed-enemy-tpl-select');
+        if (tplSel) {
+            tplSel.onchange = e => {
+                ed.selectedEnemyTplId = e.target.value;
+                ed.drawPreset = 'enemy_place';
+                document.querySelectorAll('.ed-pal-btn').forEach(x => x.classList.toggle('active', x.dataset.presetId === 'enemy_place'));
+                setTool('draw');
+            };
+        }
+
+        // Enemy Creator Modal Live Preview & Save
+        const renderEnemyCreatorPreview = () => {
+            let pcv = document.getElementById('ed-enemy-preview-canvas');
+            if (!pcv) return;
+            let pctx = pcv.getContext('2d');
+            pctx.clearRect(0, 0, pcv.width, pcv.height);
+            let w = Math.min(72, Math.max(18, parseFloat(document.getElementById('ec-w').value) || 36));
+            let h = Math.min(64, Math.max(18, parseFloat(document.getElementById('ec-h').value) || 30));
+            let mock = {
+                x: (pcv.width - w) / 2, y: (pcv.height - h) / 2, w, h,
+                shape: document.getElementById('ec-shape').value,
+                color: document.getElementById('ec-color').value,
+                glowColor: document.getElementById('ec-glow').value,
+                dir: 1, hitTimer: 0
+            };
+            if (typeof window.drawCustomEnemySprite === 'function') {
+                window.drawCustomEnemySprite(pctx, mock, Date.now());
+            }
+        };
+        document.getElementById('ed-btn-enemy-creator').onclick = () => {
+            let modal = document.getElementById('ed-modal-enemy-creator');
+            modal.style.display = 'flex';
+            renderEnemyCreatorPreview();
+        };
+        ['ec-shape', 'ec-color', 'ec-glow', 'ec-w', 'ec-h'].forEach(id => {
+            let inp = document.getElementById(id);
+            if (inp) inp.oninput = renderEnemyCreatorPreview;
+        });
+        document.getElementById('ec-btn-save-place').onclick = () => {
+            if (typeof window.saveUserEnemyTemplate !== 'function') return;
+            let tpl = {
+                tplId: 'tpl_user_' + Date.now().toString(36),
+                name: (document.getElementById('ec-name').value || 'Мой Монстр').trim(),
+                shape: document.getElementById('ec-shape').value,
+                ai: document.getElementById('ec-ai').value,
+                hp: Math.max(1, parseFloat(document.getElementById('ec-hp').value) || 4),
+                dmg: Math.max(0.5, parseFloat(document.getElementById('ec-dmg').value) || 1),
+                speed: Math.max(0.2, parseFloat(document.getElementById('ec-spd').value) || 1.8),
+                w: Math.max(18, parseFloat(document.getElementById('ec-w').value) || 36),
+                h: Math.max(18, parseFloat(document.getElementById('ec-h').value) || 30),
+                patrolRange: Math.max(40, parseFloat(document.getElementById('ec-range').value) || 180),
+                color: document.getElementById('ec-color').value,
+                glowColor: document.getElementById('ec-glow').value,
+                pogoable: document.getElementById('ec-pogo').checked
+            };
+            let saved = window.saveUserEnemyTemplate(tpl);
+            ed.selectedEnemyTplId = saved.tplId;
+            refreshEnemyTemplateSelect();
+            ed.drawPreset = 'enemy_place';
+            document.querySelectorAll('.ed-pal-btn').forEach(x => x.classList.toggle('active', x.dataset.presetId === 'enemy_place'));
+            setTool('draw');
+            document.getElementById('ed-modal-enemy-creator').style.display = 'none';
+            setStatus(`🧬 Враг «${saved.name}» создан! Кликни по карте, чтобы поставить его.`, '#4ade80');
+        };
 
         document.getElementById('ed-btn-copy-all').onclick = () => {
             let note = document.getElementById('ed-note-input').value.trim();
             let json = document.getElementById('ed-json-output').value.trim();
-            let text = `[ПРАВКИ КАРТЫ И ПЕРЕХОДОВ v92.0]\nЗаметка: ${note || '(нет заметок)'}\n\nКод карты:\n${json}`;
+            let text = `[ПРАВКИ КАРТЫ И ОБЪЕКТОВ v92.1]\nЗаметка: ${note || '(нет заметок)'}\n\nКод карты:\n${json}`;
             navigator.clipboard.writeText(text).then(() => {
                 alert('✅ Скопировано! Вставь это сообщение в чат.');
                 document.getElementById('ed-modal-export').style.display = 'none';
@@ -1640,7 +2206,7 @@
 
             if (ed.tool === 'erase') {
                 let hit = hitTestObject(w.x, w.y);
-                if (hit && ['platform', 'spike', 'tr_a', 'tr_b', 'portal'].includes(hit.kind)) {
+                if (hit && ['platform', 'spike', 'tr_a', 'tr_b', 'portal', 'background', 'pickup', 'enemy'].includes(hit.kind)) {
                     ed.selectedItems = [hit];
                     deleteSelected();
                 }
@@ -1648,10 +2214,51 @@
             }
 
             if (ed.tool === 'draw') {
-                ed.dragMode = 'draw';
                 let sx = snapVal(w.x), sy = snapVal(w.y);
+                let preset = DRAW_PRESETS.find(p => p.id === ed.drawPreset) || DRAW_PRESETS[0];
+
+                // Instant 1-click placement for Keys, HP Hearts, Masks & Enemies!
+                if (preset.isPickup) {
+                    pushUndo();
+                    let k = preset.pickupKind;
+                    let pk = {
+                        id: 'pk_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 999),
+                        kind: k,
+                        x: sx, y: sy,
+                        name: k === 'key' ? 'Золотой Ключ' : (k === 'mask' ? 'Маска Жизни' : 'Сердце ОЗ'),
+                        keyId: k === 'key' ? ('key_' + Date.now().toString(36).slice(-4)) : undefined,
+                        amount: k === 'mask' ? 1 : 2,
+                        respawnOnBench: k === 'hp',
+                        color: preset.color,
+                        collected: false
+                    };
+                    getLivePickups().push(pk);
+                    ed.selectedItems = [{ kind: 'pickup', ref: pk }];
+                    saveWorldOverrides();
+                    updateInspectorUI();
+                    renderEditor();
+                    setStatus(`${preset.icon} Поставлено: ${pk.name}`, preset.color);
+                    return;
+                }
+                if (preset.isEnemy) {
+                    pushUndo();
+                    let tpls = window.CUSTOM_ENEMY_TEMPLATES || [];
+                    let tpl = tpls.find(t => t.tplId === ed.selectedEnemyTplId) || tpls[0];
+                    let en = (typeof window.createEnemyFromTemplate === 'function')
+                        ? window.createEnemyFromTemplate(tpl, sx - ((tpl && tpl.w) || 36) / 2, sy - ((tpl && tpl.h) || 28) / 2)
+                        : { id: 'en_' + Date.now(), name: 'Враг', ai: 'patrol', shape: 'crawler', x: sx, y: sy, spawnX: sx, spawnY: sy, w: 36, h: 28, hp: 3, maxHp: 3, dmg: 1, speed: 1.5, patrolRange: 180, color: '#15803d', glowColor: '#4ade80', pogoable: true, projectiles: [] };
+                    getLiveEnemies().push(en);
+                    ed.selectedItems = [{ kind: 'enemy', ref: en }];
+                    saveWorldOverrides();
+                    updateInspectorUI();
+                    renderEditor();
+                    setStatus(`👾 Поставлен враг: ${en.name} (${en.maxHp} HP)`, en.glowColor || '#4ade80');
+                    return;
+                }
+
+                ed.dragMode = 'draw';
                 ed.dragStartWorld = { x: sx, y: sy };
-                ed.drawPreview = { x: sx, y: sy, w: 60, h: 40 };
+                ed.drawPreview = { x: sx, y: sy, w: preset.isBackground ? 240 : 60, h: preset.isBackground ? 160 : 40 };
                 renderEditor();
                 return;
             }
@@ -1721,7 +2328,7 @@
             if (hud) {
                 let rn = detectRoomNumberAt(w.x, w.y);
                 let roomTxt = rn === 0 ? 'Общий мир / Лес' : `Комната ${rn}`;
-                hud.textContent = `X: ${Math.round(w.x)} | Y: ${Math.round(w.y)}  •  ${roomTxt}  •  Платформ: ${getLivePlatforms().length} | Шипов: ${getLiveSpikes().length} | Связей: ${getLiveTransitions().length}`;
+                hud.textContent = `X: ${Math.round(w.x)} | Y: ${Math.round(w.y)}  •  ${roomTxt}  •  Блоков: ${getLivePlatforms().length} | Врагов: ${getLiveEnemies().length} | Предм: ${getLivePickups().length} | Фонов: ${getLiveBackgrounds().length}`;
             }
 
             if (ed.dragMode === 'pan') {
@@ -1762,6 +2369,7 @@
                         it.ref.bx = nx; it.ref.by = ny;
                     } else {
                         it.ref.x = nx; it.ref.y = ny;
+                        if (it.kind === 'enemy') { it.ref.spawnX = nx; it.ref.spawnY = ny; }
                         if (it.kind === 'hero') syncHeroRoomFromPos(it.ref);
                     }
                 }
@@ -1830,6 +2438,16 @@
                                 ed.selectedItems.push({ kind: 'spike', ref: sp });
                             }
                         });
+                        getLivePickups().forEach(pk => {
+                            if (rectsOverlap(m.x, m.y, m.w, m.h, pk.x - 16, pk.y - 16, 32, 32) && !isSelected('pickup', pk)) {
+                                ed.selectedItems.push({ kind: 'pickup', ref: pk });
+                            }
+                        });
+                        getLiveEnemies().forEach(en => {
+                            if (rectsOverlap(m.x, m.y, m.w, m.h, en.x, en.y, en.w || 36, en.h || 28) && !isSelected('enemy', en)) {
+                                ed.selectedItems.push({ kind: 'enemy', ref: en });
+                            }
+                        });
                         getLiveTransitions().forEach(tr => {
                             if (tr.kindType === 'transition') {
                                 if (rectsOverlap(m.x, m.y, m.w, m.h, tr.ax, tr.ay, tr.aw, tr.ah) && !isSelected('tr_a', tr)) ed.selectedItems.push({ kind: 'tr_a', ref: tr });
@@ -1864,7 +2482,24 @@
                 let preset = DRAW_PRESETS.find(p => p.id === ed.drawPreset) || DRAW_PRESETS[0];
                 pushUndo();
 
-                if (preset.isLink && preset.kindType === 'transition') {
+                if (preset.isBackground) {
+                    let bg = {
+                        id: 'bg_' + Date.now().toString(36),
+                        name: 'Фон комнаты',
+                        x: box.x, y: box.y,
+                        w: Math.max(80, box.w), h: Math.max(60, box.h),
+                        theme: 'gradient',
+                        topColor: '#07101f',
+                        bottomColor: '#132a46',
+                        pattern: 'bricks',
+                        atmosphere: 'none',
+                        opacity: 0.95,
+                        zIndex: 0
+                    };
+                    getLiveBackgrounds().push(bg);
+                    ed.selectedItems = [{ kind: 'background', ref: bg }];
+                    setStatus('🖼️ Добавлена зона фона! Настрой цвета, узор и атмосферу справа.', '#818cf8');
+                } else if (preset.isLink && preset.kindType === 'transition') {
                     let rn = detectRoomNumberAt(box.x + box.w / 2, box.y + box.h / 2);
                     let tr = {
                         id: 'tr_' + Date.now(),
@@ -1874,7 +2509,7 @@
                         roomA: rn, exitDirA: 'left',
                         bx: box.x + Math.max(45, box.w) + 180, by: box.y, bw: Math.max(45, box.w), bh: Math.max(70, box.h),
                         roomB: rn, exitDirB: 'right',
-                        fadeEffect: true, requireFlag: 'none', color: preset.color
+                        fadeEffect: true, noEffects: false, requireFlag: 'none', color: preset.color
                     };
                     getLiveTransitions().push(tr);
                     ed.selectedItems = [{ kind: 'tr_b', ref: tr }];
@@ -1890,11 +2525,13 @@
                         targetY: box.y + Math.max(60, box.h),
                         room: rn, targetRoom: 0,
                         triggerType: preset.triggerType, style: preset.style,
-                        fadeEffect: true, requireFlag: 'none', color: preset.color
+                        fadeEffect: preset.fadeEffect !== undefined ? preset.fadeEffect : true,
+                        noEffects: !!preset.noEffects,
+                        requireFlag: 'none', color: preset.color
                     };
                     getLiveTransitions().push(pt);
                     ed.selectedItems = [{ kind: 'portal', ref: pt }];
-                    setStatus(`🌀 Добавлен ${preset.name}! Перетащи 🎯 ВЫХОД или укажи его кликом справа.`, '#e879f9');
+                    setStatus(`${preset.icon} Добавлен ${preset.name}! Перетащи 🎯 ВЫХОД или укажи его кликом справа.`, '#e879f9');
                 } else if (preset.isSpike) {
                     let sp = { x: box.x, y: box.y, w: Math.max(24, box.w), h: Math.max(20, box.h) };
                     getLiveSpikes().push(sp);
@@ -2134,6 +2771,36 @@
             drawRoomFrame(ctx, 1420, 4530, 1000, 400, 'КОМНАТА 5 (АРЕНА БОССА)', 'rgba(236, 72, 153, 0.28)');
         }
 
+        // 2B. Custom Background Zones (rendered behind platforms)
+        if (ed.mode === 'story') {
+            for (let bg of getLiveBackgrounds()) {
+                if (!bg || bg.x + bg.w < viewL - 50 || bg.x > viewR + 50 || bg.y + bg.h < viewT - 50 || bg.y > viewB + 50) continue;
+                let sel = isSelected('background', bg);
+                ctx.save();
+                ctx.globalAlpha = Math.max(0.25, Math.min(0.75, bg.opacity || 0.7));
+                if (bg.theme === 'solid') {
+                    ctx.fillStyle = bg.topColor || '#07101f';
+                } else {
+                    let grd = ctx.createLinearGradient(bg.x, bg.y, bg.x, bg.y + bg.h);
+                    grd.addColorStop(0, bg.topColor || '#07101f');
+                    grd.addColorStop(1, bg.bottomColor || '#132a46');
+                    ctx.fillStyle = grd;
+                }
+                ctx.fillRect(bg.x, bg.y, bg.w, bg.h);
+                ctx.globalAlpha = 1;
+                ctx.strokeStyle = sel ? '#ffffff' : '#818cf8';
+                ctx.lineWidth = (sel ? 3 : 1.5) / ed.zoom;
+                ctx.setLineDash([8 / ed.zoom, 5 / ed.zoom]);
+                ctx.strokeRect(bg.x, bg.y, bg.w, bg.h);
+                ctx.setLineDash([]);
+                ctx.fillStyle = sel ? '#ffffff' : '#a5b4fc';
+                ctx.font = `bold ${Math.round(11 / Math.max(0.5, ed.zoom))}px sans-serif`;
+                ctx.textAlign = 'left';
+                ctx.fillText(`🖼️ ${bg.name || 'Фон'} (${bg.pattern || 'none'})`, bg.x + 8 / ed.zoom, bg.y + 16 / ed.zoom);
+                ctx.restore();
+            }
+        }
+
         // 3. Platforms
         for (let p of getLivePlatforms()) {
             let ph = p.h || 24;
@@ -2195,7 +2862,6 @@
                     let axm = item.ax + item.aw / 2, aym = item.ay + item.ah / 2;
                     let bxm = item.bx + item.bw / 2, bym = item.by + item.bh / 2;
 
-                    // Double-headed dashed link line A <-> B
                     ctx.save();
                     ctx.strokeStyle = col;
                     ctx.globalAlpha = anySel ? 0.92 : 0.35;
@@ -2207,12 +2873,10 @@
                     ctx.setLineDash([]);
                     ctx.restore();
 
-                    // Side A box
-                    drawTransitionSideBox(ctx, item.ax, item.ay, item.aw, item.ah, `A ${DIR_ARROWS[item.exitDirA] || '→'}`, item.name, '#38bdf8', selA);
-                    // Side B box
-                    drawTransitionSideBox(ctx, item.bx, item.by, item.bw, item.bh, `B ${DIR_ARROWS[item.exitDirB] || '←'}`, '', '#34d399', selB);
+                    let noFxTag = item.noEffects ? ' 👻' : '';
+                    drawTransitionSideBox(ctx, item.ax, item.ay, item.aw, item.ah, `A ${DIR_ARROWS[item.exitDirA] || '→'}${noFxTag}`, item.name, '#38bdf8', selA);
+                    drawTransitionSideBox(ctx, item.bx, item.by, item.bw, item.bh, `B ${DIR_ARROWS[item.exitDirB] || '←'}${noFxTag}`, '', '#34d399', selB);
                 } else {
-                    // Portal (Entry -> Target)
                     let sel = isSelected('portal', item) || isSelected('portal_target', item);
                     let midX = item.x + item.w / 2, midY = item.y + item.h / 2;
 
@@ -2234,10 +2898,11 @@
                     ctx.closePath(); ctx.fill();
                     ctx.restore();
 
-                    let tag = item.triggerType === 'down' ? '⬇️ НАЖАТЬ ↓' : (item.triggerType === 'up' ? '⬆️ НАЖАТЬ ↑' : '🌀 ПОРТАЛ');
+                    let tag = (item.noEffects || item.style === 'invisible')
+                        ? '👻 БЕЗ ЭФФ.'
+                        : (item.triggerType === 'down' ? '⬇️ НАЖАТЬ ↓' : (item.triggerType === 'up' ? '⬆️ НАЖАТЬ ↑' : '🌀 ПОРТАЛ'));
                     drawTransitionSideBox(ctx, item.x, item.y, item.w, item.h, tag, item.name, col, sel);
 
-                    // Draggable Target Bullseye
                     ctx.save();
                     let tRad = 13 / Math.max(0.5, ed.zoom);
                     ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -2256,6 +2921,64 @@
                     }
                     ctx.restore();
                 }
+            }
+        }
+
+        // 5B. Custom Pickups (Keys, HP Hearts, Max-HP Masks)
+        if (ed.mode === 'story') {
+            for (let pk of getLivePickups()) {
+                if (!pk || pk.x < viewL - 60 || pk.x > viewR + 60 || pk.y < viewT - 60 || pk.y > viewB + 60) continue;
+                let sel = isSelected('pickup', pk);
+                let col = pk.color || (pk.kind === 'key' ? '#facc15' : (pk.kind === 'mask' ? '#38bdf8' : '#ef4444'));
+                let icon = pk.kind === 'key' ? '🔑' : (pk.kind === 'mask' ? '🎭' : '❤️');
+                let rad = 16 / Math.max(0.5, ed.zoom);
+                ctx.save();
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+                ctx.beginPath(); ctx.arc(pk.x, pk.y, rad, 0, Math.PI * 2); ctx.fill();
+                ctx.lineWidth = (sel ? 3 : 2) / ed.zoom;
+                ctx.strokeStyle = sel ? '#ffffff' : col;
+                ctx.stroke();
+                ctx.font = `${Math.round(15 / Math.max(0.5, ed.zoom))}px sans-serif`;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(icon, pk.x, pk.y);
+                ctx.fillStyle = col;
+                ctx.font = `bold ${Math.round(10 / Math.max(0.5, ed.zoom))}px sans-serif`;
+                let lbl = pk.kind === 'key' ? (pk.name || pk.keyId || 'Ключ') : (pk.kind === 'mask' ? `+${pk.amount || 1} Маска` : `+${pk.amount || 2} ХП`);
+                ctx.fillText(lbl, pk.x, pk.y - rad - 8 / ed.zoom);
+                ctx.restore();
+            }
+
+            // 5C. Custom Enemies
+            let nowMs = Date.now();
+            for (let en of getLiveEnemies()) {
+                if (!en || en.x + (en.w || 36) < viewL - 100 || en.x > viewR + 100 || en.y + (en.h || 28) < viewT - 100 || en.y > viewB + 100) continue;
+                let sel = isSelected('enemy', en);
+                let ew = en.w || 36, eh = en.h || 28;
+                ctx.save();
+                if (sel && en.patrolRange) {
+                    ctx.strokeStyle = 'rgba(74, 222, 128, 0.45)';
+                    ctx.lineWidth = 1.5 / ed.zoom;
+                    ctx.setLineDash([6 / ed.zoom, 4 / ed.zoom]);
+                    ctx.beginPath();
+                    ctx.moveTo(en.x + ew / 2 - en.patrolRange, en.y + eh / 2);
+                    ctx.lineTo(en.x + ew / 2 + en.patrolRange, en.y + eh / 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                if (typeof window.drawCustomEnemySprite === 'function') {
+                    window.drawCustomEnemySprite(ctx, en, nowMs);
+                } else {
+                    ctx.fillStyle = en.color || '#15803d';
+                    ctx.fillRect(en.x, en.y, ew, eh);
+                }
+                ctx.strokeStyle = sel ? '#ffffff' : (en.glowColor || '#4ade80');
+                ctx.lineWidth = (sel ? 2.5 : 1.2) / ed.zoom;
+                ctx.strokeRect(en.x - 2, en.y - 2, ew + 4, eh + 4);
+                ctx.fillStyle = en.glowColor || '#4ade80';
+                ctx.font = `bold ${Math.round(10 / Math.max(0.5, ed.zoom))}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(`${en.name || 'Враг'} (${en.maxHp || 3}❤️)`, en.x + ew / 2, en.y - 8 / ed.zoom);
+                ctx.restore();
             }
         }
 
@@ -2370,11 +3093,14 @@
         let out = document.getElementById('ed-json-output');
         modal.style.display = 'flex';
         out.value = JSON.stringify({
-            version: '92.0',
+            version: '92.1',
             mode: ed.mode,
             platforms: getLivePlatforms(),
             spikes: getLiveSpikes(),
             transitions: getLiveTransitions(),
+            backgrounds: getLiveBackgrounds(),
+            pickups: getLivePickups(),
+            enemies: getLiveEnemies().map(serializeEnemy),
             config: window.STORY_CONFIG || {}
         }, null, 2);
     }

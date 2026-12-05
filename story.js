@@ -3196,13 +3196,16 @@ function restAtCampfire(benchId = 1) {
     storyState.stepTimer = 0;
     spawnStoryWorldEnemies();
     regrowStoryGrass();
+    if (typeof window.resetCustomWorldOnBench === 'function') window.resetCustomWorldOnBench();
 
-    let maxPartyHp = storyState.mireHpShardCollected ? 6 : 5;
+    let extraMasks = (storyState.collectedMasks ? Object.keys(storyState.collectedMasks).length : 0);
+    let maxPartyHp = (storyState.mireHpShardCollected ? 6 : 5) + extraMasks;
     for (let idx = 0; idx < players.length; idx++) {
         let pl = players[idx];
         if (!pl) continue;
-        pl.hp = maxPartyHp;
-        pl.maxHp = maxPartyHp;
+        let finalMax = Math.max(maxPartyHp, pl.maxHp || 5);
+        pl.hp = finalMax;
+        pl.maxHp = finalMax;
         pl.purpleHp = 0;
         pl.isDowned = false;
         pl.downedTimer = 0;
@@ -4090,6 +4093,11 @@ function drawStoryMode() {
     // 5b. Water Pond right of Bench 1 (X: 3820..4500, Y: 355..445)
     drawStoryWaterPond();
 
+    // 5b-2. Map Editor Custom Background Zones (behind platforms)
+    if (typeof window.drawCustomBackgrounds === 'function') {
+        window.drawCustomBackgrounds();
+    }
+
     // 5c. Mossy Platforms & Upper Tier Roof (Floor 2: X = -150..3820, Y = -25)
     drawStoryMossyPlatformsAndRoof();
 
@@ -4207,7 +4215,10 @@ function drawStoryMode() {
     // 11c. Ambient Bioluminescent Fireflies & Forest Spores (Peaceful drifting motes)
     drawStoryAmbientParticles(camX, camY);
 
-    // 11d. v91.0 Physics Impact Particles (bouncing sparks, chips & embers) & Editable Portals/Transitions
+    // 11d. v92.1 Custom World Pickups/Enemies, Editable Portals/Transitions & Impact Particles
+    if (typeof window.drawCustomWorldObjects === 'function') {
+        window.drawCustomWorldObjects();
+    }
     if (typeof window.drawCustomTransitions === 'function') {
         window.drawCustomTransitions(ctx);
     }
@@ -6120,6 +6131,11 @@ function updateStoryGameplayEntities() {
     if (storyState.currentRoom === 3 || storyState.currentRoom === 4 || storyState.currentRoom === 5 || (p1 && p1.y >= 3200)) {
         updateStoryMire();
     }
+
+    // 11. Update Map Editor Custom Pickups (Keys, HP, Masks) & Custom Enemies
+    if (typeof window.updateCustomWorldObjects === 'function') {
+        window.updateCustomWorldObjects();
+    }
 }
 
 function updateStoryScrollRitual() {
@@ -7976,6 +7992,11 @@ function drawStoryMireWorld() {
             ctx.fill();
         }
         ctx.restore();
+    }
+
+    // 1B. Map Editor Custom Background Zones (rendered behind Room 3/4/5 platforms)
+    if (typeof window.drawCustomBackgrounds === 'function') {
+        window.drawCustomBackgrounds();
     }
 
     // =========================================================================

@@ -779,15 +779,6 @@ function updatePlayers() {
         let onPlatform = false;
         if (p.vy >= 0) {
             for (let plat of platforms) {
-                if (plat.isWall || plat.isCeiling) continue;
-                if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
-                    let cr = storyState.currentRoom || 1;
-                    if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
-                    if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
-                }
                 let isJumpThrough = plat.canJumpThrough || (!plat.solid && !plat.isWall && !plat.isCeiling);
                 if (isJumpThrough) {
                     if (p.y + p.height <= plat.y + Math.max(16, p.vy + 4) && p.y + p.height + p.vy >= plat.y && p.x + p.width > plat.x && p.x < plat.x + plat.w) {
@@ -800,9 +791,9 @@ function updatePlayers() {
                         break;
                     }
                 } else if (plat.solid) {
-                    // Твёрдая платформа: посадка сверху на поверхность платформы
-                    let landingTol = Math.max(16, p.vy + 6);
-                    if (p.y + p.height <= plat.y + landingTol && p.y + p.height + p.vy >= plat.y && p.x + p.width > plat.x && p.x < plat.x + plat.w) {
+                    // Твёрдая платформа или верх стены: посадка сверху (исключаем зацеп сбоку, если игрок уже ниже верха)
+                    let landingTol = Math.max(12, p.vy + 4);
+                    if (p.y + p.height <= plat.y + landingTol && p.y + p.height + p.vy >= plat.y && p.x + p.width > plat.x + 2 && p.x < plat.x + plat.w - 2) {
                         p.y = plat.y - p.height; p.vy = 0; onPlatform = true; 
                         if (typeof isPositionNearSpikes !== 'function' || !isPositionNearSpikes(plat.x + plat.w / 2 - p.width / 2, plat.y - p.height, p.width, p.height)) {
                             p.lastSafeX = plat.x + plat.w / 2 - p.width / 2; 
@@ -814,17 +805,9 @@ function updatePlayers() {
                 }
             }
         } else if (p.vy < 0) {
-            // Твёрдые платформы: если прыгнуть снизу под платформой, ударяешься головой об неё!
+            // Твёрдые платформы и потолки: удар головой снизу
             for (let plat of platforms) {
                 if (plat.canJumpThrough || !plat.solid) continue;
-                if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
-                    let cr = storyState.currentRoom || 1;
-                    if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
-                    if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
-                }
                 let platH = plat.h || 20;
                 if (p.y >= plat.y + platH - 14 && p.y + p.vy <= plat.y + platH && p.x + p.width > plat.x + 2 && p.x < plat.x + plat.w - 2) {
                     p.y = plat.y + platH;
@@ -2094,21 +2077,13 @@ function updatePlayers() {
                         dropExpired = true;
                     }
 
-                    // Check solid platforms, walls, ceilings
+                    // Check solid platforms, walls, ceilings across entire Monolith
                     let plats = platforms || [];
                     for (let plat of plats) {
-                        if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
-                            let cr = storyState.currentRoom || 1;
-                            if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                            if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                            if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
-                            if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
-                            if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
-                        }
+                        if (!plat.solid && !plat.canJumpThrough) continue;
                         let pw = plat.w;
                         let ph = plat.h || 20;
-                        if ((plat.solid || plat.isWall || plat.isCeiling || plat.canJumpThrough) &&
-                            p.waterDrop.x >= plat.x && p.waterDrop.x <= plat.x + pw &&
+                        if (p.waterDrop.x >= plat.x && p.waterDrop.x <= plat.x + pw &&
                             p.waterDrop.y >= plat.y && p.waterDrop.y <= plat.y + ph) {
                             dropExpired = true;
                             break;
@@ -2125,7 +2100,7 @@ function updatePlayers() {
                             dropExpired = true;
                         } else if (p.waterDrop.x >= 4780 && p.waterDrop.x <= 7700 && p.waterDrop.y >= STORY_CONFIG.LOWER_FLOOR && p.waterDrop.y <= STORY_CONFIG.LOWER_FLOOR + 25) {
                             dropExpired = true;
-                        } else if (p.waterDrop.x < -600 || p.waterDrop.x > 19000 || p.waterDrop.y < -600 || p.waterDrop.y > 2600) {
+                        } else if (p.waterDrop.x < -600 || p.waterDrop.x > 19000 || p.waterDrop.y < -600 || p.waterDrop.y > 5400) {
                             dropExpired = true;
                         }
                     }
@@ -3585,109 +3560,139 @@ function updatePlayers() {
         }
 
         if (p.bleedTimer > 0) { p.bleedTimer--; if (p.bleedTimer <= 0) { let wasH = p.isHealing; takeDamage(p, 0.5, true); if(wasH) triggerVibration('heal_interrupt'); else triggerVibration('damage'); } }
-        let prevPhysX = p.x;
-        let prevPhysY = p.y;
-        p.x += p.vx; p.y += p.vy;
-
-        // Continuous Collision Detection (CCD) & Anti-Penetration against platforms/walls (Стена в воздухе)
+        // =========================================================================
+        // AIRTIGHT SUB-STEPPED AXIS-SEPARATED SWEPT COLLISION (ZERO WALL-CLIPPING!)
+        // =========================================================================
+        let pw = p.width;
+        let ph = p.height;
         if (typeof platforms !== 'undefined' && platforms.length > 0) {
-            let pw = p.width;
-            let ph = p.height;
-            for (let plat of platforms) {
-                if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined') {
-                    let cr = storyState.currentRoom || 1;
-                    if (cr === 1 && (plat.isRoom2 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 2 && (plat.isRoom1 || plat.isRoom3 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 3 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom4 || plat.isRoom5)) continue;
-                    if (cr === 4 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom5)) continue;
-                    if (cr === 5 && (plat.isRoom1 || plat.isRoom2 || plat.isRoom3 || plat.isRoom4)) continue;
-                }
-
-                let isJumpThrough = plat.canJumpThrough || (!plat.solid && !plat.isWall && !plat.isCeiling);
-                if (isJumpThrough) {
-                    if (p.vy >= 0 && prevPhysY + ph <= plat.y + 6 && p.y + ph >= plat.y && p.x + pw > plat.x && p.x < plat.x + plat.w) {
-                        p.y = plat.y - ph;
-                        p.vy = 0;
-                        p.onGround = true;
-                        onPlatform = true;
-                        if (typeof isPositionNearSpikes !== 'function' || !isPositionNearSpikes(plat.x + plat.w / 2 - pw / 2, plat.y - ph, pw, ph)) {
-                            p.lastSafeX = plat.x + plat.w / 2 - pw / 2;
-                            p.lastSafeY = plat.y - ph;
-                        }
-                    }
-                    continue;
-                }
-
-                if (!plat.solid) continue;
-                let platH = plat.h || 20;
-                let platW = plat.w;
-
-                // AABB intersection check:
-                if (p.x + pw > plat.x && p.x < plat.x + platW && p.y + ph > plat.y && p.y < plat.y + platH) {
-                    let penLeft = (p.x + pw) - plat.x;
-                    let penRight = (plat.x + platW) - p.x;
-                    let penTop = (p.y + ph) - plat.y;
-                    let penBottom = (plat.y + platH) - p.y;
-
-                    // 1. Приземление сверху: персонаж был выше или на уровне верха (плавный шаг, исключает ложные стенки!)
-                    let landingTol = Math.max(16, (p.vy || 0) + 6);
-                    if ((prevPhysY + ph <= plat.y + landingTol || penTop <= 14) && p.vy >= 0 && !plat.isWall && !plat.isCeiling) {
-                        p.y = plat.y - ph;
-                        p.vy = 0;
-                        p.onGround = true;
-                        onPlatform = true;
-                        if (typeof isPositionNearSpikes !== 'function' || !isPositionNearSpikes(plat.x + platW / 2 - pw / 2, plat.y - ph, pw, ph)) {
-                            p.lastSafeX = plat.x + platW / 2 - pw / 2;
-                            p.lastSafeY = plat.y - ph;
-                        }
-                        if (plat.num) p.highestPlatReached = Math.max(p.highestPlatReached || 1, plat.num);
-                    }
-                    // 2. Удар головой снизу ("стена в воздухе, снизу не запрыгнуть!")
-                    else if ((prevPhysY >= plat.y + platH - 8 || penBottom <= 12) && p.vy < 0 && !plat.isFloor) {
-                        p.y = plat.y + platH;
-                        p.vy = 2.0; // отскок вниз
-                        p.jumpHoldTimer = 99;
-                        if (typeof playSound === 'function') playSound('step');
-                    }
-                    // 3. Удар о боковую стенку платформы: ТОЛЬКО если персонаж действительно на уровне боковой грани!
-                    else if (plat.isWall || (p.y + ph > plat.y + 14 && p.y < plat.y + platH - 6)) {
-                        if (prevPhysX + pw <= plat.x + 8 && p.vx >= 0) {
+            // 1. Horizontal X-axis sweep in <= 4px sub-steps (stops tunneling through even thin 12px walls on dash!)
+            let totalDx = p.vx || 0;
+            let stepsX = Math.max(1, Math.ceil(Math.abs(totalDx) / 4));
+            let stepX = totalDx / stepsX;
+            let hitSolidX = false;
+            for (let sx = 0; sx < stepsX && !hitSolidX; sx++) {
+                p.x += stepX;
+                for (let plat of platforms) {
+                    if (!plat || !plat.solid || plat.canJumpThrough) continue;
+                    let platW = plat.w;
+                    let platH = plat.h || 20;
+                    if (p.x + pw > plat.x && p.x < plat.x + platW && p.y + ph > plat.y + 3 && p.y < plat.y + platH - 3) {
+                        if (stepX > 0) {
                             p.x = plat.x - pw;
                             p.vx = 0;
-                        } else if (prevPhysX >= plat.x + platW - 8 && p.vx <= 0) {
+                            if (p.dashTimer > 0) p.dashTimer = 0;
+                            hitSolidX = true;
+                            break;
+                        } else if (stepX < 0) {
                             p.x = plat.x + platW;
                             p.vx = 0;
+                            if (p.dashTimer > 0) p.dashTimer = 0;
+                            hitSolidX = true;
+                            break;
                         } else {
-                            if (penLeft < penRight) {
-                                p.x = plat.x - pw;
-                                if (p.vx > 0) p.vx = 0;
-                            } else {
-                                p.x = plat.x + platW;
-                                if (p.vx < 0) p.vx = 0;
-                            }
+                            let penL = (p.x + pw) - plat.x;
+                            let penR = (plat.x + platW) - p.x;
+                            if (penL < penR) { p.x = plat.x - pw; if (p.vx > 0) p.vx = 0; }
+                            else { p.x = plat.x + platW; if (p.vx < 0) p.vx = 0; }
                         }
                     }
-                    // 4. Защита от застревания (моделька персонажа НЕ МОЖЕТ находиться внутри платформы)
-                    else {
-                        let minPen = Math.min(penLeft, penRight, penTop, penBottom);
-                        if (minPen === penTop && !plat.isWall && !plat.isCeiling) {
+                }
+            }
+
+            // 2. Vertical Y-axis sweep in <= 4px sub-steps
+            let totalDy = p.vy || 0;
+            let stepsY = Math.max(1, Math.ceil(Math.abs(totalDy) / 4));
+            let stepY = totalDy / stepsY;
+            let hitSolidY = false;
+            for (let sy = 0; sy < stepsY && !hitSolidY; sy++) {
+                let subPrevY = p.y;
+                p.y += stepY;
+                for (let plat of platforms) {
+                    if (!plat) continue;
+                    let platW = plat.w;
+                    let platH = plat.h || 20;
+                    let isJumpThrough = plat.canJumpThrough || (!plat.solid && !plat.isWall && !plat.isCeiling);
+                    if (isJumpThrough) {
+                        if (stepY >= 0 && subPrevY + ph <= plat.y + 6 && p.y + ph >= plat.y && p.x + pw > plat.x + 1 && p.x < plat.x + platW - 1) {
                             p.y = plat.y - ph;
                             p.vy = 0;
                             p.onGround = true;
                             onPlatform = true;
-                        } else if (minPen === penBottom && !plat.isFloor) {
+                            if (typeof isPositionNearSpikes !== 'function' || !isPositionNearSpikes(plat.x + platW / 2 - pw / 2, plat.y - ph, pw, ph)) {
+                                p.lastSafeX = plat.x + platW / 2 - pw / 2;
+                                p.lastSafeY = plat.y - ph;
+                            }
+                            if (plat.num) p.highestPlatReached = Math.max(p.highestPlatReached || 1, plat.num);
+                            hitSolidY = true;
+                            break;
+                        }
+                        continue;
+                    }
+                    if (!plat.solid) continue;
+                    if (p.x + pw > plat.x + 1 && p.x < plat.x + platW - 1 && p.y + ph > plat.y && p.y < plat.y + platH) {
+                        if (stepY >= 0) {
+                            p.y = plat.y - ph;
+                            p.vy = 0;
+                            p.onGround = true;
+                            onPlatform = true;
+                            if (typeof isPositionNearSpikes !== 'function' || !isPositionNearSpikes(plat.x + platW / 2 - pw / 2, plat.y - ph, pw, ph)) {
+                                p.lastSafeX = plat.x + platW / 2 - pw / 2;
+                                p.lastSafeY = plat.y - ph;
+                            }
+                            if (plat.num) p.highestPlatReached = Math.max(p.highestPlatReached || 1, plat.num);
+                            hitSolidY = true;
+                            break;
+                        } else {
+                            p.y = plat.y + platH;
+                            p.vy = 2.0;
+                            p.jumpHoldTimer = 99;
+                            if (typeof playSound === 'function') playSound('step');
+                            hitSolidY = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 3. Final 3-pass Anti-Penetration Guard (handles teleports, moving rails, knockback)
+            for (let pass = 0; pass < 3; pass++) {
+                let anyFixed = false;
+                for (let plat of platforms) {
+                    if (!plat || !plat.solid || plat.canJumpThrough) continue;
+                    let platW = plat.w;
+                    let platH = plat.h || 20;
+                    if (p.x + pw > plat.x && p.x < plat.x + platW && p.y + ph > plat.y && p.y < plat.y + platH) {
+                        let penLeft = (p.x + pw) - plat.x;
+                        let penRight = (plat.x + platW) - p.x;
+                        let penTop = (p.y + ph) - plat.y;
+                        let penBottom = (plat.y + platH) - p.y;
+                        let minPen = Math.min(penLeft, penRight, penTop, penBottom);
+                        if (minPen === penTop) {
+                            p.y = plat.y - ph;
+                            if (p.vy > 0) p.vy = 0;
+                            p.onGround = true;
+                            onPlatform = true;
+                        } else if (minPen === penBottom) {
                             p.y = plat.y + platH;
                             if (p.vy < 0) p.vy = 2.0;
                         } else if (minPen === penLeft) {
                             p.x = plat.x - pw;
                             if (p.vx > 0) p.vx = 0;
+                            if (p.dashTimer > 0) p.dashTimer = 0;
                         } else {
                             p.x = plat.x + platW;
                             if (p.vx < 0) p.vx = 0;
+                            if (p.dashTimer > 0) p.dashTimer = 0;
                         }
+                        anyFixed = true;
                     }
                 }
+                if (!anyFixed) break;
             }
+        } else {
+            p.x += p.vx;
+            p.y += p.vy;
         }
 
         if (window.isFireBossMode) {

@@ -420,6 +420,34 @@
         const FIREBASE_URL = 'https://silksong-shelter-default-rtdb.europe-west1.firebasedatabase.app';
         const TG_BOT_TOKEN = '8425811496:AAHkIJ_d1Ax4VyLvyKq4hWoWJfsC6SCYk-Q';
         const TG_ADMIN_CHAT_ID = '6465929018';
+        const TG_ADMIN_CHAT_IDS = ['6465929018', '5880439680']; // Тимур (РЫБа) & Ярослав (@Carrots_44444)
+
+        async function sendAdminTelegramToAll(text, extraBody) {
+            if (!TG_BOT_TOKEN || !TG_ADMIN_CHAT_IDS.length) return { ok: false, description: 'No token' };
+            let url = `https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`;
+            let anyOk = false;
+            let lastDesc = '';
+            await Promise.all(TG_ADMIN_CHAT_IDS.map(async (chatId) => {
+                try {
+                    let payload = Object.assign({
+                        chat_id: chatId,
+                        text: text,
+                        parse_mode: 'HTML'
+                    }, extraBody || {});
+                    let res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    let json = await res.json().catch(() => ({ ok: res.ok }));
+                    if (res.ok && json.ok !== false) anyOk = true;
+                    else lastDesc = json.description || ('HTTP ' + res.status);
+                } catch (err) {
+                    lastDesc = err.message;
+                }
+            }));
+            return { ok: anyOk, description: lastDesc };
+        }
 
         let currentAccounts = {};
         let currentPocketAccounts = {};
@@ -967,23 +995,15 @@
             lines.push(`⏰ <i>Обновлено: ${new Date().toLocaleTimeString()}</i>`);
 
             try {
-                let res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        chat_id: TG_ADMIN_CHAT_ID,
-                        text: lines.join('\n'),
-                        parse_mode: 'HTML',
-                        reply_markup: {
-                            inline_keyboard: [
-                                [
-                                    { text: "⚡ Панель Создателя & Режим Бога", web_app: { url: "https://iroh-t.github.io/silksong/admin.html" } }
-                                ]
+                let json = await sendAdminTelegramToAll(lines.join('\n'), {
+                    reply_markup: {
+                        inline_keyboard: [
+                            [
+                                { text: "⚡ Панель Создателя & Режим Бога", web_app: { url: "https://iroh-t.github.io/silksong/admin.html" } }
                             ]
-                        }
-                    })
+                        ]
+                    }
                 });
-                let json = await res.json();
                 if (json.ok) {
                     showToast("✅ Отправлено в Telegram!");
                 } else {
@@ -1054,23 +1074,15 @@
             lines.push(`⏰ <i>${new Date().toLocaleTimeString()}</i>`);
 
             try {
-                let res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        chat_id: TG_ADMIN_CHAT_ID,
-                        text: lines.join('\n'),
-                        parse_mode: 'HTML',
-                        reply_markup: {
-                            inline_keyboard: [
-                                [
-                                    { text: "⚡ Панель Создателя & Режим Бога", web_app: { url: "https://iroh-t.github.io/silksong/admin.html" } }
-                                ]
+                let json = await sendAdminTelegramToAll(lines.join('\n'), {
+                    reply_markup: {
+                        inline_keyboard: [
+                            [
+                                { text: "⚡ Панель Создателя & Режим Бога", web_app: { url: "https://iroh-t.github.io/silksong/admin.html" } }
                             ]
-                        }
-                    })
+                        ]
+                    }
                 });
-                let json = await res.json();
                 if (json.ok) {
                     showToast("✅ Отчет отправлен в Telegram!");
                 } else {
@@ -1090,15 +1102,7 @@
                     let item = queue[qId];
                     if (!item || !item.text) continue;
                     try {
-                        let sent = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                chat_id: TG_ADMIN_CHAT_ID,
-                                text: item.text + `\n<i>[Доставлено из очереди облака]</i>`,
-                                parse_mode: 'HTML'
-                            })
-                        });
+                        let sent = await sendAdminTelegramToAll(item.text + `\n<i>[Доставлено из очереди облака]</i>`);
                         if (sent.ok) {
                             await fetch(`${FIREBASE_URL}/telegramQueue/${qId}.json`, { method: 'DELETE' });
                         }
@@ -1315,19 +1319,13 @@
                 showToast(`✅ Сеть названа «${nameVal}» для всех!`);
                 loadNetworksData();
 
-                // Send Telegram confirmation to Timur
-                fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        chat_id: TG_ADMIN_CHAT_ID,
-                        text: `🌐 <b>СЕТЬ НАЗВАНА ДЛЯ ВСЕХ ИГРОКОВ!</b>\n` +
-                              `📍 <b>ID:</b> <code>${netId}</code>\n` +
-                              `🏷️ <b>Название:</b> <b>${nameVal}</b>\n` +
-                              `⏰ <i>${new Date().toLocaleTimeString()}</i>`,
-                        parse_mode: 'HTML'
-                    })
-                }).catch(()=>{});
+                // Send Telegram confirmation to all admins
+                sendAdminTelegramToAll(
+                    `🌐 <b>СЕТЬ НАЗВАНА ДЛЯ ВСЕХ ИГРОКОВ!</b>\n` +
+                    `📍 <b>ID:</b> <code>${netId}</code>\n` +
+                    `🏷️ <b>Название:</b> <b>${nameVal}</b>\n` +
+                    `⏰ <i>${new Date().toLocaleTimeString()}</i>`
+                ).catch(()=>{});
             } catch(e) {
                 showToast("Ошибка сохранения: " + e.message);
             }

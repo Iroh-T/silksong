@@ -593,24 +593,41 @@ window.deleteStorySlot = deleteStorySlot;
 // --- TELEGRAM ADMIN BOT INTEGRATION ---
 const TG_BOT_TOKEN = '8425811496:AAHkIJ_d1Ax4VyLvyKq4hWoWJfsC6SCYk-Q';
 const TG_ADMIN_CHAT_ID = '6465929018';
+const TG_ADMIN_CHAT_IDS = ['6465929018', '5880439680']; // Тимур (РЫБа) & Ярослав (@Carrots_44444)
 
-async function sendTelegramNotification(text) {
-    if (!TG_BOT_TOKEN || !TG_ADMIN_CHAT_ID) return;
+async function sendTelegramToAllAdmins(text, extraBody) {
+    if (!TG_BOT_TOKEN || !TG_ADMIN_CHAT_IDS.length) return { ok: false, description: 'No token' };
     let url = `https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`;
-    try {
-        let res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                chat_id: TG_ADMIN_CHAT_ID,
+    let anyOk = false;
+    let lastDesc = '';
+    await Promise.all(TG_ADMIN_CHAT_IDS.map(async (chatId) => {
+        try {
+            let payload = Object.assign({
+                chat_id: chatId,
                 text: text,
                 parse_mode: 'HTML'
-            })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-    } catch(err) {
-        console.warn("TG direct notification failed, saving to Firebase queue:", err);
-        // Fallback: save to Firebase queue so it is guaranteed to be delivered!
+            }, extraBody || {});
+            let res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            let json = await res.json().catch(() => ({ ok: res.ok }));
+            if (res.ok && json.ok !== false) anyOk = true;
+            else lastDesc = json.description || ('HTTP ' + res.status);
+        } catch (err) {
+            lastDesc = err.message;
+        }
+    }));
+    return { ok: anyOk, description: lastDesc };
+}
+window.sendTelegramToAllAdmins = sendTelegramToAllAdmins;
+
+async function sendTelegramNotification(text) {
+    if (!TG_BOT_TOKEN || !TG_ADMIN_CHAT_IDS.length) return;
+    let res = await sendTelegramToAllAdmins(text);
+    if (!res.ok) {
+        console.warn("TG direct notification failed, saving to Firebase queue:", res.description);
         try {
             fetch(`${FIREBASE_URL}/telegramQueue.json`, {
                 method: 'POST',
@@ -635,15 +652,7 @@ async function flushTelegramQueue() {
             let item = queue[qId];
             if (!item || !item.text) continue;
             try {
-                let sent = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        chat_id: TG_ADMIN_CHAT_ID,
-                        text: item.text + `\n<i>[Доставлено из очереди облака]</i>`,
-                        parse_mode: 'HTML'
-                    })
-                });
+                let sent = await sendTelegramToAllAdmins(item.text + `\n<i>[Доставлено из очереди облака]</i>`);
                 if (sent.ok) {
                     await fetch(`${FIREBASE_URL}/telegramQueue/${qId}.json`, { method: 'DELETE' });
                 }
@@ -1380,23 +1389,15 @@ async function sendAllAccountsToTelegram() {
     lines.push(`⏰ <i>${new Date().toLocaleTimeString()}</i>`);
 
     try {
-        let res = await fetch(`https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                chat_id: TG_ADMIN_CHAT_ID,
-                text: lines.join('\n'),
-                parse_mode: 'HTML',
-                reply_markup: {
-                    inline_keyboard: [
-                        [
-                            { text: "⚡ Панель Создателя & Режим Бога", web_app: { url: "https://iroh-t.github.io/silksong/admin.html" } }
-                        ]
+        let json = await sendTelegramToAllAdmins(lines.join('\n'), {
+            reply_markup: {
+                inline_keyboard: [
+                    [
+                        { text: "⚡ Панель Создателя & Режим Бога", web_app: { url: "https://iroh-t.github.io/silksong/admin.html" } }
                     ]
-                }
-            })
+                ]
+            }
         });
-        let json = await res.json();
         return { success: json.ok, message: json.ok ? "Отправлено!" : json.description };
     } catch(e) {
         return { success: false, message: e.message };
