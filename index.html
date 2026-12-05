@@ -142,6 +142,7 @@
                 📜 Лист персонажа
             </div>
             <div id="admin-panel-btn" class="menu-btn" onclick="openScreen('admin-screen')" style="display: none; border-color: #ffd700; color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.5);">👑 ПАНЕЛЬ АДМИНА</div>
+            <div id="dev-download-code-btn" class="menu-btn" onclick="openDevDownloadModal()" style="display: none; border-color: #00ffaa; color: #00ffaa; background: linear-gradient(135deg, rgba(0, 255, 170, 0.16), rgba(56, 189, 248, 0.12)); text-shadow: 0 0 8px rgba(0,255,170,0.45); box-shadow: 0 0 14px rgba(0,255,170,0.22);">📦 СКАЧАТЬ КОД</div>
             <div class="menu-btn banana-peel-btn" onclick="handleLogout()" style="border-color: #ff3344; color: #ff5566; margin-top: 25px;">
                 <span class="corner-banana corner-tl">🍌</span>
                 <span class="corner-banana corner-br">🍌</span>
@@ -999,10 +1000,76 @@
         </div>
     </div>
 
+    <!-- Developer Code & External Models Download Modal (РЫБа & Ярослав) -->
+    <div id="dev-download-modal" style="display: none; position: fixed; inset: 0; background: rgba(4, 9, 20, 0.88); backdrop-filter: blur(8px); z-index: 25000; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;">
+        <div style="width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: linear-gradient(160deg, #0b1326 0%, #111c36 100%); border: 2px solid #00ffaa; border-radius: 16px; padding: 22px; box-shadow: 0 0 36px rgba(0, 255, 170, 0.25); color: #e2e8f0; text-align: left; font-family: inherit;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px;">
+                <div style="font-size: 20px; font-weight: 900; color: #00ffaa; letter-spacing: 1px;">📦 СКАЧАТЬ КОД ПРОЕКТА</div>
+                <button type="button" onclick="closeDevDownloadModal()" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #cbd5e1; border-radius: 8px; padding: 5px 11px; cursor: pointer; font-weight: bold;">✕</button>
+            </div>
+            <div style="font-size: 12px; color: #94a3b8; margin-bottom: 16px; line-height: 1.45;">
+                Полная копия проекта для разработчиков (<b style="color:#ffd700;">РЫБа</b> &amp; <b style="color:#00ffaa;">Carrots_44444</b>): установит папку <code style="color:#38bdf8;">silksong</code> со всем кодом и папку <code style="color:#c084fc;">стороние модельки</code>.
+            </div>
+
+            <!-- Folder summary cards -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+                <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 10px 12px;">
+                    <div style="font-size: 13px; font-weight: 800; color: #38bdf8;">📁 silksong</div>
+                    <div id="dev-dl-silksong-meta" style="font-size: 11px; color: #cbd5e1; margin-top: 3px;">Подсчёт...</div>
+                    <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;">Весь код игры, редактор, админка, музыка, спрайты</div>
+                </div>
+                <div style="background: rgba(192, 132, 252, 0.1); border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 10px; padding: 10px 12px;">
+                    <div style="font-size: 13px; font-weight: 800; color: #c084fc;">🎨 стороние модельки</div>
+                    <div id="dev-dl-models-meta" style="font-size: 11px; color: #cbd5e1; margin-top: 3px;">Подсчёт...</div>
+                    <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;">Все спрайты, анимации и архивы ассетов</div>
+                </div>
+            </div>
+
+            <!-- Live Progress Area -->
+            <div id="dev-dl-progress-box" style="display: none; background: rgba(2, 6, 23, 0.72); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 12px; margin-bottom: 16px;">
+                <div id="dev-dl-status" style="font-size: 13px; font-weight: bold; color: #e0f2fe; margin-bottom: 8px;">Подготовка...</div>
+                <div style="width: 100%; height: 10px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; margin-bottom: 7px;">
+                    <div id="dev-dl-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #06b6d4, #38bdf8, #a855f7); transition: width 0.12s linear;"></div>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <div id="dev-dl-detail" style="font-size: 11px; color: #94a3b8; word-break: break-all;"></div>
+                    <button id="dev-dl-cancel-btn" type="button" onclick="cancelDevDownload()" style="display: none; flex-shrink: 0; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #fca5a5; border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer; font-weight: bold;">Отмена</button>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div id="dev-dl-actions" style="display: flex; flex-direction: column; gap: 10px;">
+                <button id="dev-dl-folder-btn" type="button" onclick="startDevDownload('folder', 'all')" style="width: 100%; padding: 13px 14px; border-radius: 10px; border: 2px solid #00ffaa; background: linear-gradient(135deg, rgba(0, 255, 170, 0.22), rgba(56, 189, 248, 0.18)); color: #ecfdf5; cursor: pointer; text-align: left; box-shadow: 0 0 18px rgba(0, 255, 170, 0.25);">
+                    <div style="font-size: 14px; font-weight: 900; color: #00ffaa;">📁 УСТАНОВИТЬ ПАПКАМИ НА ПК (Рекомендуется)</div>
+                    <div style="font-size: 11px; color: #cbd5e1; margin-top: 4px;">Выбери место (например Рабочий стол) — сразу создаст внутри папки «silksong» и «стороние модельки»</div>
+                </button>
+                <div id="dev-dl-folder-unsupported" style="display: none; font-size: 11px; color: #fbbf24; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 8px; padding: 8px 10px;">
+                    💡 В этом браузере прямая установка папок недоступна — используй кнопку ZIP ниже (распакуешь за 1 клик!).
+                </div>
+
+                <button type="button" onclick="startDevDownload('zip', 'all')" style="width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #38bdf8; background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(168, 85, 247, 0.15)); color: #e0f2fe; cursor: pointer; text-align: left;">
+                    <div style="font-size: 14px; font-weight: 800; color: #38bdf8;">📦 СКАЧАТЬ ОДНИМ ZIP-АРХИВОМ (ВСЁ СРАЗУ)</div>
+                    <div style="font-size: 11px; color: #cbd5e1; margin-top: 3px;">Скачает silksong_and_models.zip — внутри обе папки «silksong» и «стороние модельки»</div>
+                </button>
+
+                <div style="font-size: 11px; color: #64748b; text-align: center; margin-top: 4px;">— или скачать по отдельности —</div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <button type="button" onclick="startDevDownload('zip', 'silksong')" style="padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.1); color: #7dd3fc; cursor: pointer; font-size: 12px; font-weight: bold;">
+                        💻 Только silksong (.zip)
+                    </button>
+                    <button type="button" onclick="startDevDownload('zip', 'models')" style="padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(192, 132, 252, 0.5); background: rgba(192, 132, 252, 0.1); color: #d8b4fe; cursor: pointer; font-size: 12px; font-weight: bold;">
+                        🎨 Только модельки (.zip)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modular Game Scripts-->
     <script src="constants.js?v=92.1"></script>
     <script src="audio.js?v=84.4"></script>
-    <script src="controls.js?v=91.1"></script>
+    <script src="controls.js?v=92.2"></script>
     <script src="ai.js?v=92.0"></script>
     <script src="player.js?v=92.1"></script>
     <script src="gfx_vfx.js?v=92.0"></script>
@@ -1012,6 +1079,7 @@
     <script src="game.js?v=92.0"></script>
     <script src="world_custom.js?v=92.1"></script>
     <script src="editor.js?v=92.1"></script>
+    <script src="dev_download.js?v=92.2"></script>
 
     <!-- Pure Firebase Online Multiplayer Module -->
     <script src="network.js?v=91.0"></script>

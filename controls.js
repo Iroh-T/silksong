@@ -643,9 +643,15 @@ function updateUserBadge() {
             let isTimur = (curUser === 'РЫБа' && (typeof isCreatorDevice === 'function' ? isCreatorDevice() : false));
             adminBtn.style.display = isTimur ? 'block' : 'none';
         }
+        if (typeof updateDevDownloadButtonVisibility === 'function') {
+            updateDevDownloadButtonVisibility();
+        }
     } else {
         badge.style.display = 'none';
         if (adminBtn) adminBtn.style.display = 'none';
+        if (typeof updateDevDownloadButtonVisibility === 'function') {
+            updateDevDownloadButtonVisibility();
+        }
     }
 }
 window.updateUserBadge = updateUserBadge;

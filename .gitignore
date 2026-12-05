@@ -1,5 +1,7 @@
 # Git protection: block heavy archives, temp and raw project files
 *.zip
+!dev_models/*.zip
+!dev_models/**/*.zip
 *.rar
 *.7z
 *.tar.gz
