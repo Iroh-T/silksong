@@ -2049,7 +2049,7 @@ function updatePlayers() {
                     voidExplosions.push({ x: p.waterDrop.x, y: p.waterDrop.y, timer: 20, isWhite: false, isOrange: false, r: 35 });
                     p.waterDropActive = false;
                     p.waterDrop = null;
-                } else if (window.isStoryMode && typeof storyState !== 'undefined' && !storyState.mireSecretWallBroken && rectIntersect(dropHitBox, { x: 11220, y: 1720, width: 45, height: 160 })) {
+                } else if (window.isStoryMode && typeof storyState !== 'undefined' && !storyState.mireSecretWallBroken && rectIntersect(dropHitBox, { x: 1470, y: 4070, width: 55, height: 200 })) {
                     storyState.mireSecretWallHp = (storyState.mireSecretWallHp || 3) - 1;
                     playSound('rockCrit');
                     playSound('waterSplash');
@@ -2063,7 +2063,7 @@ function updatePlayers() {
                     }
                     p.waterDropActive = false;
                     p.waterDrop = null;
-                } else if (window.isStoryMode && typeof storyState !== 'undefined' && !storyState.mireHpSecretWallBroken && rectIntersect(dropHitBox, { x: 14100, y: 1120, width: 45, height: 180 })) {
+                } else if (window.isStoryMode && typeof storyState !== 'undefined' && !storyState.mireHpSecretWallBroken && rectIntersect(dropHitBox, { x: 3470, y: 3340, width: 55, height: 170 })) {
                     storyState.mireHpSecretWallHp = (storyState.mireHpSecretWallHp || 3) - 1;
                     playSound('rockCrit');
                     playSound('waterSplash');
@@ -2525,7 +2525,7 @@ function updatePlayers() {
                     let targetTime = (p.type === 'WATER' && p.stance === 'DEMON') ? 60 : (p.isAoEHealing ? 240 : p.healFramesTotal);
                     if (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState.healUnlocked) {
                         let isMaster = (storyState.healMaster === p.type);
-                        let inMireOrWater = (storyState.currentRoom === 3 || storyState.currentRoom === 4 || (p.y > 2300 && p.x > 11000));
+                        let inMireOrWater = (storyState.currentRoom === 3 || storyState.currentRoom === 4 || (p.y >= 3340 && p.y <= 4550));
                         let onGround = (p.y >= (p.floorY || 350) - 10 || Math.abs(p.vy) < 0.1);
                         if (p.type === 'WATER') {
                             targetTime = isMaster ? (inMireOrWater ? 84 : 108) : (inMireOrWater ? 96 : 120);
@@ -3536,8 +3536,8 @@ function updatePlayers() {
                             // 2. Moving Rail Spike Balls (Room 4)
                             if (window.isStoryMode && typeof storyState !== 'undefined' && storyState.currentRoom === 4) {
                                 let balls = [
-                                    { x: 15300, y: storyState.mireRailSpikeBall1Y || 1250, r: 24 },
-                                    { x: 14850, y: storyState.mireRailSpikeBall2Y || 1050, r: 24 }
+                                    { x: 4650, y: storyState.mireRailSpikeBall1Y || 3480, r: 24 },
+                                    { x: 4220, y: storyState.mireRailSpikeBall2Y || 3300, r: 24 }
                                 ];
                                 for (let b of balls) {
                                     let bBox = { x: b.x - b.r - 8, y: b.y - b.r - 8, width: (b.r + 8) * 2, height: (b.r + 8) * 2 };
@@ -3723,18 +3723,16 @@ function updatePlayers() {
                     p.invuln = 60;
                 }
             } else if (typeof storyState !== 'undefined' && storyState.currentRoom === 5) {
-                if (p.x < 17030) { p.x = 17030; if (p.vx < 0) p.vx = 0; }
-                if (p.x > 17970 - p.width) { p.x = 17970 - p.width; if (p.vx > 0) p.vx = 0; }
+                if (p.x < 1450) { p.x = 1450; if (p.vx < 0) p.vx = 0; }
+                if (p.x > 2390 - p.width) { p.x = 2390 - p.width; if (p.vx > 0) p.vx = 0; }
             } else {
-                let storyMaxX = Math.max(ARENA_W, 19500);
+                let storyMaxX = Math.max(ARENA_W, 8500);
                 if (p.x < -480) { p.x = -480; if (p.vx < 0) p.vx = 0; }
                 if (p.x > storyMaxX - p.width) { p.x = storyMaxX - p.width; if (p.vx > 0) p.vx = 0; }
-                // In Story Mode exploration, falling between tiers (Y: 850 -> 1400 -> 1950) is natural!
-                // Teleport back ONLY happens if player takes fall damage from spikes or an actual out-of-bounds abyss (Y > 2300)
-                let inDropShaft = (p.x >= 2280 && p.x <= 2520 && p.y >= 1920) || 
-                                  (p.x >= 8200 && p.x <= 8520 && p.y >= 1700) ||
+                // Monolith Map vertical depth spans Y: -380..4930! Only respawn on true out-of-bounds abyss (Y > 5250)
+                let inDropShaft = (p.x >= 2280 && p.x <= 2520 && p.y >= 1920 && p.y <= 2300) ||
                                   (typeof storyState !== 'undefined' && storyState.roomTransitioning);
-                if (!inDropShaft && p.y > 2300) {
+                if (!inDropShaft && p.y > 5250) {
                     if (p.isAi) {
                         let lead = players.find(pl => !pl.isAi) || players[0];
                         if (lead) { p.x = lead.x; p.y = lead.y; p.vx = 0; p.vy = 0; }
@@ -3744,9 +3742,9 @@ function updatePlayers() {
                         } else if (typeof handleStoryHazardDamage === 'function') {
                             handleStoryHazardDamage(p);
                         } else {
-                            damagePlayer(1, p, false, true); // 1 fall damage
-                            let fallbackX = (p.x >= 8200) ? 8480 : 1350;
-                            let fallbackY = (p.x >= 8200) ? 1790 : 1940;
+                            damagePlayer(1, p, false, true);
+                            let fallbackX = (typeof storyState !== 'undefined' && storyState.currentRoom === 2) ? 1480 : 1350;
+                            let fallbackY = (typeof storyState !== 'undefined' && storyState.currentRoom === 2) ? 3300 : 1940;
                             p.x = p.lastSafeX || fallbackX;
                             p.y = (p.lastSafeY || fallbackY) - 10;
                             p.vx = 0;

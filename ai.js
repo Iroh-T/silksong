@@ -256,13 +256,18 @@ function runAiCompanion(p) {
                 desiredX = Math.max(-95, desiredX);
             }
             // Keep Lower Tier AI near the Gates/Bench without running into closed walls (only in Bench corridor)
-            if (p.y > 600 && p.y <= 920 && leader.x < 1960 && !(typeof storyState !== 'undefined' && (storyState.inTrials || storyState.currentRoom === 2))) {
+            let aiRoom = (typeof storyState !== 'undefined' && storyState.currentRoom) ? storyState.currentRoom : 1;
+            if (p.y > 600 && p.y <= 920 && leader.x < 1960 && !(typeof storyState !== 'undefined' && storyState.inTrials) && aiRoom === 1) {
                 desiredX = Math.min(1820, Math.max(-440, desiredX));
-            } else if (leader.x >= 8200) {
-                // Room 2 bounds
-                desiredX = Math.min(9520, Math.max(8250, desiredX));
+            } else if (aiRoom === 5 || leader.y >= 4520) {
+                desiredX = Math.min(2360, Math.max(1460, desiredX));
+            } else if (aiRoom === 4 || (leader.x >= 3360 && leader.y >= 3200)) {
+                desiredX = Math.min(4900, Math.max(3410, desiredX));
+            } else if (aiRoom === 3 || leader.y >= 3340) {
+                desiredX = Math.min(3330, Math.max(1370, desiredX));
+            } else if (aiRoom === 2 || leader.y >= 2000) {
+                desiredX = Math.min(2510, Math.max(1190, desiredX));
             } else if (leader.x >= 1040 && leader.y > 900) {
-                // Room 1 bounds
                 desiredX = Math.min(2420, Math.max(1060, desiredX));
             }
 

@@ -21,7 +21,7 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 
 const STORY_CONFIG = {
     ARENA_W: 19500,
-    ARENA_H: 2600,
+    ARENA_H: 5400,
     FLOOR: 350,
     UPPER_FLOOR: -25,
     LOWER_FLOOR: 850,
@@ -35,8 +35,8 @@ const STORY_CONFIG = {
     EARTH_NPC_Y: 850,
     BENCH_2_X: 1450,
     BENCH_2_Y: 850,
-    BENCH_3_X: 11210,
-    BENCH_3_Y: 1550,
+    BENCH_3_X: 1520,
+    BENCH_3_Y: 3940,
     TRIALS_GATE_X: 1850,
     TRIALS_GATE_Y: 850,
     START_X: 120
@@ -161,11 +161,11 @@ let storyState = {
     mireBadgesCollected: false,
     castleGateUnlocked: false,
     castleEnemies: [],
-    // Rail mechanics (Room 4)
-    mireRailPlatformX: 14500,
+    // Rail mechanics (Room 4 - Monolith)
+    mireRailPlatformX: 3820,
     mireRailPlatformVx: 1.8,
-    mireRailSpikeBall1Y: 1250,
-    mireRailSpikeBall2Y: 1050,
+    mireRailSpikeBall1Y: 3480,
+    mireRailSpikeBall2Y: 3300,
     // Boss in Castle
     mireBoss: null,
     mireBossActive: false,
@@ -290,158 +290,108 @@ function setupStoryPlatforms() {
         { x: 2120, y: 1500, w: 340, h: 24,  solid: true, isWall: true, isRoom1: true },
         { x: 2440, y: 1500, w: 30,  h: 180, solid: true, isWall: true, isRoom1: true },
 
-        // --- ROOM 2: SCROLL CAVERN & SHORTCUT ARCHWAY (X: 8200..9580, Y: 700..1860) ---
-        // Ceiling with top-right entrance drop shaft (Sketch 2 Purple Circle: shaft at X = 9320..9460)
-        { x: 8200, y: 700,  w: 1120, h: 30, solid: true, isWall: true, isRoom2: true },
-        { x: 9460, y: 700,  w: 120,  h: 30, solid: true, isWall: true, isRoom2: true },
-        { x: 9320, y: 480,  w: 24,   h: 220, solid: true, isWall: true, isRoom2: true },
-        { x: 9460, y: 480,  w: 24,   h: 220, solid: true, isWall: true, isRoom2: true },
-        // Left boundary wall of Room 2 with Archway opening at Y: 1360..1520
-        { x: 8170, y: 700,  w: 30,  h: 660,  solid: true, isWall: true, isRoom2: true }, // Upper wall: Y = 700..1360
-        { x: 8170, y: 1520, w: 30,  h: 340,  solid: true, isWall: true, isRoom2: true }, // Lower wall: Y = 1520..1860
-        { x: 9550, y: 700,  w: 30,  h: 960, solid: true, isWall: true, isRoom2: true }, // Upper wall: Y = 700..1660 (corridor at Y = 1660..1800 leads to Gloomy Mire)
-        // Upper Entrance Landing Ledge (right under entrance shaft at X: 9240..9500)
-        { x: 9240, y: 1120, w: 260, h: 26, solid: true, mossy: true, isRoom2: true },
+        // --- ROOM 2: SCROLL CAVERN (MONOLITH: DIRECTLY BELOW ROOM 1, X: 1150..2560, Y: 2000..3380) ---
+        { x: 1180, y: 2220, w: 1120, h: 30, solid: true, isWall: true, isRoom2: true },
+        { x: 2440, y: 2220, w: 120,  h: 30, solid: true, isWall: true, isRoom2: true },
+        { x: 2300, y: 2000, w: 24,   h: 220, solid: true, isWall: true, isRoom2: true },
+        { x: 2440, y: 2000, w: 24,   h: 220, solid: true, isWall: true, isRoom2: true },
+        { x: 1150, y: 2220, w: 30,   h: 820, solid: true, isWall: true, mossy: true, isRoom2: true },
+        { x: 1150, y: 3040, w: 30,   h: 340, solid: true, isWall: true, mossy: true, isRoom2: true },
+        { x: 2530, y: 2220, w: 30,   h: 960, solid: true, isWall: true, isRoom2: true },
+        { x: 2220, y: 2640, w: 260,  h: 26, solid: true, mossy: true, isRoom2: true },
+        { x: 1150, y: 3040, w: 130,  h: 24, solid: true, mossy: true, isRoom2: true },
+        { x: 1330, y: 3040, w: 110,  h: 24, solid: true, mossy: true, isRoom2: true },
+        { x: 1500, y: 3050, w: 160,  h: 24, solid: true, mossy: true, isRoom2: true },
+        { x: 1420, y: 3230, w: 100,  h: 24, solid: true, mossy: true, isRoom2: true },
+        { x: 1330, y: 3140, w: 100,  h: 24, solid: true, mossy: true, isRoom2: true },
+        { x: 1150, y: 3320, w: 1220, h: 60, solid: true, tier: 3, mossy: true, isRoom2: true },
+        { x: 2210, y: 3240, w: 120,  h: 24, solid: true, mossy: true, isRoom2: true },
+        { x: 2340, y: 3150, w: 110,  h: 24, solid: true, mossy: true, isRoom2: true },
+        { x: 1660, y: 3060, w: 660,  h: 30, solid: true, mossy: true, isRoom2: true },
+        { x: 1660, y: 2880, w: 860,  h: 30, solid: true, isCeiling: true, mossy: true, isRoom2: true },
+        { x: 1660, y: 2880, w: 35,   h: 180, solid: false, isOneWayWall: true, isRoom2: true },
 
-        // Exit Archway Ledge (threshold of the corridor leading back to Room 1: X = 8170..8300, Y = 1520)
-        { x: 8170, y: 1520, w: 130, h: 24, solid: true, mossy: true, isRoom2: true },
-
-        // Stepping Stones between Chamber (X = 8680, Y = 1540) and Exit Archway (X = 8300, Y = 1520)
-        { x: 8350, y: 1520, w: 110, h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 8520, y: 1530, w: 160, h: 24, solid: true, mossy: true, isRoom2: true },
-
-        // Left climbable steps from Bottom Floor (Y = 1800) back up to Exit Platform (Y = 1520)
-        { x: 8440, y: 1710, w: 100, h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 8350, y: 1615, w: 100, h: 24, solid: true, mossy: true, isRoom2: true },
-
-        // Room 2 Continuous Solid Bottom Floor (X: 8170..9480, Y = 1800 - seamless, no snagging step at X=8320)
-        { x: 8170, y: 1800, w: 1310, h: 60, solid: true, tier: 3, isRoom2: true },
-        // Bottom-Right Steps leading up into central chamber (Sketch 2 bottom right 🟢): 1800 -> 1715 -> 1630 -> 1540 (~85px hops)
-        { x: 9230, y: 1715, w: 120, h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 9362, y: 1628, w: 110, h: 24, solid: true, mossy: true, isRoom2: true },
-        // Central Raised Chamber Floor & Roof (housing Dash Scroll and Shortcut Passage)
-        { x: 8680, y: 1540, w: 660, h: 30, solid: true, mossy: true, isRoom2: true },
-        { x: 8680, y: 1360, w: 660, h: 30, solid: true, isCeiling: true, isRoom2: true },
-        { x: 8680, y: 1360, w: 35,  h: 180, solid: false, isOneWayWall: true, isRoom2: true },
-
-        // Dedicated Isolated Trials Arena Chamber (X = 4800..6300, Y = 430..870)
-        // Hidden from corridor view; accessible ONLY via Arch Gate teleport!
+        // Dedicated Isolated Trials Arena Chamber (X = 4780..6320, Y = 430..915)
         { x: 4780, y: STORY_CONFIG.LOWER_FLOOR, w: 1540, h: 65, solid: true, isTrialsArenaFloor: true },
         { x: 4780, y: 440, w: 25, h: 420, solid: true, isWall: true, isTrialsArenaWall: true },
         { x: 6295, y: 440, w: 25, h: 420, solid: !(typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared), isWall: !(typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared), isTrialsArenaWall: true },
         { x: 4780, y: 430, w: 1540, h: 20, solid: true, isTrialsCeiling: true },
-        // Elevated Combat Ledges in Arena (High ground for Air and party maneuver)
         { x: 4960, y: 720, w: 180, h: 18, solid: true, isArenaLedge: true },
         { x: 5960, y: 720, w: 180, h: 18, solid: true, isArenaLedge: true },
-        // Overhead Maze Platforms (Stage 2 ONLY - solid dynamically toggled, center gap 60px)
         { x: 5440, y: 720, w: 80, h: 16, solid: false, isMazeBase1: true },
         { x: 5580, y: 720, w: 80, h: 16, solid: false, isMazeBase2: true },
         { x: 5440, y: 530, w: 220, h: 16, solid: false, isMazeRoof: true },
 
-        // 6. Chamber of Ancient Power / Reward Room (X = 6295..7700, Y = 430..870)
+        // 6. Chamber of Ancient Power / Reward Room (X = 6295..7720, Y = 430..915)
         { x: 6295, y: STORY_CONFIG.LOWER_FLOOR, w: 1405, h: 65, solid: true, isRewardFloor: true },
         { x: 6295, y: 430, w: 1405, h: 20, solid: true, isRewardCeiling: true },
         { x: 7680, y: 430, w: 40, h: 440, solid: true, isWall: true },
 
         // =========================================================================
-        // --- ROOM 3: GLOOMY MIRE (МРАЧНАЯ ТОПЬ: ЦЕНТРАЛЬНЫЙ ГРОТ, АРЕНА, ЗАМОК) ---
+        // --- ROOM 3: GLOOMY MIRE (MONOLITH: BELOW ROOM 2, X: 1330..3370, Y: 3340..4550) ---
         // =========================================================================
-        // 1. Top Corridor (Вход сверху со сталактитами, путь налево к шахте спуска)
-        { x: 11080, y: 1000, w: 1000, h: 30, solid: true, isCeiling: true, isRoom3: true },
-        // Top Corridor floor starts at 11250, leaving a wide open 140px drop chute at X: 11110..11250
-        { x: 11250, y: 1220, w: 830,  h: 26, solid: true, mossy: true, isRoom3: true },
-        { x: 11080, y: 1000, w: 30,   h: 1450, solid: true, isWall: true, isRoom3: true },
-
-        // 2. Middle Tier (Боевая Арена и площадка Скамейки)
-        // Ceiling starts at 11250, keeping the 11110..11250 vertical chute fully open from above!
-        { x: 11250, y: 1380, w: 830,  h: 26, solid: true, isCeiling: true, isRoom3: true },
-        // Middle Tier Landing Platform & Bench 3 (X: 11110..11300, Y: 1550)
-        { x: 11110, y: 1550, w: 190,  h: 35, solid: true, mossy: true, isRoom3: true },
-        // Уступ возврата наверх (из арены 1550 в верхний коридор 1220)
-        { x: 11130, y: 1390, w: 120,  h: 22, solid: true, mossy: true, isRoom3: true },
-        // Middle Tier Combat Arena Floor (X: 11300..12080, Y: 1550)
-        { x: 11300, y: 1550, w: 780,  h: 35, solid: true, mossy: true, isRoom3: true },
-        // Запирающиеся решетки боевой арены (solid ТОЛЬКО во время активной волны арены!)
-        { x: 11300, y: 1380, w: 26,   h: 170, solid: !!(storyState && storyState.mireArenaActive && storyState.mireArenaGatesSolid), isMireArenaGate: true, isRoom3: true },
-        { x: 12050, y: 1380, w: 26,   h: 170, solid: !!(storyState && storyState.mireArenaActive && storyState.mireArenaGatesSolid), isMireArenaGate: true, isRoom3: true },
-
-        // 3. Платформы-лесенка справа (4 парящие платформы)
-        { x: 12140, y: 1530, w: 130,  h: 22, solid: true, mossy: true, isRoom3: true },
-        { x: 12340, y: 1410, w: 130,  h: 22, solid: true, mossy: true, isRoom3: true },
-        { x: 12540, y: 1280, w: 130,  h: 22, solid: true, mossy: true, isRoom3: true },
-        { x: 12440, y: 1650, w: 140,  h: 22, solid: true, mossy: true, isRoom3: true },
-
-        // 4. Верхний уступ Незнакомца (X: 12670..13090, Y: 1200)
-        { x: 12670, y: 1200, w: 420,  h: 28, solid: true, mossy: true, isRoom3: true },
-        { x: 12670, y: 1040, w: 420,  h: 24, solid: true, isCeiling: true, isRoom3: true },
-        { x: 13090, y: 1040, w: 30,   h: 190, solid: true, isWall: true, isRoom3: true },
-
-        // 5. Порог перехода в Room 4 (Паркур за Ключом)
-        { x: 12980, y: 1450, w: 120,  h: 24, solid: true, mossy: true, isRoom3: true },
-
-        // 6. Нижний коридор под ареной (X: 11110..12080, Y: 1880)
-        // Треснувшая стена тайника с 2 предметами на знак (Щит Бездны и Шипы Ярости)
-        { x: 11240, y: 1720, w: 26,   h: 160, solid: !storyState.mireSecretWallBroken, isMireSecretWall: true, isRoom3: true },
-        { x: 11000, y: 1880, w: 240,  h: 35, solid: true, mossy: true, isRoom3: true },
-        { x: 11000, y: 1720, w: 240,  h: 24, solid: true, isCeiling: true, isRoom3: true },
-        // Уступы подъема снизу наверх (из нижнего коридора 1880 в арену 1550)
-        { x: 12000, y: 1720, w: 120,  h: 22, solid: true, mossy: true, isRoom3: true },
-        { x: 11130, y: 1720, w: 120,  h: 22, solid: true, mossy: true, isRoom3: true },
-        // Пол нижнего коридора слева от замка
-        { x: 11110, y: 1880, w: 510,  h: 35, solid: true, mossy: true, isRoom3: true },
-        // Блок замка / люка: solid пока замок закрыт, становится проходимым при отпирании!
-        { x: 11620, y: 1880, w: 100,  h: 35, solid: !(storyState && storyState.mireLockUnlocked), isMireHoleBlock: true, isRoom3: true },
-        // Пол нижнего коридора справа от замка
-        { x: 11720, y: 1880, w: 360,  h: 35, solid: true, mossy: true, isRoom3: true },
-        { x: 11110, y: 1660, w: 970,  h: 24, solid: true, isCeiling: true, isRoom3: true },
-        // Каменное основание под шипами справа
-        { x: 12220, y: 1916, w: 660,  h: 35, solid: true, isRoom3: true },
+        { x: 1330, y: 3390, w: 1020, h: 30, solid: true, isCeiling: true, isRoom3: true },
+        { x: 1500, y: 3610, w: 1070, h: 26, solid: true, mossy: false, isRoom3: true },
+        { x: 1330, y: 3390, w: 30,   h: 1450, solid: true, isWall: true, isRoom3: true },
+        { x: 1500, y: 3620, w: 830,  h: 86, solid: true, isCeiling: true, isRoom3: true },
+        { x: 1360, y: 3940, w: 190,  h: 35, solid: true, mossy: false, isRoom3: true },
+        { x: 1550, y: 3940, w: 850,  h: 35, solid: true, mossy: false, isRoom3: true },
+        // Запирающиеся решетки боевой арены
+        { x: 1550, y: 3710, w: 26,   h: 230, solid: !!(storyState && storyState.mireArenaActive && storyState.mireArenaGatesSolid), isMireArenaGate: true, isWall: true, isRoom3: true },
+        { x: 2300, y: 3710, w: 26,   h: 230, solid: !!(storyState && storyState.mireArenaActive && storyState.mireArenaGatesSolid), isMireArenaGate: true, isRoom3: true },
+        // Платформы-лесенка справа
+        { x: 2530, y: 3820, w: 130,  h: 22, solid: true, mossy: false, isRoom3: true },
+        { x: 2760, y: 3680, w: 130,  h: 22, solid: true, mossy: false, isRoom3: true },
+        { x: 2920, y: 3860, w: 140,  h: 22, solid: true, mossy: false, isRoom3: true },
+        // Верхний уступ Незнакомца
+        { x: 2920, y: 3590, w: 420,  h: 28, solid: true, mossy: false, isRoom3: true },
+        { x: 2550, y: 3430, w: 790,  h: 24, solid: true, isCeiling: true, isRoom3: true },
+        { x: 3340, y: 3430, w: 30,   h: 260, solid: true, isWall: true, isRoom3: true },
+        // Порог перехода в Room 4
+        { x: 3230, y: 3840, w: 120,  h: 24, solid: true, mossy: false, isRoom3: true },
+        // Нижний коридор под ареной & тайник & замок
+        { x: 1490, y: 4070, w: 26,   h: 200, solid: !storyState.mireSecretWallBroken, isMireSecretWall: true, isRoom3: true },
+        { x: 2710, y: 4010, w: 120,  h: 22, solid: true, mossy: false, isRoom3: true },
+        { x: 1360, y: 4270, w: 910,  h: 35, solid: true, mossy: false, isRoom3: true },
+        { x: 1850, y: 4510, w: 150,  h: 35, solid: !(storyState && storyState.mireLockUnlocked), isMireHoleBlock: true, isRoom3: true },
+        { x: 1360, y: 3980, w: 970,  h: 84, solid: true, isCeiling: true, isWall: true, isRoom3: true },
+        { x: 2470, y: 4310, w: 880,  h: 35, solid: true, isRoom3: true },
+        // Соединительные стены и уступы Монолита (Комната 3)
+        { x: 2530, y: 3180, w: 30,   h: 430, solid: true, isWall: true, isRoom3: true },
+        { x: 2450, y: 3480, w: 80,   h: 20,  solid: true, isRoom3: true },
+        { x: 3350, y: 3860, w: 12,   h: 670, solid: true, isWall: true, isRoom3: true },
+        { x: 2410, y: 4140, w: 200,  h: 20,  solid: true, isRoom3: true },
+        { x: 1360, y: 4510, w: 490,  h: 30,  solid: true, isWall: true, isRoom3: true },
+        { x: 2000, y: 4510, w: 1360, h: 40,  solid: true, isWall: true, isRoom3: true },
 
         // =========================================================================
-        // --- ROOM 4: MIRE RAIL PARKOUR (ПАРКУР ЗА КЛЮЧОМ НА РЕЛЬСАХ) ---
+        // --- ROOM 4: MIRE RAIL PARKOUR (MONOLITH: RIGHT OF ROOM 3, X: 3370..4960, Y: 3220..4025) ---
         // =========================================================================
-        { x: 14000, y: 1000, w: 30,   h: 750, solid: true, isWall: true, isRoom4: true },
-        { x: 15550, y: 1000, w: 40,   h: 750, solid: true, isWall: true, isRoom4: true },
-        { x: 14000, y: 1000, w: 1590, h: 30, solid: true, isCeiling: true, isRoom4: true },
-        // Входной порог
-        { x: 14040, y: 1620, w: 180,  h: 24, solid: true, mossy: true, isRoom4: true },
-        // Подвижная платформа на горизонтальном рельсе
-        { x: 14450, y: 1635, w: 130,  h: 20, solid: true, mossy: true, isMireRailPlatform: true, isRoom4: true },
-        // Промежуточный уступ
-        { x: 14780, y: 1510, w: 140,  h: 22, solid: true, mossy: true, isRoom4: true },
-        // Дальний уступ для разворота на верхний ярус
-        { x: 15020, y: 1410, w: 140,  h: 22, solid: true, mossy: true, isRoom4: true },
-        // Верхние платформы возврата к ключу
-        { x: 14720, y: 1320, w: 120,  h: 22, solid: true, mossy: true, isRoom4: true },
-        { x: 14420, y: 1300, w: 110,  h: 22, solid: true, mossy: true, isRoom4: true },
-        // Уступ с золотым Ключом от Замка
-        { x: 14030, y: 1290, w: 260,  h: 26, solid: true, mossy: true, isRoom4: true },
-        // Разрушаемая стена секрета с Осколком Жизни (+1 HP) над Ключом
-        { x: 14120, y: 1120, w: 26,   h: 170, solid: !storyState.mireHpSecretWallBroken, isMireHpSecretWall: true, isRoom4: true },
-        // Пол и потолок тайной ниши с Осколком Жизни
-        { x: 14020, y: 1290, w: 100,  h: 26, solid: true, mossy: true, isRoom4: true },
-        { x: 14020, y: 1120, w: 100,  h: 22, solid: true, isCeiling: true, isRoom4: true },
-        // Каменное основание под шипами бездны Room 4
-        { x: 14220, y: 1768, w: 1320, h: 35, solid: true, isRoom4: true },
+        { x: 3370, y: 3220, w: 30,   h: 750, solid: true, isWall: true, isRoom4: true },
+        { x: 4920, y: 3220, w: 40,   h: 750, solid: true, isWall: true, isRoom4: true },
+        { x: 3370, y: 3220, w: 1590, h: 30,  solid: true, isCeiling: true, isRoom4: true },
+        { x: 3410, y: 3840, w: 180,  h: 24,  solid: true, mossy: false, isRoom4: true },
+        { x: 3820, y: 3860, w: 130,  h: 20,  solid: true, mossy: false, isMireRailPlatform: true, isRoom4: true },
+        { x: 4150, y: 3730, w: 140,  h: 22,  solid: true, mossy: false, isRoom4: true },
+        { x: 4390, y: 3630, w: 140,  h: 22,  solid: true, mossy: false, isRoom4: true },
+        { x: 4090, y: 3540, w: 120,  h: 22,  solid: true, mossy: false, isRoom4: true },
+        { x: 3800, y: 3520, w: 110,  h: 22,  solid: true, mossy: false, isRoom4: true },
+        { x: 3400, y: 3510, w: 260,  h: 26,  solid: true, mossy: false, isRoom4: true },
+        { x: 3490, y: 3340, w: 26,   h: 170, solid: !storyState.mireHpSecretWallBroken, isMireHpSecretWall: true, isRoom4: true },
+        { x: 3390, y: 3340, w: 100,  h: 22,  solid: true, isCeiling: true, isRoom4: true },
+        { x: 3370, y: 3990, w: 1540, h: 35,  solid: true, isRoom4: true },
 
         // =========================================================================
-        // --- ROOM 5: BOSS ARENA (ТЕНЕВОЙ ЛОВЧИЙ - АРЕНА ВО ВЕСЬ ЭКРАН 1000x400) ---
+        // --- ROOM 5: BOSS ARENA (MONOLITH: BELOW ROOM 3 LOCK, X: 1420..2420, Y: 4530..4930) ---
         // =========================================================================
-        // Пол арены во весь экран (Y = 1360, толщина 40 до нижнего края экрана Y = 1400)
-        { x: 17000, y: 1360, w: 1000, h: 40, solid: true, isMireFloor: true, isRoom5: true },
-        // Потолок арены слева и справа с проёмом по центру (X: 17420..17580 по скетчу 2)
-        { x: 17000, y: 1000, w: 420,  h: 26, solid: true, isCeiling: true, isRoom5: true },
-        { x: 17580, y: 1000, w: 420,  h: 26, solid: true, isCeiling: true, isRoom5: true },
-        // Левая граница арены (стена от потолка до пола)
-        { x: 17000, y: 1000, w: 30,   h: 400, solid: true, isWall: true, isRoom5: true },
-        // Правая граница арены
-        { x: 17970, y: 1000, w: 30,   h: 400, solid: true, isWall: true, isRoom5: true },
-        // Левый верхний выступ (с диагональной подпоркой снизу по скетчу 2)
-        { x: 17030, y: 1230, w: 190,  h: 20, solid: true, mossy: true, isRoom5: true },
-        // Правый верхний выступ (с диагональной подпоркой снизу по скетчу 2)
-        { x: 17780, y: 1230, w: 190,  h: 20, solid: true, mossy: true, isRoom5: true },
-        // Центральная парящая платформа
-        { x: 17420, y: 1150, w: 160,  h: 20, solid: true, mossy: true, isRoom5: true }
+        { x: 1420, y: 4890, w: 1000, h: 40,  solid: true, isMireFloor: true, isRoom5: true },
+        { x: 1420, y: 4530, w: 420,  h: 26,  solid: true, isCeiling: true, isRoom5: true },
+        { x: 2000, y: 4530, w: 420,  h: 26,  solid: true, isCeiling: true, isRoom5: true },
+        { x: 1420, y: 4530, w: 30,   h: 400, solid: true, isWall: true, isRoom5: true },
+        { x: 2390, y: 4530, w: 30,   h: 400, solid: true, isWall: true, isRoom5: true },
+        { x: 1450, y: 4760, w: 190,  h: 20,  solid: true, mossy: false, isRoom5: true },
+        { x: 2200, y: 4760, w: 190,  h: 20,  solid: true, mossy: false, isRoom5: true },
+        { x: 1840, y: 4680, w: 160,  h: 20,  solid: true, mossy: false, isRoom5: true }
     ];
 
     // Save pristine snapshot for Live World Editor reset capability
@@ -1720,9 +1670,9 @@ function initStoryGrassBlades() {
     // 4. Room 1 Bottom Tier (1050..2310, Y = 1950)
     addGrassLine(1050, 2310, 1950, 14);
 
-    // 5. Room 2 Bottom Floor (8180..9470, Y = 1800) and Central Chamber Roof (8690..9330, Y = 1360)
-    addGrassLine(8180, 9470, 1800, 15);
-    addGrassLine(8690, 9330, 1360, 14);
+    // 5. Room 2 Bottom Floor (1320..2360, Y = 3320) and Central Chamber Roof (1670..2310, Y = 2880)
+    addGrassLine(1320, 2360, 3320, 15);
+    addGrassLine(1670, 2310, 2880, 14);
 }
 window.initStoryGrassBlades = initStoryGrassBlades;
 
@@ -1753,8 +1703,8 @@ function spawnStoryWorldEnemies() {
         { id: 'mc_bot1', x: 1280, y: 1950 - 24, w: 36, h: 24, startX: 1120, endX: 1440, vx: 0.55, hp: 2, maxHp: 2, facingRight: false, hitTimer: 0 },
         // Room 1 Bottom Tier right side
         { id: 'mc_bot2', x: 1920, y: 1950 - 24, w: 36, h: 24, startX: 1800, endX: 2160, vx: 0.5, hp: 2, maxHp: 2, facingRight: true, hitTimer: 0 },
-        // Room 2 Bottom Floor
-        { id: 'mc_r2', x: 8850, y: 1800 - 24, w: 36, h: 24, startX: 8680, endX: 9180, vx: 0.55, hp: 2, maxHp: 2, facingRight: true, hitTimer: 0 }
+        // Room 2 Bottom Floor (Monolith)
+        { id: 'mc_r2', x: 1830, y: 3320 - 24, w: 36, h: 24, startX: 1660, endX: 2160, vx: 0.55, hp: 2, maxHp: 2, facingRight: true, hitTimer: 0 }
     ];
 
     // 2. Silk Flies / Moths (Шёлковые мошки - парят в воздухе над пропастями, служат трамплинами для пого-прыжка!)
@@ -1763,8 +1713,8 @@ function spawnStoryWorldEnemies() {
         { id: 'sf_1', x: 1820, baseY: 1240, y: 1240, w: 34, h: 26, hp: 1, maxHp: 1, hitTimer: 0, phase: 0, bobSpeed: 0.05, bobAmp: 18, facingRight: true },
         // Room 1 Shaft 2 left drop-off
         { id: 'sf_2', x: 1180, baseY: 1620, y: 1620, w: 34, h: 26, hp: 1, maxHp: 1, hitTimer: 0, phase: 1.5, bobSpeed: 0.045, bobAmp: 16, facingRight: false },
-        // Room 2 over entrance spike pit (пого-шорткат к арке выхода)
-        { id: 'sf_3', x: 8280, baseY: 1640, y: 1640, w: 34, h: 26, hp: 1, maxHp: 1, hitTimer: 0, phase: 0.8, bobSpeed: 0.05, bobAmp: 20, facingRight: true },
+        // Room 2 over entrance spike pit (Monolith)
+        { id: 'sf_3', x: 1260, baseY: 3160, y: 3160, w: 34, h: 26, hp: 1, maxHp: 1, hitTimer: 0, phase: 0.8, bobSpeed: 0.05, bobAmp: 20, facingRight: true },
         // Room 1 Bottom Tier high steps leading to secret room
         { id: 'sf_4', x: 1760, baseY: 1780, y: 1780, w: 34, h: 26, hp: 1, maxHp: 1, hitTimer: 0, phase: 2.2, bobSpeed: 0.04, bobAmp: 15, facingRight: true }
     ];
@@ -1773,8 +1723,8 @@ function spawnStoryWorldEnemies() {
     storyState.sporeSpitters = [
         // Room 1 Bottom Tier
         { id: 'spit_1', x: 1540, y: 1950 - 28, w: 38, h: 28, hp: 3, maxHp: 3, shootTimer: 90, hitTimer: 0, facingRight: false },
-        // Room 2 Central Chamber
-        { id: 'spit_2', x: 8950, y: 1540 - 28, w: 38, h: 28, hp: 3, maxHp: 3, shootTimer: 130, hitTimer: 0, facingRight: false }
+        // Room 2 Central Chamber (Monolith)
+        { id: 'spit_2', x: 1930, y: 3060 - 28, w: 38, h: 28, hp: 3, maxHp: 3, shootTimer: 130, hitTimer: 0, facingRight: false }
     ];
 
     storyState.sporeProjectiles = [];
@@ -2940,37 +2890,37 @@ function updateStoryMode() {
     let targetCamX = Math.max(minCamX, Math.min(STORY_CONFIG.ARENA_W - GAME_WIDTH, focusX - GAME_WIDTH * 0.46));
     let targetCamY = 0;
 
-    if (storyState.currentRoom === 5 || focusX >= 16900) {
-        // Room 5 (Boss Arena): Fixed full-screen camera (960x540) strictly matching user sketch
-        targetCamX = 17000;
-        targetCamY = 1000;
-    } else if (storyState.currentRoom === 4 || focusX >= 13900) {
-        // Room 4 (Rail Parkour): Smooth tracking
-        targetCamX = Math.max(13950, Math.min(15600 - GAME_WIDTH, focusX - GAME_WIDTH * 0.5));
-        targetCamY = Math.max(950, Math.min(1780 - GAME_HEIGHT * 0.5, focusY - GAME_HEIGHT * 0.52));
-    } else if (storyState.currentRoom === 3 || (focusX >= 11000 && focusX < 13900)) {
-        // Room 3 (Gloomy Mire - Grotto, Arena, Castle): Smooth vertical and horizontal tracking
-        targetCamX = Math.max(11000, Math.min(13700 - GAME_WIDTH, focusX - GAME_WIDTH * 0.5));
-        targetCamY = Math.max(950, Math.min(2400 - GAME_HEIGHT * 0.5, focusY - GAME_HEIGHT * 0.52));
+    if (storyState.currentRoom === 5 || (focusY >= 4520 && focusX >= 1400 && focusX <= 2450)) {
+        // Room 5 (Boss Arena): Fixed full-screen camera (1000x400) directly below Room 3 lock
+        targetCamX = 1420;
+        targetCamY = 4530;
+    } else if (storyState.currentRoom === 4 || (focusX >= 3360 && focusY >= 3200)) {
+        // Room 4 (Rail Parkour): Right of Room 3 (X: 3370..4960, Y: 3220..4025)
+        targetCamX = Math.max(3370, Math.min(4960 - GAME_WIDTH, focusX - GAME_WIDTH * 0.5));
+        targetCamY = Math.max(3220, Math.min(4040 - GAME_HEIGHT, focusY - GAME_HEIGHT * 0.52));
+    } else if (storyState.currentRoom === 3 || (focusY >= 3340 && focusY < 4520 && focusX < 3360)) {
+        // Room 3 (Gloomy Mire): Directly below Room 2 (X: 1330..3370, Y: 3340..4550)
+        targetCamX = Math.max(1330, Math.min(3370 - GAME_WIDTH, focusX - GAME_WIDTH * 0.5));
+        targetCamY = Math.max(3340, Math.min(4560 - GAME_HEIGHT, focusY - GAME_HEIGHT * 0.52));
+    } else if (storyState.currentRoom === 2 || (focusY >= 2000 && focusY < 3340 && focusX >= 1100 && focusX <= 2650)) {
+        // Room 2 (Scroll Cavern): Directly below Room 1 (X: 1150..2560, Y: 2000..3380)
+        targetCamX = Math.max(1150, Math.min(2560 - GAME_WIDTH, focusX - GAME_WIDTH * 0.5));
+        targetCamY = Math.max(2000, Math.min(3400 - GAME_HEIGHT, focusY - GAME_HEIGHT * 0.52));
     } else if (focusY < 160) {
         targetCamY = Math.max(-280, focusY - 220);
-    } else if (focusX >= 8200) {
-        // Room 2 (Scroll Cavern): Smooth continuous vertical tracking
-        targetCamX = Math.max(8200, Math.min(9560 - GAME_WIDTH, focusX - GAME_WIDTH * 0.5));
-        targetCamY = Math.max(500, Math.min(1450, focusY - GAME_HEIGHT * 0.52));
-    } else if (focusX >= 1040 && focusX <= 2600 && focusY > 500) {
-        // Room 1 (3-Tier Cavern): Smooth continuous vertical tracking without discrete snap cliffs
-        targetCamX = Math.max(1040, Math.min(2460 - GAME_WIDTH, focusX - GAME_WIDTH * 0.46));
-        targetCamY = Math.max(500, Math.min(1600, focusY - GAME_HEIGHT * 0.52));
-    } else if (focusY > 410 && focusX < 4800) {
-        // Lower Underground Bench 2 & corridor: Smooth vertical entrance glide
+    } else if (focusX >= 1040 && focusX <= 2600 && focusY > 500 && focusY < 2000) {
+        // Room 1 (3-Tier Cavern): X: 1040..2480, Y: 850..2020
+        targetCamX = Math.max(1040, Math.min(2480 - GAME_WIDTH, focusX - GAME_WIDTH * 0.46));
+        targetCamY = Math.max(500, Math.min(1650, focusY - GAME_HEIGHT * 0.52));
+    } else if (focusY > 410 && focusY < 1050 && focusX < 4800) {
+        // Lower Underground Bench 2 & corridor
         targetCamY = Math.max(0, Math.min(500, focusY - GAME_HEIGHT * 0.52));
     } else {
         targetCamY = 0;
     }
 
-    // When inside Trials or Chamber of Ancient Power, smoothly track the party
-    if ((typeof storyTrials !== 'undefined' && storyTrials.active) || (focusX >= 4800 && focusX < 8000)) {
+    // When inside Trials or Chamber of Ancient Power (Y < 1100 so Room 4 never clashes!)
+    if ((typeof storyTrials !== 'undefined' && storyTrials.active) || (focusX >= 4780 && focusX < 8000 && focusY < 1100)) {
         let focusHero = (players[0] && players[0].hp > 0) ? players[0] : (players.find(pl => pl && pl.hp > 0) || { x: 5550 });
         let targetX = focusHero.x || 5550;
 
@@ -2980,7 +2930,7 @@ function updateStoryMode() {
             targetX = 6890;
         }
 
-        targetCamX = Math.max(4800, Math.min(STORY_CONFIG.ARENA_W - GAME_WIDTH, targetX - GAME_WIDTH * 0.5));
+        targetCamX = Math.max(4800, Math.min(7720 - GAME_WIDTH, targetX - GAME_WIDTH * 0.5));
         targetCamY = 470;
     }
 
@@ -4257,7 +4207,10 @@ function drawStoryMode() {
     // 11c. Ambient Bioluminescent Fireflies & Forest Spores (Peaceful drifting motes)
     drawStoryAmbientParticles(camX, camY);
 
-    // 11d. v91.0 Physics Impact Particles (bouncing sparks, chips & embers)
+    // 11d. v91.0 Physics Impact Particles (bouncing sparks, chips & embers) & Editable Portals/Transitions
+    if (typeof window.drawCustomTransitions === 'function') {
+        window.drawCustomTransitions(ctx);
+    }
     if (typeof drawGfxParticles === 'function') {
         drawGfxParticles(ctx);
     }
@@ -4276,6 +4229,11 @@ function drawStoryMode() {
     // 12b. Dynamic Atmospheric Lighting (Silksong Two-Pass Lightmap)
     if (typeof renderDynamicLighting === 'function') {
         renderDynamicLighting('STORY');
+    }
+
+    // 12c. Smooth Fade Overlay for Editor-Configured Transitions
+    if (typeof window.drawCustomTransitionFade === 'function') {
+        window.drawCustomTransitionFade(ctx);
     }
 
     // 13. Full Screen Violet Flash
@@ -4877,8 +4835,8 @@ function drawStoryWetFloor() {
     // Room 1 Bottom Floor sheen
     ctx.fillRect(1040, 1950 - 1, 1280, 5);
 
-    // Room 2 Floor sheen
-    ctx.fillRect(8170, 1800 - 1, 1310, 5);
+    // Room 2 Floor sheen (Monolith)
+    ctx.fillRect(1150, 3320 - 1, 1220, 5);
 
     ctx.restore();
 }
@@ -5096,15 +5054,17 @@ function drawStoryMossyPlatformsAndRoof() {
         }
     }
 
-    // Also render any non-mossy editor-created or custom-colored platforms in Forest / Trials / Room 1 / Room 2
+    // Also render non-mossy Room 2 walls/ceilings and editor-created or custom-colored platforms
+    let wallPatR2 = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, 'obsidianWall') : null;
     for (let plat of platforms) {
         if (plat.mossy || plat.isRoom3 || plat.isRoom4 || plat.isRoom5) continue;
-        if (!plat.isEditorAdded && !plat.customColor) continue;
+        if (plat.isOneWayWall) continue;
+        if (!plat.isRoom2 && !plat.isEditorAdded && !plat.customColor) continue;
         if (plat.x + plat.w < camX - 150 || plat.x > camX + GAME_WIDTH + 150) continue;
 
-        ctx.fillStyle = plat.customColor || (plat.canJumpThrough ? "rgba(56, 189, 248, 0.35)" : (plat.isWall ? "#0f172a" : "#1e293b"));
+        ctx.fillStyle = plat.customColor || (plat.canJumpThrough ? "rgba(56, 189, 248, 0.35)" : (plat.isWall ? (wallPatR2 || "#090f1d") : "#1e293b"));
         ctx.fillRect(plat.x, plat.y, plat.w, plat.h || 24);
-        ctx.strokeStyle = plat.canJumpThrough ? "#38bdf8" : "#475569";
+        ctx.strokeStyle = plat.canJumpThrough ? "#38bdf8" : "#334155";
         ctx.lineWidth = 2;
         ctx.strokeRect(plat.x, plat.y, plat.w, plat.h || 24);
         if (plat.canJumpThrough) {
@@ -5275,130 +5235,54 @@ function drawStoryUndergroundTier() {
         ctx.fill();
     }
 
-    // --- ROOM 2 WORLD: Ceiling, Shaft, Outer Walls, Bottom Floor, Central Chamber ---
-    // Outer boundary walls (Left: X = 8170..8200 with arch opening at Y = 1360..1520, Right: X = 9550..9580, Y = 700..1860)
-    ctx.fillStyle = "#060a14";
-    ctx.fillRect(8170, 700, 30, 660);   // Upper left wall (Y = 700..1360)
-    ctx.fillRect(8170, 1520, 30, 340);  // Lower left wall (Y = 1520..1860)
-    ctx.fillRect(9550, 700, 30, 1160);  // Right wall
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 1.8;
-    ctx.strokeRect(8170, 700, 30, 660);
-    ctx.strokeRect(8170, 1520, 30, 340);
-    ctx.strokeRect(9550, 700, 30, 1160);
-
-    // Ceiling of Room 2 with top-right vertical drop shaft (Sketch 2 Purple Circle: shaft at X = 9320..9460)
-    // Left ceiling slab: X = 8200..9320, Y = 670..700
-    ctx.fillStyle = "#070c17";
-    ctx.fillRect(8200, 670, 1120, 30);
-    ctx.strokeStyle = "#1e293b";
-    ctx.strokeRect(8200, 670, 1120, 30);
-    // Right ceiling slab: X = 9460..9580, Y = 670..700
-    ctx.fillRect(9460, 670, 120, 30);
-    ctx.strokeRect(9460, 670, 120, 30);
-
-    // Vertical stone shaft walls extending upward (X = 9300..9324 and X = 9456..9480, Y = 480..700)
-    ctx.fillStyle = "#090f1d";
-    ctx.fillRect(9300, 480, 24, 220);
-    ctx.fillRect(9456, 480, 24, 220);
-    ctx.strokeStyle = "#1e293b";
-    ctx.strokeRect(9300, 480, 24, 220);
-    ctx.strokeRect(9456, 480, 24, 220);
-
-    // Subtle ancient runic carvings on the shaft walls
+    // --- ROOM 2 ATMOSPHERE (MONOLITH: X: 1150..2560, Y: 2000..3380) ---
+    // Subtle ancient runic carvings on the vertical drop shaft walls (X = 2300..2324 and 2440..2464, Y = 2000..2220)
     ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
     ctx.lineWidth = 1.5;
-    for (let sy = 510; sy < 690; sy += 32) {
+    for (let sy = 2030; sy < 2210; sy += 32) {
         ctx.beginPath();
-        ctx.moveTo(9304, sy); ctx.lineTo(9320, sy + 14);
-        ctx.moveTo(9460, sy); ctx.lineTo(9476, sy + 14);
+        ctx.moveTo(2304, sy); ctx.lineTo(2320, sy + 14);
+        ctx.moveTo(2444, sy); ctx.lineTo(2460, sy + 14);
         ctx.stroke();
     }
 
-    // Weeping moss hanging from Room 2 ceiling
-    for (let cx = 8280; cx < 9300; cx += 42) {
+    // Weeping moss hanging from Room 2 ceiling (Y = 2250, X = 1220..2280)
+    for (let cx = 1220; cx < 2280; cx += 42) {
         let vh = 8 + ((cx * 13) % 16);
         let sway = Math.sin(now / 520 + cx * 0.06) * 3;
         ctx.strokeStyle = "#15803d";
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(cx, 700);
-        ctx.quadraticCurveTo(cx + sway * 0.5, 700 + vh * 0.5, cx + sway, 700 + vh);
+        ctx.moveTo(cx, 2250);
+        ctx.quadraticCurveTo(cx + sway * 0.5, 2250 + vh * 0.5, cx + sway, 2250 + vh);
         ctx.stroke();
     }
 
-    // Radiant celestial light beam pouring down from the ceiling shaft into the cavern
-    let shaftBeam = ctx.createLinearGradient(9390, 480, 9390, 1120);
-    shaftBeam.addColorStop(0, "rgba(56, 189, 248, 0.38)");
-    shaftBeam.addColorStop(0.35, "rgba(56, 189, 248, 0.18)");
-    shaftBeam.addColorStop(0.85, "rgba(56, 189, 248, 0.05)");
+    // Radiant celestial light beam pouring down from the ceiling shaft (X = 2324..2440, Y = 2000..2640)
+    let shaftBeam = ctx.createLinearGradient(2382, 2000, 2382, 2640);
+    shaftBeam.addColorStop(0, "rgba(56, 189, 248, 0.36)");
+    shaftBeam.addColorStop(0.35, "rgba(56, 189, 248, 0.16)");
+    shaftBeam.addColorStop(0.85, "rgba(56, 189, 248, 0.04)");
     shaftBeam.addColorStop(1, "transparent");
     ctx.fillStyle = shaftBeam;
     ctx.beginPath();
-    ctx.moveTo(9320, 480);
-    ctx.lineTo(9460, 480);
-    ctx.lineTo(9510, 1120);
-    ctx.lineTo(9270, 1120);
+    ctx.moveTo(2324, 2000);
+    ctx.lineTo(2440, 2000);
+    ctx.lineTo(2490, 2640);
+    ctx.lineTo(2274, 2640);
     ctx.closePath();
     ctx.fill();
 
     // Floating light motes drifting gently in the shaft beam
     ctx.fillStyle = "rgba(186, 230, 253, 0.8)";
     for (let i = 0; i < 7; i++) {
-        let mx = 9330 + ((i * 31 + now / 24) % 120);
-        let my = 500 + ((i * 89 + now / 18) % 600);
+        let mx = 2330 + ((i * 31 + now / 24) % 110);
+        let my = 2020 + ((i * 89 + now / 18) % 580);
         let r = 1.2 + (i % 3) * 0.7;
         ctx.beginPath();
         ctx.arc(mx, my, r, 0, Math.PI * 2);
         ctx.fill();
     }
-
-    // Bottom Floor of Room 2 (X = 8340..9480, Y = 1800)
-    ctx.fillStyle = "#080f1a";
-    ctx.fillRect(8340, 1800, 1140, 80);
-    ctx.strokeStyle = "#22c55e";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(8340, 1800);
-    ctx.lineTo(9480, 1800);
-    ctx.stroke();
-
-    // Central Chamber in Room 2 (Floor Y = 1540, Roof Y = 1360, X = 8680..9340)
-    ctx.fillStyle = "#080f1a";
-    ctx.fillRect(8680, 1540, 660, 30);
-    ctx.fillRect(8680, 1360, 660, 30);
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 1.8;
-    ctx.strokeRect(8680, 1540, 660, 30);
-    ctx.strokeRect(8680, 1360, 660, 30);
-    // Green grass walkway on top of chamber roof (Sketch 2 upper path: X = 8680..9340, Y = 1360)
-    ctx.strokeStyle = "#22c55e";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(8680, 1360); ctx.lineTo(9340, 1360);
-    ctx.stroke();
-    // Interior chamber floor
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(8680, 1540); ctx.lineTo(9340, 1540);
-    ctx.stroke();
-
-    // Exit Archway on Left Wall of Room 2 (X = 8170..8260, Y = 1360..1520) -> leads back to Room 1 & Bench
-    let archGrad = ctx.createLinearGradient(8170, 1360, 8260, 1360);
-    archGrad.addColorStop(0, "rgba(56, 189, 248, 0.65)");
-    archGrad.addColorStop(0.65, "rgba(56, 189, 248, 0.25)");
-    archGrad.addColorStop(1, "transparent");
-    ctx.fillStyle = archGrad;
-    ctx.fillRect(8170, 1360, 80, 160);
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(8170, 1360, 14, 160);
-
-    ctx.fillStyle = "#7dd3fc";
-    ctx.font = "bold 12px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("⬅ В пещеру к скамейке", 8275, 1345);
 
     ctx.restore();
 
@@ -5407,20 +5291,20 @@ function drawStoryUndergroundTier() {
     drawStoryMireWorld();
 }
 
-// --- SPIKES DEFINITIONS ACROSS ROOM 1, 2, 3, 4 (Strictly matching user sketches!) ---
+// --- SPIKES DEFINITIONS ACROSS MONOLITH ROOMS 1, 2, 3, 4 ---
 let STORY_SPIKES = [
-    // Room 1 Middle Tier far-right sunken pit (near right wall)
+    // Room 1 Middle Tier far-right sunken pit
     { x: 2380, y: 1392, w: 100, h: 26 },
-    // Room 1 Middle Tier center sunken pit (under Plat 3)
+    // Room 1 Middle Tier center sunken pit
     { x: 1680, y: 1392, w: 280, h: 26 },
     // Room 1 Bottom Tier far-left corner sunken pit
     { x: 1040, y: 1942, w: 80, h: 26 },
-    // Room 2 Bottom Floor far-left corner sunken pit
-    { x: 8220, y: 1792, w: 120, h: 26 },
-    // Room 3 (Мрачная топь): шипы под развилкой платформ (X: 12220..12880, Y = 1890)
-    { x: 12220, y: 1890, w: 660, h: 26 },
-    // Room 4 (Паркур за ключом): всё дно в шипах над пропастью (X: 14220..15540, Y = 1740)
-    { x: 14220, y: 1740, w: 1320, h: 28 }
+    // Room 2 Bottom Floor far-left corner sunken pit (Monolith: Y = 3310)
+    { x: 1200, y: 3310, w: 120, h: 26 },
+    // Room 3 (Мрачная топь): шипы под развилкой платформ (Monolith: X = 2470, Y = 4250)
+    { x: 2470, y: 4250, w: 880, h: 56 },
+    // Room 4 (Паркур за ключом): дно в шипах (Monolith: X = 3410, Y = 3930)
+    { x: 3410, y: 3930, w: 1500, h: 58 }
 ];
 window.STORY_SPIKES = STORY_SPIKES;
 window._ORIGINAL_STORY_SPIKES = STORY_SPIKES.map(s => Object.assign({}, s));
@@ -5432,16 +5316,15 @@ function isPositionNearSpikes(x, y, w, h) {
     if (x + pw > 1710 && x < 1930 && y + ph <= 1355) return false;
     // 1. Spikes danger zone buffer (at least 35px away horizontally from spike pit opening)
     for (let sp of STORY_SPIKES) {
-        if (Math.abs(sp.x - x) > 1600) continue;
+        if (Math.abs(sp.x - x) > 1600 || Math.abs(sp.y - y) > 400) continue;
         let bufX = 35;
         if (x + pw > sp.x - bufX && x < sp.x + sp.w + bufX &&
             y + ph > sp.y - 15 && y < sp.y + sp.h + 24) {
             return true;
         }
     }
-    // 2. Drop shafts (Room 1 bottom pit and Room 2 exit arch)
-    if (x + pw > 2290 && x < 2480 && y + ph > 1920) return true;
-    if (x + pw > 8200 && x < 8340 && y + ph > 1750) return true;
+    // 2. Drop shafts (Room 1 bottom pit)
+    if (x + pw > 2290 && x < 2480 && y + ph > 1920 && y < 2050) return true;
     return false;
 }
 window.isPositionNearSpikes = isPositionNearSpikes;
@@ -5457,38 +5340,35 @@ function handleStoryHazardDamage(pl) {
     // 2. If this damage dropped HP to 0, let the party wipe / bench rest take over
     if (pl.hp <= 0) return;
 
-    // 3. Classical Metroidvania Hazard Respawn: hero takes 1 damage and returns to last safe ground!
+    // 3. Classical Metroidvania Hazard Respawn (Monolith Coordinates)
     let cr = (storyState && storyState.currentRoom) || 1;
     let defX = STORY_CONFIG.BENCH_2_X;
     let defY = STORY_CONFIG.BENCH_2_Y - (pl.height || 45);
 
-    if (cr === 5 || pl.x >= 16900) {
-        defX = 17120;
-        defY = 1360 - (pl.height || 45);
-    } else if (cr === 4 || pl.x >= 13900) {
-        defX = 14180;
-        defY = 1620 - (pl.height || 45);
-    } else if (cr === 3 || (pl.x >= 10500 && pl.x < 13900)) {
-        if (pl.y < 1300) {
-            defX = 11750;
-            defY = 1220 - (pl.height || 45);
-        } else if (pl.y < 1700) {
-            defX = STORY_CONFIG.BENCH_3_X; // 11210
-            defY = STORY_CONFIG.BENCH_3_Y - (pl.height || 45); // 1550
-        } else if (pl.y < 2100) {
-            defX = 11150;
-            defY = 1880 - (pl.height || 45);
+    if (cr === 5 || (pl.y >= 4520 && pl.x >= 1400 && pl.x <= 2450)) {
+        defX = 1520;
+        defY = 4890 - (pl.height || 45);
+    } else if (cr === 4 || (pl.x >= 3360 && pl.y >= 3200)) {
+        defX = 3480;
+        defY = 3840 - (pl.height || 45);
+    } else if (cr === 3 || (pl.y >= 3340 && pl.y < 4520 && pl.x < 3360)) {
+        if (pl.y < 3680) {
+            defX = 1850;
+            defY = 3610 - (pl.height || 45);
+        } else if (pl.y < 4000) {
+            defX = STORY_CONFIG.BENCH_3_X; // 1520
+            defY = STORY_CONFIG.BENCH_3_Y - (pl.height || 45); // 3940
         } else {
-            defX = 12500;
-            defY = 2350 - (pl.height || 45);
+            defX = 1560;
+            defY = 4270 - (pl.height || 45);
         }
-    } else if (cr === 2 || pl.x >= 8200) {
-        defX = 8600;
-        defY = 1800 - (pl.height || 45);
+    } else if (cr === 2 || (pl.y >= 2000 && pl.y < 3340)) {
+        defX = 1800;
+        defY = 3320 - (pl.height || 45);
     } else if (pl.y > 900 && pl.y < 1550) {
         defX = (pl.x > 1850 ? 2120 : 1550);
         defY = 1400 - (pl.height || 45);
-    } else if (pl.y >= 1550 && pl.x < 8000) {
+    } else if (pl.y >= 1550 && pl.y < 2050) {
         defX = 1400;
         defY = 1950 - (pl.height || 45);
     }
@@ -5496,12 +5376,12 @@ function handleStoryHazardDamage(pl) {
     let respawnX = (pl.lastSafeX !== undefined && pl.lastSafeX !== null) ? pl.lastSafeX : defX;
     let respawnY = (pl.lastSafeY !== undefined && pl.lastSafeY !== null) ? pl.lastSafeY : defY;
 
-    // Strict boundary checks per room: NEVER allow respawning across room boundaries!
-    if (cr === 5 && (respawnX < 17030 || respawnX > 17970)) { respawnX = defX; respawnY = defY; }
-    if (cr === 4 && (respawnX < 13900 || respawnX > 16000)) { respawnX = defX; respawnY = defY; }
-    if (cr === 3 && (respawnX < 10900 || respawnX > 13800)) { respawnX = defX; respawnY = defY; }
-    if (cr === 2 && (respawnX < 8100 || respawnX > 9600)) { respawnX = defX; respawnY = defY; }
-    if (cr === 1 && respawnX > 8000) { respawnX = defX; respawnY = defY; }
+    // Strict boundary checks per room (Monolith): NEVER allow respawning across room boundaries!
+    if (cr === 5 && (respawnX < 1430 || respawnX > 2400 || respawnY < 4520)) { respawnX = defX; respawnY = defY; }
+    if (cr === 4 && (respawnX < 3370 || respawnX > 4940 || respawnY < 3200)) { respawnX = defX; respawnY = defY; }
+    if (cr === 3 && (respawnX < 1330 || respawnX > 3370 || respawnY < 3340 || respawnY > 4520)) { respawnX = defX; respawnY = defY; }
+    if (cr === 2 && (respawnX < 1150 || respawnX > 2560 || respawnY < 2000 || respawnY > 3350)) { respawnX = defX; respawnY = defY; }
+    if (cr === 1 && respawnY > 2020) { respawnX = defX; respawnY = defY; }
 
     // Double-check: ensure respawn coordinates are NOT in/near any spike
     if (isPositionNearSpikes(respawnX, respawnY, pl.width, pl.height)) {
@@ -6138,9 +6018,9 @@ function updateStoryGameplayEntities() {
         }
     }
 
-    // 6. Room 2 Shortcut Wall (Sketch 2 Red Arrow: X = 8680, Y = 1360..1540)
+    // 6. Room 2 Shortcut Wall (Monolith: X = 1660, Y = 2880..3060)
     if (!storyState.room2OneWayBroken) {
-        let owBox = { x: 8650, y: 1360, width: 70, height: 180 };
+        let owBox = { x: 1630, y: 2880, width: 70, height: 180 };
         for (let pl of players) {
             if (pl && pl.attackTimer > 0) {
                 let atkRange = pl.atkRange || 75;
@@ -6189,10 +6069,10 @@ function updateStoryGameplayEntities() {
         }
     }
 
-    // 8. Dash Scroll pickup in Room 2 central tunnel (X = 8950, Y = 1480)
+    // 8. Dash Scroll pickup in Room 2 central tunnel (Monolith: X = 1930, Y = 3000)
     let trialsClearedForScroll = typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared;
     if (!storyState.dashScrollCollected && trialsClearedForScroll) {
-        let sBox = { x: 8930, y: 1460, width: 50, height: 50 };
+        let sBox = { x: 1910, y: 2980, width: 50, height: 50 };
         for (let pl of players) {
             if (pl && rectIntersect(pl, sBox)) {
                 storyState.dashScrollCollected = true;
@@ -6213,33 +6093,22 @@ function updateStoryGameplayEntities() {
         }
     }
 
-    // 9. Room Transitions (Room 1 <-> Room 2 <-> Room 3 <-> Room 4 <-> Room 5)
+    // 9. Room Transitions & Portals (100% Configurable & Transparent via Map Editor!)
     let p1 = players[0];
-    if (p1 && !storyState.roomTransitioning) {
-        if (storyState.currentRoom === 1 && p1.x >= 2325 && p1.x <= 2520 && p1.y >= 1930) {
+    if (typeof window.updateCustomTransitions === 'function') {
+        window.updateCustomTransitions();
+    } else if (p1 && !storyState.roomTransitioning) {
+        if (storyState.currentRoom === 1 && p1.x >= 2310 && p1.x <= 2450 && p1.y >= 1935) {
             startStoryRoomTransition(2);
-        } else if (storyState.currentRoom === 2 && p1.x <= 8270 && p1.y >= 1350 && p1.y <= 1550) {
-            startStoryRoomTransition(1);
-        } else if (storyState.currentRoom === 2 && p1.x >= 9480 && p1.facingRight && p1.y >= 1650 && p1.y <= 1820) {
+        } else if (storyState.currentRoom === 2 && p1.x >= 2370 && p1.y >= 3300) {
             startStoryRoomTransition(3);
-        } else if (storyState.currentRoom === 3 && p1.x >= 12050 && p1.x <= 12150 && p1.facingRight && p1.y <= 1260) {
-            // Exit back to Room 2 top corridor ONLY within doorway X: 12050..12150 (Stranger is at 12750!)
-            startStoryRoomTransition(2);
-        } else if (storyState.currentRoom === 3 && p1.x >= 13060 && p1.facingRight && p1.y >= 1380 && p1.y <= 1500) {
+        } else if (storyState.currentRoom === 3 && p1.x >= 3290 && p1.facingRight && p1.y >= 3700 && p1.y <= 3850) {
             startStoryRoomTransition(4);
-        } else if (storyState.currentRoom === 4 && p1.x <= 14040 && !p1.facingRight && p1.y >= 1550 && p1.y <= 1680) {
+        } else if (storyState.currentRoom === 4 && p1.x <= 3425 && !p1.facingRight && p1.y >= 3700 && p1.y <= 3850) {
             startStoryRoomTransition(3);
-        } else if (storyState.currentRoom === 3 && storyState.mireLockUnlocked && p1.x >= 11590 && p1.x <= 11750) {
-            let downJump = keys['ArrowDown'] || keys['KeyS'] || keys['ы'] || keys['Ы'] || keys['Space'] ||
-                           (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.down);
-            let inHoleDepth = (p1.y + (p1.height || 45) >= 1880);
-            let standingAtHole = (p1.y + (p1.height || 45) >= 1865 && p1.y <= 1890 && downJump);
-            if (inHoleDepth || standingAtHole) {
-                // Drop down into hole to enter Boss Arena (Room 5)
-                startStoryRoomTransition(5);
-            }
-        } else if (storyState.currentRoom === 5 && storyState.mireBossDefeated && p1.x <= 17070 && !p1.facingRight) {
-            // Return from Boss Arena back to Gloomy Mire lower corridor
+        } else if (storyState.currentRoom === 3 && storyState.mireLockUnlocked && p1.x >= 1850 && p1.x <= 2010 && p1.y >= 4460) {
+            startStoryRoomTransition(5);
+        } else if (storyState.currentRoom === 5 && storyState.mireBossDefeated && p1.x >= 1840 && p1.x <= 2000 && p1.y <= 4565) {
             startStoryRoomTransition(3);
         }
     }
@@ -6247,8 +6116,8 @@ function updateStoryGameplayEntities() {
         updateStoryRoomTransitionStep();
     }
 
-    // 10. Update Gloomy Mire Systems (Room 3, Room 4 & Room 5: Rain, Arena, Stranger, Rails, Boss, Heal Scroll)
-    if (storyState.currentRoom === 3 || storyState.currentRoom === 4 || storyState.currentRoom === 5 || (p1 && p1.x >= 11000)) {
+    // 10. Update Gloomy Mire Systems (Monolith Room 3, Room 4 & Room 5: Y >= 3200)
+    if (storyState.currentRoom === 3 || storyState.currentRoom === 4 || storyState.currentRoom === 5 || (p1 && p1.y >= 3200)) {
         updateStoryMire();
     }
 }
@@ -6393,15 +6262,14 @@ function updateStoryRoomTransitionStep() {
     } else if (storyState.roomFadeTimer === 17) {
         let fromRoom = storyState.prevRoom || 1;
         if (storyState.targetRoom === 3) {
-            // Gloomy Mire (Room 3)
+            // Gloomy Mire (Room 3 - Monolith)
             storyState.currentRoom = 3;
             if (fromRoom === 5) {
-                // Return from Room 5 Boss Arena onto lower corridor next to open hole
                 for (let idx = 0; idx < players.length; idx++) {
                     let pl = players[idx];
                     if (!pl) continue;
-                    pl.x = 11570 - idx * 24;
-                    pl.y = 1880 - (pl.height || 45);
+                    pl.x = 1810 - idx * 24;
+                    pl.y = 4510 - (pl.height || 45);
                     pl.vx = 0; pl.vy = 0;
                     pl.facingRight = false;
                     pl.invuln = 60;
@@ -6409,15 +6277,14 @@ function updateStoryRoomTransitionStep() {
                     pl.lastSafeX = pl.x;
                     pl.lastSafeY = pl.y;
                 }
-                camX = 11570 - GAME_WIDTH / 2;
-                camY = 1880 - GAME_HEIGHT / 2;
+                camX = 1810 - GAME_WIDTH / 2;
+                camY = 4510 - GAME_HEIGHT / 2;
             } else if (fromRoom === 4) {
-                // Return from Room 4 parkour onto threshold platform
                 for (let idx = 0; idx < players.length; idx++) {
                     let pl = players[idx];
                     if (!pl) continue;
-                    pl.x = 12980 - idx * 22;
-                    pl.y = 1450 - (pl.height || 45);
+                    pl.x = 3260 - idx * 22;
+                    pl.y = 3840 - (pl.height || 45);
                     pl.vx = 0; pl.vy = 0;
                     pl.facingRight = false;
                     pl.invuln = 60;
@@ -6425,15 +6292,14 @@ function updateStoryRoomTransitionStep() {
                     pl.lastSafeX = pl.x;
                     pl.lastSafeY = pl.y;
                 }
-                camX = 12980 - GAME_WIDTH / 2;
-                camY = 1450 - GAME_HEIGHT / 2;
+                camX = 3260 - GAME_WIDTH / 2;
+                camY = 3840 - GAME_HEIGHT / 2;
             } else {
-                // Enter Room 3 from Room 2 top corridor (spawn at 11750, 300px away from exit trigger at 12050)
                 for (let idx = 0; idx < players.length; idx++) {
                     let pl = players[idx];
                     if (!pl) continue;
-                    pl.x = 11750 - idx * 24;
-                    pl.y = 1220 - (pl.height || 45);
+                    pl.x = 2300 - idx * 24;
+                    pl.y = 3610 - (pl.height || 45);
                     pl.vx = 0; pl.vy = 0;
                     pl.facingRight = false;
                     pl.invuln = 60;
@@ -6441,19 +6307,19 @@ function updateStoryRoomTransitionStep() {
                     pl.lastSafeX = pl.x;
                     pl.lastSafeY = pl.y;
                 }
-                camX = 11750 - GAME_WIDTH / 2;
-                camY = 1220 - GAME_HEIGHT / 2;
+                camX = 2300 - GAME_WIDTH / 2;
+                camY = 3610 - GAME_HEIGHT / 2;
             }
             triggerMireLocationTitle();
             if (typeof playSound === 'function') playSound('step');
         } else if (storyState.targetRoom === 4) {
-            // Mire Rail Parkour (Room 4)
+            // Mire Rail Parkour (Room 4 - Monolith)
             storyState.currentRoom = 4;
             for (let idx = 0; idx < players.length; idx++) {
                 let pl = players[idx];
                 if (!pl) continue;
-                pl.x = 14120 + idx * 22;
-                pl.y = 1620 - (pl.height || 45);
+                pl.x = 3460 + idx * 22;
+                pl.y = 3840 - (pl.height || 45);
                 pl.vx = 0; pl.vy = 0;
                 pl.facingRight = true;
                 pl.invuln = 60;
@@ -6461,27 +6327,27 @@ function updateStoryRoomTransitionStep() {
                 pl.lastSafeX = pl.x;
                 pl.lastSafeY = pl.y;
             }
-            camX = 14120 - GAME_WIDTH / 2;
-            camY = 1620 - GAME_HEIGHT / 2;
+            camX = 3460 - GAME_WIDTH / 2;
+            camY = 3840 - GAME_HEIGHT / 2;
             triggerMireLocationTitle();
             if (typeof playSound === 'function') playSound('step');
         } else if (storyState.targetRoom === 5) {
-            // Room 5: Full-screen Boss Arena (1000x400) strictly matching user sketch
+            // Room 5: Full-screen Boss Arena (1000x400 Monolith: X: 1420..2420, Y: 4530..4930)
             storyState.currentRoom = 5;
             for (let idx = 0; idx < players.length; idx++) {
                 let pl = players[idx];
                 if (!pl) continue;
-                pl.x = 17120 + idx * 24;
-                pl.y = 1360 - (pl.height || 45);
-                pl.vx = 0; pl.vy = 0;
+                pl.x = 1920 + idx * 20;
+                pl.y = 4600;
+                pl.vx = 0; pl.vy = 2;
                 pl.facingRight = true;
                 pl.invuln = 60;
                 pl.isDowned = false;
                 pl.lastSafeX = pl.x;
-                pl.lastSafeY = pl.y;
+                pl.lastSafeY = 4890 - (pl.height || 45);
             }
-            camX = 17000;
-            camY = 1000;
+            camX = 1420;
+            camY = 4530;
             storyState.mireBossTriggered = false;
             storyState.mireBoss = null;
             triggerMireLocationTitle();
@@ -6489,12 +6355,11 @@ function updateStoryRoomTransitionStep() {
         } else if (storyState.targetRoom === 2) {
             storyState.currentRoom = 2;
             if (fromRoom === 3) {
-                // Return from Room 3 into Room 2 bottom-right passage (spawn at 9360 facing left)
                 for (let idx = 0; idx < players.length; idx++) {
                     let pl = players[idx];
                     if (!pl) continue;
-                    pl.x = 9360 - idx * 22;
-                    pl.y = 1800 - (pl.height || 45);
+                    pl.x = 2320 - idx * 22;
+                    pl.y = 3320 - (pl.height || 45);
                     pl.vx = 0; pl.vy = 0;
                     pl.facingRight = false;
                     pl.invuln = 60;
@@ -6502,25 +6367,25 @@ function updateStoryRoomTransitionStep() {
                     pl.lastSafeX = pl.x;
                     pl.lastSafeY = pl.y;
                 }
-                camX = 9360 - GAME_WIDTH / 2;
-                camY = 1800 - GAME_HEIGHT / 2;
+                camX = 2320 - GAME_WIDTH / 2;
+                camY = 3320 - GAME_HEIGHT / 2;
                 if (typeof playSound === 'function') playSound('step');
             } else {
-                // Silksong-style transition: Drop down into Room 2 from the top ceiling shaft!
+                // Drop down into Room 2 from the top ceiling shaft (Monolith X: 2380, Y: 2170)
                 for (let idx = 0; idx < players.length; idx++) {
                     let pl = players[idx];
                     if (!pl) continue;
-                    pl.x = 9400 - idx * 22;
-                    pl.y = 660; // Inside top vertical shaft!
+                    pl.x = 2380 - idx * 22;
+                    pl.y = 2170;
                     pl.vx = 0;
-                    pl.vy = 5;  // Falling downward with momentum
+                    pl.vy = 5;
                     pl.invuln = 90;
                     pl.isDowned = false;
                     pl.lastSafeX = pl.x;
-                    pl.lastSafeY = 1120 - pl.height;
+                    pl.lastSafeY = 2640 - pl.height;
                 }
-                camX = 9390 - GAME_WIDTH / 2;
-                camY = 560;
+                camX = 2380 - GAME_WIDTH / 2;
+                camY = 2100;
                 if (typeof playSound === 'function') playSound('fall');
             }
         } else {
@@ -6737,9 +6602,8 @@ function drawStoryRoom1AndRoom2World() {
         }
     }
 
-    // 5. Room 2 One-Way Shortcut Wall (Sketch 2 Red Arrow: X = 8680, Y = 1360..1540)
-    // 5. Room 2 Chamber Entrance Archway & Shortcut Passage (X = 8670, Y = 1360..1540)
-    let owx = 8670, owy = 1360, oww = 38, owh = 180;
+    // 5. Room 2 Chamber Entrance Archway & Shortcut Passage (Monolith: X = 1655, Y = 2880..3060)
+    let owx = 1655, owy = 2880, oww = 38, owh = 180;
     ctx.save();
     // Ancient stone portal frame pillars
     ctx.fillStyle = "#1e293b";
@@ -6795,10 +6659,9 @@ function drawStoryRoom1AndRoom2World() {
     ctx.fillRect(owx + 10, owy + 10, 600, 160);
     ctx.restore();
 
-    // 6. Room 2 Dash Scroll Pickup (Sketch 2 White Arrow: X = 8950, Y = 1480)
-    // 6. Room 2 Dash Scroll Pickup (Sketch 2 White Arrow: X = 8950, Y = 1480)
+    // 6. Room 2 Dash Scroll Pickup (Monolith: X = 1930, Y = 3000)
     if (!storyState.dashScrollCollected) {
-        let sx = 8950, sy = 1480 + Math.sin(Date.now() / 200) * 5;
+        let sx = 1930, sy = 3000 + Math.sin(Date.now() / 200) * 5;
         let trialsCleared = typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared;
         ctx.save();
         if (trialsCleared) {
@@ -7065,13 +6928,13 @@ window.triggerRageThornsBurst = triggerRageThornsBurst;
 function updateStoryMire() {
     if (!storyState.active) return;
 
-    // 1. Rain and Splashes simulation in Gloomy Mire (X: 11000..15600, Y: 950..2400)
+    // 1. Rain and Splashes simulation in Gloomy Mire (Monolith X: 1330..4950, Y: 3250..4520)
     if (!storyState.mireRainDrops || storyState.mireRainDrops.length < 80) {
         storyState.mireRainDrops = [];
         for (let i = 0; i < 80; i++) {
             storyState.mireRainDrops.push({
-                x: 11000 + Math.random() * 4600,
-                y: 950 + Math.random() * 1450,
+                x: 1330 + Math.random() * 3620,
+                y: 3250 + Math.random() * 1260,
                 vx: -2.8 + Math.random() * 0.6,
                 vy: 14 + Math.random() * 4,
                 len: 12 + Math.random() * 8,
@@ -7084,9 +6947,8 @@ function updateStoryMire() {
     for (let d of storyState.mireRainDrops) {
         d.x += d.vx;
         d.y += d.vy;
-        let groundY = (d.x < 13900 && d.y > 2300) ? 2350 : ((d.x >= 13900 && d.y > 1700) ? 1750 : 2350);
-        if (d.y >= groundY || (d.y > 1530 && d.y < 1560 && d.x >= 11110 && d.x <= 12100)) {
-            // Splash!
+        let groundY = (d.x < 3360) ? 4510 : 3990;
+        if (d.y >= groundY || (d.y > 3925 && d.y < 3955 && d.x >= 1360 && d.x <= 2400)) {
             if (storyState.mireRainSplashes.length < 120) {
                 storyState.mireRainSplashes.push({
                     x: d.x,
@@ -7096,8 +6958,8 @@ function updateStoryMire() {
                     life: 8 + Math.random() * 6
                 });
             }
-            d.y = 960 + Math.random() * 80;
-            d.x = 11000 + Math.random() * 4600;
+            d.y = 3250 + Math.random() * 140;
+            d.x = 1330 + Math.random() * 3620;
         }
     }
 
@@ -7109,13 +6971,16 @@ function updateStoryMire() {
         if (sp.life <= 0) storyState.mireRainSplashes.splice(i, 1);
     }
 
-    // 2. Room 4 Horizontal Rail Platform Movement
-    storyState.mireRailPlatformX = (storyState.mireRailPlatformX || 14500) + (storyState.mireRailPlatformVx || 1.8);
-    if (storyState.mireRailPlatformX <= 14450) {
-        storyState.mireRailPlatformX = 14450;
+    // 2. Room 4 Horizontal Rail Platform Movement (Monolith X: 3720..4050, Y = 3860)
+    if (!storyState.mireRailPlatformX || storyState.mireRailPlatformX > 4500) {
+        storyState.mireRailPlatformX = 3820;
+    }
+    storyState.mireRailPlatformX = storyState.mireRailPlatformX + (storyState.mireRailPlatformVx || 1.8);
+    if (storyState.mireRailPlatformX <= 3720) {
+        storyState.mireRailPlatformX = 3720;
         storyState.mireRailPlatformVx = Math.abs(storyState.mireRailPlatformVx || 1.8);
-    } else if (storyState.mireRailPlatformX >= 14950) {
-        storyState.mireRailPlatformX = 14950;
+    } else if (storyState.mireRailPlatformX >= 4050) {
+        storyState.mireRailPlatformX = 4050;
         storyState.mireRailPlatformVx = -Math.abs(storyState.mireRailPlatformVx || 1.8);
     }
     let rPlat = platforms.find(p => p.isMireRailPlatform);
@@ -7128,18 +6993,20 @@ function updateStoryMire() {
         }
     }
 
-    // 3. Room 4 Vertical Rail Spike Balls & Down-Attack Pogo
-    storyState.mireRailSpikeBall1Y = (storyState.mireRailSpikeBall1Y || 1250) + (storyState.mireRailSpikeBall1Vy || 2.2);
-    if (storyState.mireRailSpikeBall1Y <= 1220) storyState.mireRailSpikeBall1Vy = 2.2;
-    else if (storyState.mireRailSpikeBall1Y >= 1580) storyState.mireRailSpikeBall1Vy = -2.2;
+    // 3. Room 4 Vertical Rail Spike Balls & Down-Attack Pogo (Monolith Y: 3280..3800)
+    if (!storyState.mireRailSpikeBall1Y || storyState.mireRailSpikeBall1Y < 3200) storyState.mireRailSpikeBall1Y = 3480;
+    storyState.mireRailSpikeBall1Y += (storyState.mireRailSpikeBall1Vy || 2.2);
+    if (storyState.mireRailSpikeBall1Y <= 3440) storyState.mireRailSpikeBall1Vy = 2.2;
+    else if (storyState.mireRailSpikeBall1Y >= 3800) storyState.mireRailSpikeBall1Vy = -2.2;
 
-    storyState.mireRailSpikeBall2Y = (storyState.mireRailSpikeBall2Y || 1050) + (storyState.mireRailSpikeBall2Vy || 1.8);
-    if (storyState.mireRailSpikeBall2Y <= 1050) storyState.mireRailSpikeBall2Vy = 1.8;
-    else if (storyState.mireRailSpikeBall2Y >= 1370) storyState.mireRailSpikeBall2Vy = -1.8;
+    if (!storyState.mireRailSpikeBall2Y || storyState.mireRailSpikeBall2Y < 3200) storyState.mireRailSpikeBall2Y = 3300;
+    storyState.mireRailSpikeBall2Y += (storyState.mireRailSpikeBall2Vy || 1.8);
+    if (storyState.mireRailSpikeBall2Y <= 3280) storyState.mireRailSpikeBall2Vy = 1.8;
+    else if (storyState.mireRailSpikeBall2Y >= 3600) storyState.mireRailSpikeBall2Vy = -1.8;
 
     let spikeBalls = [
-        { x: 15300, y: storyState.mireRailSpikeBall1Y },
-        { x: 14850, y: storyState.mireRailSpikeBall2Y }
+        { x: 4650, y: storyState.mireRailSpikeBall1Y },
+        { x: 4220, y: storyState.mireRailSpikeBall2Y }
     ];
 
     for (let pl of players) {
@@ -7176,9 +7043,9 @@ function updateStoryMire() {
         }
     }
 
-    // 4. Room 4 Castle Key Pickup (at 14120, 1280)
+    // 4. Room 4 Castle Key Pickup (Monolith: 3570, 3485 on ledge 3400..3660, Y=3510)
     if (!storyState.mireKeyCollected) {
-        let keyBox = { x: 14090, y: 1250, width: 60, height: 60 };
+        let keyBox = { x: 3540, y: 3450, width: 60, height: 60 };
         for (let pl of players) {
             if (pl && rectIntersect(pl, keyBox)) {
                 storyState.mireKeyCollected = true;
@@ -7199,9 +7066,9 @@ function updateStoryMire() {
         }
     }
 
-    // 5. Room 4 Breakable Wall above Castle Key (X = 14120, Y = 1120..1300)
+    // 5. Room 4 Breakable Wall beside Castle Key (Monolith: X = 3490, Y = 3340..3510)
     if (!storyState.mireHpSecretWallBroken) {
-        let hpWallBox = { x: 14100, y: 1120, width: 45, height: 180 };
+        let hpWallBox = { x: 3470, y: 3340, width: 55, height: 170 };
         for (let pl of players) {
             if (!pl || pl.hp <= 0 || pl.attackTimer <= 0) continue;
             let reachBox = {
@@ -7229,9 +7096,9 @@ function updateStoryMire() {
         }
     }
 
-    // 6. Room 4 Life Shard Pickup (+1 max HP, ⚪) in secret alcove (X = 14060, Y = 1250)
+    // 6. Room 4 Life Shard Pickup (+1 max HP, ⚪) in secret alcove (Monolith: X = 3440, Y = 3465)
     if (storyState.mireHpSecretWallBroken && !storyState.mireHpShardCollected) {
-        let shardBox = { x: 14020, y: 1200, width: 80, height: 95 };
+        let shardBox = { x: 3405, y: 3415, width: 80, height: 95 };
         for (let pl of players) {
             if (pl && rectIntersect(pl, shardBox)) {
                 storyState.mireHpShardCollected = true;
@@ -7259,18 +7126,18 @@ function updateStoryMire() {
         }
     }
 
-    // 7. Middle Tier Arena (Room 3, Y = 1550)
+    // 7. Middle Tier Arena (Monolith Room 3, X = 1550..2300, Y = 3940)
     if (!storyState.mireArenaCleared) {
         let pLeader = players[0];
-        if (!storyState.mireArenaActive && pLeader && pLeader.x >= 11350 && pLeader.x <= 11950 && pLeader.y >= 1450 && pLeader.y <= 1560) {
+        if (!storyState.mireArenaActive && pLeader && pLeader.x >= 1600 && pLeader.x <= 2200 && pLeader.y >= 3840 && pLeader.y <= 3950) {
             storyState.mireArenaActive = true;
             storyState.mireArenaGatesSolid = true;
             platforms.filter(p => p.isMireArenaGate).forEach(p => p.solid = true);
             storyState.mireArenaWave = 1;
             storyState.mireArenaEnemies = [
-                { type: 'CRAWLER', x: 11450, y: 1515, w: 32, h: 25, hp: 3, maxHp: 3, vx: 1.5, dir: 1, timer: 0 },
-                { type: 'CRAWLER', x: 11700, y: 1515, w: 32, h: 25, hp: 3, maxHp: 3, vx: -1.5, dir: -1, timer: 20 },
-                { type: 'CRAWLER', x: 11900, y: 1515, w: 32, h: 25, hp: 3, maxHp: 3, vx: -1.5, dir: -1, timer: 40 }
+                { type: 'CRAWLER', x: 1680, y: 3915, w: 32, h: 25, hp: 3, maxHp: 3, vx: 1.5, dir: 1, timer: 0 },
+                { type: 'CRAWLER', x: 1920, y: 3915, w: 32, h: 25, hp: 3, maxHp: 3, vx: -1.5, dir: -1, timer: 20 },
+                { type: 'CRAWLER', x: 2140, y: 3915, w: 32, h: 25, hp: 3, maxHp: 3, vx: -1.5, dir: -1, timer: 40 }
             ];
             if (typeof playSound === 'function') playSound('groundSlam');
             if (typeof triggerShake === 'function') triggerShake(8, 14);
@@ -7285,13 +7152,13 @@ function updateStoryMire() {
 
                 if (en.type === 'CRAWLER') {
                     en.x += en.vx;
-                    if (en.x <= 11330) { en.x = 11330; en.vx = Math.abs(en.vx); en.dir = 1; }
-                    else if (en.x >= 12010) { en.x = 12010; en.vx = -Math.abs(en.vx); en.dir = -1; }
+                    if (en.x <= 1580) { en.x = 1580; en.vx = Math.abs(en.vx); en.dir = 1; }
+                    else if (en.x >= 2260) { en.x = 2260; en.vx = -Math.abs(en.vx); en.dir = -1; }
                 } else if (en.type === 'DEMON') {
                     en.x += en.vx;
                     en.y += Math.sin(en.timer * 0.05) * 0.8;
-                    if (en.x <= 11380) { en.x = 11380; en.vx = Math.abs(en.vx); en.dir = 1; }
-                    else if (en.x >= 11980) { en.x = 11980; en.vx = -Math.abs(en.vx); en.dir = -1; }
+                    if (en.x <= 1620) { en.x = 1620; en.vx = Math.abs(en.vx); en.dir = 1; }
+                    else if (en.x >= 2230) { en.x = 2230; en.vx = -Math.abs(en.vx); en.dir = -1; }
                     // Acid spit
                     en.shootTimer = (en.shootTimer || 60) - 1;
                     if (en.shootTimer <= 0) {
@@ -7349,8 +7216,8 @@ function updateStoryMire() {
                 if (storyState.mireArenaWave === 1) {
                     storyState.mireArenaWave = 2;
                     storyState.mireArenaEnemies = [
-                        { type: 'DEMON', x: 11480, y: 1440, w: 34, h: 30, hp: 4, maxHp: 4, vx: 2.0, dir: 1, shootTimer: 50, spitProjectiles: [] },
-                        { type: 'DEMON', x: 11880, y: 1440, w: 34, h: 30, hp: 4, maxHp: 4, vx: -2.0, dir: -1, shootTimer: 80, spitProjectiles: [] }
+                        { type: 'DEMON', x: 1720, y: 3820, w: 34, h: 30, hp: 4, maxHp: 4, vx: 2.0, dir: 1, shootTimer: 50, spitProjectiles: [] },
+                        { type: 'DEMON', x: 2120, y: 3820, w: 34, h: 30, hp: 4, maxHp: 4, vx: -2.0, dir: -1, shootTimer: 80, spitProjectiles: [] }
                     ];
                     if (typeof playSound === 'function') playSound('screech');
                     if (typeof showStoryBanner === 'function') showStoryBanner("⚠️ Вторая волна: Болотные Демоны!");
@@ -7371,7 +7238,7 @@ function updateStoryMire() {
         }
     }
 
-    // 8. Bench 3 Resting Check (X = 11210, Y = 1550)
+    // 8. Bench 3 Resting Check (Monolith: X = 1520, Y = 3940)
     if (storyState.mireArenaCleared) {
         for (let pl of players) {
             if (pl && Math.abs(pl.x - STORY_CONFIG.BENCH_3_X) < 85 && Math.abs(pl.y - (STORY_CONFIG.BENCH_3_Y - 50)) < 85) {
@@ -7385,10 +7252,10 @@ function updateStoryMire() {
         }
     }
 
-    // 9. Stranger Interaction under Canopy (X = 12750, Y = 1200)
+    // 9. Stranger Interaction under Canopy (Monolith: X = 3020, Y = 3590)
     if (!storyState.mireBossDefeated) {
         let pLeader = players[0];
-        if (pLeader && Math.abs(pLeader.x - 12750) < 110 && Math.abs(pLeader.y - (1200 - 45)) < 90 && !storyDialogue.active) {
+        if (pLeader && Math.abs(pLeader.x - 3020) < 110 && Math.abs(pLeader.y - (3590 - 45)) < 90 && !storyDialogue.active) {
             let talkPressed = keys['KeyE'] || keys['KeyX'] || keys['KeyF'] || keys['KeyZ'] || keys['Space'] || keys['Enter'] ||
                               keys['KeyC'] || keys['KeyV'] || keys['ArrowUp'] || keys['KeyW'] ||
                               keys['e'] || keys['E'] || keys['у'] || keys['У'] || keys['x'] || keys['X'] || keys['ч'] || keys['Ч'] ||
@@ -7423,21 +7290,18 @@ function updateStoryMire() {
     if (storyState.waterRainBuffActive || storyState.currentRoom === 3 || storyState.currentRoom === 4) {
         let waterP = players.find(p => p && p.type === 'WATER' && p.hp > 0);
         if (waterP) {
-            // Growing droplet passive: +0.25 dmg per second up to +2.5
             storyState.waterDropBonusTimer = (storyState.waterDropBonusTimer || 0) + 1;
             if (storyState.waterDropBonusTimer >= 60) {
                 storyState.waterDropBonusTimer = 0;
                 storyState.waterDropBonusDmg = Math.min(2.5, (storyState.waterDropBonusDmg || 0.5) + 0.25);
             }
 
-            // Charged Strike on Release
             let atkHeld = (waterP.keys && checkKeyInput(waterP.keys, 'attack')) ||
                           keys['KeyX'] || (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.atk);
             if (atkHeld) {
                 waterP.waterChargeTimer = (waterP.waterChargeTimer || 0) + 1;
             } else {
                 if (waterP.waterChargeTimer >= 22) {
-                    // Unleash Water Crescent Impulse!
                     if (!storyState.waterSlashes) storyState.waterSlashes = [];
                     storyState.waterSlashes.push({
                         x: waterP.x + (waterP.facingRight ? waterP.width : -30),
@@ -7463,7 +7327,6 @@ function updateStoryMire() {
             ws.traveled += Math.abs(ws.vx);
 
             let wsBox = { x: ws.x - 12, y: ws.y - 14, width: 24, height: 28 };
-            // Arena enemies hit
             if (storyState.mireArenaEnemies) {
                 for (let en of storyState.mireArenaEnemies) {
                     if (rectIntersect(wsBox, { x: en.x, y: en.y, width: en.w, height: en.h })) {
@@ -7474,7 +7337,6 @@ function updateStoryMire() {
                     }
                 }
             }
-            // Boss hit
             if (storyState.mireBoss) {
                 let b = storyState.mireBoss;
                 if (rectIntersect(wsBox, { x: b.x, y: b.y, width: b.w, height: b.h })) {
@@ -7488,9 +7350,9 @@ function updateStoryMire() {
         }
     }
 
-    // 11. Secret Cracked Wall under Arena (Room 3, X = 11240, Y = 1720..1880)
+    // 11. Secret Cracked Wall under Arena (Monolith Room 3: X = 1490, Y = 4070..4270)
     if (!storyState.mireSecretWallBroken) {
-        let secWallBox = { x: 11220, y: 1720, width: 45, height: 160 };
+        let secWallBox = { x: 1470, y: 4070, width: 55, height: 200 };
         for (let pl of players) {
             if (!pl || pl.hp <= 0 || pl.attackTimer <= 0) continue;
             let reachBox = {
@@ -7518,9 +7380,9 @@ function updateStoryMire() {
         }
     }
 
-    // 12. Sign Items Altar: 🔷 «Щит Бездны» and 🔘 «Шипы Ярости» (X = 11100, Y = 1880)
+    // 12. Sign Items Altar: 🔷 «Щит Бездны» and 🔘 «Шипы Ярости» (Monolith: X = 1410, Y = 4270)
     if (storyState.mireSecretWallBroken && !storyState.mireBadgesCollected) {
-        let altarBox = { x: 11080, y: 1850, width: 45, height: 40 };
+        let altarBox = { x: 1385, y: 4230, width: 55, height: 45 };
         for (let pl of players) {
             if (pl && rectIntersect(pl, altarBox)) {
                 storyState.mireBadgesCollected = true;
@@ -7545,12 +7407,12 @@ function updateStoryMire() {
         }
     }
 
-    // 13. Ancient Floor Lock Mechanism (Room 3, X = 11670, Y = 1880 - Red Circle on Sketch 1)
+    // 13. Ancient Floor Lock Mechanism (Monolith Room 3: X = 1850..2000, center 1925, Y = 4510)
     if (storyState.currentRoom === 3) {
-        let lockX = 11670;
-        let lockY = 1880;
+        let lockX = 1925;
+        let lockY = 4510;
         let pLeader = players[0];
-        let isNearLock = pLeader && Math.abs(pLeader.x - lockX) < 65 && Math.abs(pLeader.y - (lockY - (pLeader.height || 45))) < 60;
+        let isNearLock = pLeader && Math.abs(pLeader.x - lockX) < 95 && Math.abs(pLeader.y - (lockY - (pLeader.height || 45))) < 70;
 
         let downPressed = (pLeader && pLeader.keys && checkKeyInput(pLeader.keys, 'down')) ||
                           keys['ArrowDown'] || keys['KeyS'] || keys['ы'] || keys['Ы'] ||
@@ -7631,15 +7493,15 @@ function updateStoryMire() {
     if (storyState.currentRoom === 5 && !storyState.mireBossDefeated) {
         if (!storyState.mireBossTriggered && !storyState.mireBoss) {
             let pLead = players[0];
-            let inCenter = pLead && (pLead.x >= 17380);
+            let inCenter = pLead && (pLead.x >= 1800 && pLead.x <= 2150);
             if (inCenter) {
                 storyState.mireBossTriggered = true;
                 storyState.mireBoss = {
                     name: "Теневой Ловчий",
                     hp: 40,
                     maxHp: 40,
-                    x: 17500 - 24,
-                    y: 980, // Drops from the celestial ceiling opening!
+                    x: 1920 - 24,
+                    y: 4510, // Drops from the celestial ceiling opening!
                     w: 48,
                     h: 64,
                     vx: 0,
@@ -7674,8 +7536,8 @@ function updateStoryMire() {
         if (b.state === 'INTRO_DROP') {
             b.y += b.vy;
             b.vy = Math.min(18, b.vy + 0.8);
-            if (b.y >= 1296) {
-                b.y = 1296;
+            if (b.y >= 4826) {
+                b.y = 4826;
                 b.vy = 0;
                 b.state = 'INTRO_ROAR';
                 b.stateTimer = 45;
@@ -7685,7 +7547,7 @@ function updateStoryMire() {
                 }
                 if (typeof triggerShake === 'function') triggerShake(10, 18);
                 if (typeof voidExplosions !== 'undefined') {
-                    voidExplosions.push({ x: b.x + b.w / 2, y: 1360, timer: 25, isWhite: false, isOrange: false, r: 50 });
+                    voidExplosions.push({ x: b.x + b.w / 2, y: 4890, timer: 25, isWhite: false, isOrange: false, r: 50 });
                 }
             }
         } else if (b.state === 'INTRO_ROAR') {
@@ -7700,8 +7562,8 @@ function updateStoryMire() {
             b.facingRight = (dirToP > 0);
             b.vx = dirToP * (b.phase === 2 ? 3.2 : 2.4);
             b.x += b.vx;
-            if (b.x <= 17040) b.x = 17040;
-            if (b.x >= 17920) b.x = 17920;
+            if (b.x <= 1460) b.x = 1460;
+            if (b.x >= 2340) b.x = 2340;
             if (b.stateTimer <= 0) {
                 let r = Math.random();
                 if (b.phase === 2) {
@@ -7710,16 +7572,16 @@ function updateStoryMire() {
                     else { 
                         b.state = 'PERCH'; 
                         b.stateTimer = 35; 
-                        b.targetPerchX = (b.x < 17400 ? 17120 : (b.x > 17600 ? 17820 : 17500)); 
-                        b.targetPerchY = (b.targetPerchX === 17500 ? 1086 : 1166);
+                        b.targetPerchX = (b.x < 1820 ? 1540 : (b.x > 2020 ? 2240 : 1920)); 
+                        b.targetPerchY = (b.targetPerchX === 1920 ? 4616 : 4696);
                     }
                 } else {
                     if (r < 0.5) { b.state = 'WINDUP_DASH'; b.stateTimer = 22; b.dashDir = dirToP; }
                     else if (r < 0.8) { 
                         b.state = 'PERCH'; 
                         b.stateTimer = 35; 
-                        b.targetPerchX = (b.x < 17400 ? 17120 : 17820); 
-                        b.targetPerchY = 1166;
+                        b.targetPerchX = (b.x < 1820 ? 1540 : 2240); 
+                        b.targetPerchY = 4696;
                     }
                     else { b.state = 'VOID_QUILLS'; b.stateTimer = 35; b.vy = -9; }
                 }
@@ -7739,7 +7601,7 @@ function updateStoryMire() {
                     damagePlayer(1, pl, false, false);
                 }
             }
-            if (b.stateTimer <= 0 || b.x <= 17040 || b.x >= 17920) {
+            if (b.stateTimer <= 0 || b.x <= 1460 || b.x >= 2340) {
                 b.state = 'STALK';
                 b.stateTimer = 40;
                 b.vx = 0;
@@ -7752,7 +7614,7 @@ function updateStoryMire() {
                     damagePlayer(1, pl, false, false);
                 }
             }
-            if (b.stateTimer <= 0 || b.x <= 17040 || b.x >= 17920) {
+            if (b.stateTimer <= 0 || b.x <= 1460 || b.x >= 2340) {
                 b.state = 'TWIN_DASH_2';
                 b.dashDir = -b.dashDir;
                 b.facingRight = (b.dashDir > 0);
@@ -7767,14 +7629,14 @@ function updateStoryMire() {
                     damagePlayer(1, pl, false, false);
                 }
             }
-            if (b.stateTimer <= 0 || b.x <= 17040 || b.x >= 17920) {
+            if (b.stateTimer <= 0 || b.x <= 1460 || b.x >= 2340) {
                 b.state = 'STALK';
                 b.stateTimer = 35;
                 b.vx = 0;
             }
         } else if (b.state === 'PERCH') {
-            let px = b.targetPerchX || 17120;
-            let py = b.targetPerchY || 1166;
+            let px = b.targetPerchX || 1540;
+            let py = b.targetPerchY || 4696;
             b.x += (px - b.x) * 0.18;
             b.y += (py - b.y) * 0.18;
             if (b.stateTimer <= 0) {
@@ -7788,13 +7650,15 @@ function updateStoryMire() {
         } else if (b.state === 'DIVE') {
             b.x += b.diveVx;
             b.y += b.diveVy;
+            if (b.x < 1460) b.x = 1460;
+            if (b.x > 2340) b.x = 2340;
             for (let pl of players) {
                 if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: b.x, y: b.y, width: b.w, height: b.h })) {
                     damagePlayer(1.5, pl, false, false);
                 }
             }
-            if (b.y >= 1296) {
-                b.y = 1296;
+            if (b.y >= 4826) {
+                b.y = 4826;
                 b.state = 'STALK';
                 b.stateTimer = 35;
                 if (typeof playSound === 'function') playSound('groundSlam');
@@ -7810,8 +7674,8 @@ function updateStoryMire() {
                 }
                 if (typeof playSound === 'function') playSound('shuriken');
             }
-            if (b.y >= 1296) {
-                b.y = 1296;
+            if (b.y >= 4826) {
+                b.y = 4826;
                 b.state = 'STALK';
                 b.stateTimer = 40;
             }
@@ -7855,8 +7719,8 @@ function updateStoryMire() {
             storyState.mireBossDefeated = true;
             storyState.mirePurified = true; // All water turns azure!
             storyState.mireScrollHealDropped = true;
-            storyState.mireScrollHealX = 17500;
-            storyState.mireScrollHealY = 1020;
+            storyState.mireScrollHealX = 1920;
+            storyState.mireScrollHealY = 4550;
             storyState.healRitualStage = 'PROMPT_ATTACK';
             if (typeof playSound === 'function') {
                 playSound('screech');
@@ -7870,15 +7734,15 @@ function updateStoryMire() {
         }
     }
 
-    // 15. Heal Scroll Descent & Ritual Interaction (Room 5 center platform at 17500, 1150)
+    // 15. Heal Scroll Descent & Ritual Interaction (Monolith Room 5 center platform at 1920, 4680)
     if (storyState.currentRoom === 5 && storyState.mireScrollHealDropped && !storyState.healUnlocked) {
-        if (storyState.mireScrollHealY < 1120) {
+        if (storyState.mireScrollHealY < 4645) {
             storyState.mireScrollHealY += 1.6;
         } else {
-            storyState.mireScrollHealY = 1120 + Math.sin(Date.now() / 250) * 5;
+            storyState.mireScrollHealY = 4645 + Math.sin(Date.now() / 250) * 5;
         }
 
-        let scrollBox = { x: 17460, y: storyState.mireScrollHealY - 15, width: 80, height: 60 };
+        let scrollBox = { x: 1880, y: storyState.mireScrollHealY - 15, width: 80, height: 60 };
 
         if (storyState.healRitualStage === 'PROMPT_ATTACK') {
             for (let pl of players) {
@@ -7971,28 +7835,28 @@ function drawStoryMireWorld() {
     // 1. LAYERED PARALLAX BACKGROUND & FOG
     // =========================================================================
     if (storyState.currentRoom === 5) {
-        // --- ROOM 5: FULL-SCREEN BOSS ARENA BACKGROUND (Fixed 1000x400) ---
-        let arenaBg = ctx.createLinearGradient(17000, 1000, 17000, 1400);
+        // --- ROOM 5: FULL-SCREEN BOSS ARENA BACKGROUND (Monolith 1000x400 at 1420, 4530) ---
+        let arenaBg = ctx.createLinearGradient(1420, 4530, 1420, 4930);
         arenaBg.addColorStop(0, "#020710");
         arenaBg.addColorStop(0.5, "#040e1b");
         arenaBg.addColorStop(1, "#071728");
         ctx.fillStyle = arenaBg;
-        ctx.fillRect(17000, 1000, GAME_WIDTH, GAME_HEIGHT);
+        ctx.fillRect(1420, 4530, GAME_WIDTH, GAME_HEIGHT);
 
         // Ancient Gothic Arch Engravings in the arena backdrop
         ctx.save();
         ctx.strokeStyle = "rgba(14, 116, 144, 0.18)";
         ctx.lineWidth = 2.5;
-        for (let archX of [17200, 17500, 17800]) {
+        for (let archX of [1620, 1920, 2220]) {
             ctx.beginPath();
-            ctx.moveTo(archX - 60, 1360);
-            ctx.lineTo(archX - 60, 1120);
-            ctx.quadraticCurveTo(archX, 1060, archX + 60, 1120);
-            ctx.lineTo(archX + 60, 1360);
+            ctx.moveTo(archX - 60, 4890);
+            ctx.lineTo(archX - 60, 4650);
+            ctx.quadraticCurveTo(archX, 4590, archX + 60, 4650);
+            ctx.lineTo(archX + 60, 4890);
             ctx.stroke();
 
             ctx.beginPath();
-            ctx.arc(archX, 1130, 20, 0, Math.PI * 2);
+            ctx.arc(archX, 4660, 20, 0, Math.PI * 2);
             ctx.stroke();
         }
         ctx.restore();
@@ -8006,27 +7870,27 @@ function drawStoryMireWorld() {
             ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.ellipse(17500, 1358, 48 + cPulse, 10, 0, 0, Math.PI * 2);
+            ctx.ellipse(1920, 4888, 48 + cPulse, 10, 0, 0, Math.PI * 2);
             ctx.stroke();
 
             // Whispering ethereal particles rising towards ceiling
             ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
             for (let wi = 0; wi < 4; wi++) {
-                let wx = 17480 + ((now * 0.03 + wi * 28) % 40);
-                let wy = 1350 - ((now * 0.06 + wi * 35) % 55);
+                let wx = 1900 + ((now * 0.03 + wi * 28) % 40);
+                let wy = 4880 - ((now * 0.06 + wi * 35) % 55);
                 ctx.beginPath();
                 ctx.arc(wx, wy, 2, 0, Math.PI * 2);
                 ctx.fill();
             }
 
-            // Ominous prompt in center
+            // Ominous prompt in center (Monolith Room 5: center X = 1920, floor Y = 4890)
             let pLead = players[0];
-            if (pLead && pLead.x < 17350) {
+            if (pLead && pLead.x < 1800) {
                 let pBob = Math.sin(now / 220) * 3;
                 ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
                 ctx.font = "bold 11px sans-serif";
                 ctx.textAlign = "center";
-                ctx.fillText("Встаньте в центр арены...", 17500, 1332 + pBob);
+                ctx.fillText("Встаньте в центр арены...", 1920, 4862 + pBob);
             }
             ctx.restore();
         }
@@ -8035,12 +7899,12 @@ function drawStoryMireWorld() {
         ctx.save();
         ctx.fillStyle = "rgba(56, 189, 248, 0.04)";
         let mistWave = Math.sin(now / 400) * 8;
-        ctx.fillRect(17000, 1330 + mistWave, GAME_WIDTH, 40);
+        ctx.fillRect(1420, 4860 + mistWave, GAME_WIDTH, 40);
         ctx.restore();
 
     } else {
-        // --- ROOM 3 & ROOM 4: GLOOMY MIRE CAVERN BACKDROP ---
-        let bgGrad = ctx.createLinearGradient(camX, 900, camX, 2450);
+        // --- ROOM 3 & ROOM 4: GLOOMY MIRE CAVERN BACKDROP (MONOLITH Y: 3150..4650) ---
+        let bgGrad = ctx.createLinearGradient(camX, 3150, camX, 4650);
         if (isPurified) {
             bgGrad.addColorStop(0, "#03141f");
             bgGrad.addColorStop(0.35, "#06283d");
@@ -8053,42 +7917,41 @@ function drawStoryMireWorld() {
             bgGrad.addColorStop(1, "#081622");
         }
         ctx.fillStyle = bgGrad;
-        ctx.fillRect(camX - 20, 900, GAME_WIDTH + 40, 1600);
+        ctx.fillRect(camX - 20, 3150, GAME_WIDTH + 40, 1550);
 
         // Parallax Layer: Ancient ruined castle turrets & weeping willows
         ctx.save();
-        let paraX = (camX - 11000) * 0.22;
+        let paraX = (camX - 1330) * 0.22;
         ctx.fillStyle = isPurified ? "rgba(8, 51, 68, 0.45)" : "rgba(4, 16, 26, 0.7)";
-        for (let ts of [11600, 12200, 12850, 13450, 14300, 15100]) {
+        for (let ts of [1650, 2250, 2900, 3500, 4150, 4750]) {
             let sx = ts - paraX;
             if (sx < camX - 120 || sx > camX + GAME_WIDTH + 120) continue;
             ctx.beginPath();
-            ctx.moveTo(sx, 1650);
-            ctx.lineTo(sx + 35, 1250);
-            ctx.lineTo(sx + 70, 1650);
+            ctx.moveTo(sx, 4050);
+            ctx.lineTo(sx + 35, 3620);
+            ctx.lineTo(sx + 70, 4050);
             ctx.fill();
-            // Castle window
             ctx.fillStyle = isPurified ? "rgba(56, 189, 248, 0.35)" : "rgba(14, 116, 144, 0.2)";
-            ctx.fillRect(sx + 28, 1360, 14, 28);
+            ctx.fillRect(sx + 28, 3740, 14, 28);
             ctx.fillStyle = isPurified ? "rgba(8, 51, 68, 0.45)" : "rgba(4, 16, 26, 0.7)";
         }
 
         // Weeping willow silhouettes
-        for (let wx = 11250; wx <= 15500; wx += 520) {
+        for (let wx = 1450; wx <= 4900; wx += 520) {
             let tx = wx - paraX;
             if (tx < camX - 100 || tx > camX + GAME_WIDTH + 100) continue;
             ctx.beginPath();
-            ctx.moveTo(tx, 1850);
-            ctx.quadraticCurveTo(tx - 25, 1500, tx - 10, 1350);
-            ctx.quadraticCurveTo(tx + 40, 1480, tx + 18, 1850);
+            ctx.moveTo(tx, 4250);
+            ctx.quadraticCurveTo(tx - 25, 3880, tx - 10, 3720);
+            ctx.quadraticCurveTo(tx + 40, 3860, tx + 18, 4250);
             ctx.fill();
             ctx.strokeStyle = isPurified ? "rgba(14, 116, 144, 0.3)" : "rgba(8, 47, 54, 0.4)";
             ctx.lineWidth = 2.0;
             for (let b = -30; b <= 30; b += 20) {
                 let sway = Math.sin(now / 800 + (tx + b) * 0.05) * 6;
                 ctx.beginPath();
-                ctx.moveTo(tx + b * 0.8, 1370);
-                ctx.quadraticCurveTo(tx + b * 1.2 + sway, 1480, tx + b + sway * 1.5, 1620);
+                ctx.moveTo(tx + b * 0.8, 3740);
+                ctx.quadraticCurveTo(tx + b * 1.2 + sway, 3860, tx + b + sway * 1.5, 4000);
                 ctx.stroke();
             }
         }
@@ -8098,7 +7961,7 @@ function drawStoryMireWorld() {
         ctx.save();
         let mistCol = isPurified ? "rgba(56, 189, 248, 0.05)" : "rgba(14, 116, 144, 0.04)";
         for (let m = 0; m < 3; m++) {
-            let mY = 1420 + m * 260;
+            let mY = 3650 + m * 270;
             let mOffset = (now * 0.03 + m * 300) % 1200;
             ctx.fillStyle = mistCol;
             ctx.beginPath();
@@ -8116,7 +7979,7 @@ function drawStoryMireWorld() {
     }
 
     // =========================================================================
-    // 2. SOLID PLATFORMS & LEDGES RENDERING (Clean, Visible, Never Invisible!)
+    // 2. SOLID PLATFORMS & LEDGES RENDERING (Clean, Visible, Respects mossy!)
     // =========================================================================
     let mireWallPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, 'obsidianWall') : null;
     let mireRockPat = (typeof getHighResPattern === 'function') ? getHighResPattern(ctx, storyState.currentRoom === 5 ? 'arenaStone' : 'rockSlate') : null;
@@ -8178,42 +8041,53 @@ function drawStoryMireWorld() {
         ctx.fillRect(plat.x, plat.y + 2, pw, ph - 2);
 
         // Crisp inner slate bevel & outer border
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+        ctx.strokeStyle = plat.mossy === false ? "rgba(148, 163, 184, 0.42)" : "rgba(56, 189, 248, 0.45)";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(plat.x, plat.y + 2, pw, ph - 2);
 
-        // Top surface trim - Luminous moss / ancient azure rim (Always bright & visible!)
-        ctx.fillStyle = isPurified ? "#0284c7" : "#047857";
-        ctx.fillRect(plat.x, plat.y, pw, 5);
+        if (plat.mossy !== false) {
+            // Luminous moss / ancient azure rim when mossy is enabled
+            ctx.fillStyle = isPurified ? "#0284c7" : "#047857";
+            ctx.fillRect(plat.x, plat.y, pw, 5);
 
-        ctx.strokeStyle = isPurified ? "#38bdf8" : "#34d399";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(plat.x, plat.y);
-        ctx.lineTo(plat.x + pw, plat.y);
-        ctx.stroke();
-
-        // Shimmering moss & runic specks
-        ctx.fillStyle = isPurified ? "#e0f2fe" : "#a7f3d0";
-        for (let fx = plat.x + 8; fx < plat.x + pw - 6; fx += 22) {
-            let fSway = Math.sin(now / 450 + fx * 0.12) * 2;
+            ctx.strokeStyle = isPurified ? "#38bdf8" : "#34d399";
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.moveTo(fx, plat.y);
-            ctx.lineTo(fx + fSway, plat.y - 4.5);
-            ctx.lineTo(fx + 3, plat.y);
-            ctx.fill();
+            ctx.moveTo(plat.x, plat.y);
+            ctx.lineTo(plat.x + pw, plat.y);
+            ctx.stroke();
+
+            ctx.fillStyle = isPurified ? "#e0f2fe" : "#a7f3d0";
+            for (let fx = plat.x + 8; fx < plat.x + pw - 6; fx += 22) {
+                let fSway = Math.sin(now / 450 + fx * 0.12) * 2;
+                ctx.beginPath();
+                ctx.moveTo(fx, plat.y);
+                ctx.lineTo(fx + fSway, plat.y - 4.5);
+                ctx.lineTo(fx + 3, plat.y);
+                ctx.fill();
+            }
+        } else {
+            // Clean carved dark-slate stone top rim (Timur's mossy: false style!)
+            ctx.fillStyle = isPurified ? "#0369a1" : "#1e293b";
+            ctx.fillRect(plat.x, plat.y, pw, 4);
+            ctx.strokeStyle = isPurified ? "#38bdf8" : "#64748b";
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.moveTo(plat.x, plat.y);
+            ctx.lineTo(plat.x + pw, plat.y);
+            ctx.stroke();
         }
     }
 
     // =========================================================================
-    // 2B. VISIBLE SPIKES IN ROOM 3, ROOM 4 & ROOM 5 (Never Invisible, High Contrast!)
+    // 2B. VISIBLE SPIKES IN ROOM 3, ROOM 4 & ROOM 5 (Monolith Coordinates)
     // =========================================================================
     if (typeof STORY_SPIKES !== 'undefined') {
         for (let sp of STORY_SPIKES) {
             if (sp.x + sp.w < camX - 100 || sp.x > camX + GAME_WIDTH + 100) continue;
-            if (storyState.currentRoom === 3 && (sp.x < 10900 || sp.x > 13900)) continue;
-            if (storyState.currentRoom === 4 && (sp.x < 13900 || sp.x > 16500)) continue;
-            if (storyState.currentRoom === 5 && sp.x < 16900) continue;
+            if (storyState.currentRoom === 3 && (sp.y < 3340 || sp.y > 4520 || sp.x >= 3370)) continue;
+            if (storyState.currentRoom === 4 && (sp.x < 3370 || sp.y < 3200)) continue;
+            if (storyState.currentRoom === 5 && sp.y < 4520) continue;
 
             // Sunken dark iron trough
             ctx.fillStyle = "#020617";
@@ -8283,344 +8157,297 @@ function drawStoryMireWorld() {
     }
 
     // =========================================================================
-    // 4. WATER TRANSFORMATION: Murky swamp -> Radiant Azure Cyan on defeat
+    // 4. WATER TRANSFORMATION: Shallow Mire Stream along Room 3 Floor (Monolith)
     // =========================================================================
-    let mireWaterColor = isPurified ? "rgba(6, 182, 212, 0.7)" : "rgba(13, 33, 27, 0.88)";
-    ctx.fillStyle = mireWaterColor;
-    ctx.fillRect(11080, 2350, 2520, 60);
+    if (storyState.currentRoom === 3) {
+        let mireWaterColor = isPurified ? "rgba(6, 182, 212, 0.55)" : "rgba(13, 33, 27, 0.65)";
+        ctx.fillStyle = mireWaterColor;
+        ctx.fillRect(2010, 4504, 1340, 10);
 
-    // Glowing water surface wave shimmer
-    ctx.strokeStyle = isPurified ? "#38bdf8" : "#22c55e";
-    ctx.lineWidth = isPurified ? 3.0 : 1.8;
-    ctx.beginPath();
-    for (let wx = 11080; wx <= 13600; wx += 20) {
-        let waveY = 2350 + Math.sin(now / 220 + wx * 0.04) * (isPurified ? 3.8 : 2.0);
-        if (wx === 11080) ctx.moveTo(wx, waveY);
-        else ctx.lineTo(wx, waveY);
-    }
-    ctx.stroke();
-
-    // Floating Water Lilies & Duckweed on water surface
-    for (let lx = 11140; lx <= 13580; lx += 180) {
-        if (lx < camX - 40 || lx > camX + GAME_WIDTH + 40) continue;
-        let padBob = Math.sin(now / 320 + lx * 0.05) * 2;
-        // Lily Pad
-        ctx.fillStyle = isPurified ? "#0284c7" : "#065f46";
+        ctx.strokeStyle = isPurified ? "#38bdf8" : "#22c55e";
+        ctx.lineWidth = isPurified ? 2.5 : 1.5;
         ctx.beginPath();
-        ctx.ellipse(lx, 2352 + padBob, 12, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
+        for (let wx = 2010; wx <= 3350; wx += 20) {
+            let waveY = 4504 + Math.sin(now / 220 + wx * 0.04) * (isPurified ? 2.5 : 1.5);
+            if (wx === 2010) ctx.moveTo(wx, waveY);
+            else ctx.lineTo(wx, waveY);
+        }
+        ctx.stroke();
 
-        if (isPurified) {
-            // Blooming Azure Water Lily Flower with Golden Heart
-            ctx.fillStyle = "#e0f2fe";
+        for (let lx = 2060; lx <= 3310; lx += 180) {
+            if (lx < camX - 40 || lx > camX + GAME_WIDTH + 40) continue;
+            let padBob = Math.sin(now / 320 + lx * 0.05) * 1.5;
+            ctx.fillStyle = isPurified ? "#0284c7" : "#065f46";
             ctx.beginPath();
-            ctx.arc(lx, 2348 + padBob, 4, 0, Math.PI * 2);
+            ctx.ellipse(lx, 4505 + padBob, 11, 3.5, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = "#fbbf24";
-            ctx.beginPath();
-            ctx.arc(lx, 2348 + padBob, 1.8, 0, Math.PI * 2);
-            ctx.fill();
-        } else {
-            // Swamp duckweed cluster
-            ctx.fillStyle = "#10b981";
-            ctx.beginPath();
-            ctx.arc(lx + 4, 2351 + padBob, 2.5, 0, Math.PI * 2);
-            ctx.arc(lx - 5, 2353 + padBob, 2, 0, Math.PI * 2);
-            ctx.fill();
+            if (isPurified) {
+                ctx.fillStyle = "#e0f2fe";
+                ctx.beginPath();
+                ctx.arc(lx, 4502 + padBob, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = "#fbbf24";
+                ctx.beginPath();
+                ctx.arc(lx, 4502 + padBob, 1.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
     }
 
     // =========================================================================
-    // 5. ROOM 4 RAILS & MOVING PLATFORM & SPIKE BALLS
+    // 5. ROOM 4 RAILS, MOVING PLATFORM, SPIKE BALLS, KEY & SECRET SHARD (MONOLITH)
     // =========================================================================
-    // Horizontal Rail Track (Y = 1635, X: 14450..14950)
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(14450, 1635);
-    ctx.lineTo(14950, 1635);
-    ctx.stroke();
-    // Rail ties
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 2;
-    for (let rx = 14450; rx <= 14950; rx += 25) {
-        ctx.beginPath();
-        ctx.moveTo(rx, 1630);
-        ctx.lineTo(rx, 1640);
-        ctx.stroke();
-    }
-
-    // Moving Rail Platform (X: mireRailPlatformX, Y: 1635, W: 130, H: 20)
-    let rpX = storyState.mireRailPlatformX || 14500;
-    ctx.fillStyle = "#1e293b";
-    ctx.fillRect(rpX, 1635, 130, 20);
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(rpX, 1635, 130, 20);
-    // Platform wheels
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath();
-    ctx.arc(rpX + 16, 1655, 6, 0, Math.PI * 2);
-    ctx.arc(rpX + 114, 1655, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Vertical Rail Spike Balls
-    let ballTracks = [
-        { x: 15300, y1: 1220, y2: 1580, ballY: storyState.mireRailSpikeBall1Y || 1250 },
-        { x: 14850, y1: 1050, y2: 1370, ballY: storyState.mireRailSpikeBall2Y || 1050 }
-    ];
-    for (let bt of ballTracks) {
-        // Vertical rail cable
+    if (storyState.currentRoom === 4) {
+        // Horizontal Rail Track (Monolith Y = 3870, X: 3720..4180)
         ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(bt.x, bt.y1);
-        ctx.lineTo(bt.x, bt.y2);
+        ctx.moveTo(3720, 3870);
+        ctx.lineTo(4180, 3870);
         ctx.stroke();
-
-        // Spike Ball
-        let by = bt.ballY;
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.arc(bt.x, by, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#e2e8f0";
+        ctx.strokeStyle = "#334155";
         ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Spikes on ball
-        for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-            let sx1 = bt.x + Math.cos(a) * 16;
-            let sy1 = by + Math.sin(a) * 16;
-            let sx2 = bt.x + Math.cos(a) * 26;
-            let sy2 = by + Math.sin(a) * 26;
+        for (let rx = 3720; rx <= 4180; rx += 25) {
             ctx.beginPath();
-            ctx.moveTo(sx1, sy1);
-            ctx.lineTo(sx2, sy2);
+            ctx.moveTo(rx, 3865);
+            ctx.lineTo(rx, 3875);
             ctx.stroke();
         }
-    }
 
-    // Room 4 Castle Key on Ledge (14120, 1280)
-    if (!storyState.mireKeyCollected) {
-        let ky = 1280 + Math.sin(now / 200) * 4;
-        ctx.save();
-        ctx.shadowColor = "#facc15";
-        ctx.shadowBlur = 15;
-        ctx.fillStyle = "#facc15";
-        ctx.strokeStyle = "#ca8a04";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(14120, ky - 6, 8, 0, Math.PI * 2);
-        ctx.rect(14118, ky - 2, 4, 16);
-        ctx.rect(14122, ky + 8, 5, 3);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    // Room 4 Breakable Wall & Life Shard (14060, 1120)
-    if (!storyState.mireHpSecretWallBroken) {
+        // Moving Rail Platform (X: mireRailPlatformX, Y: 3860, W: 130, H: 20)
+        let rpX = storyState.mireRailPlatformX || 3820;
         ctx.fillStyle = "#1e293b";
-        ctx.fillRect(14120, 1120, 26, 180);
-        ctx.strokeStyle = "#64748b";
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(14120, 1120, 26, 180);
-        // Cracks
-        ctx.strokeStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.moveTo(14126, 1150); ctx.lineTo(14138, 1210); ctx.lineTo(14130, 1260);
-        ctx.stroke();
-    } else if (!storyState.mireHpShardCollected) {
-        // Glowing Life Shard (⚪ +1 HP)
-        let ly = 1250 + Math.sin(now / 250) * 4;
-        ctx.save();
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 20;
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(14060, ly, 11, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(rpX, 3860, 130, 20);
         ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        // Inner glowing core
-        ctx.fillStyle = "#38bdf8";
-        ctx.beginPath();
-        ctx.arc(14060, ly, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Label above shard
-        ctx.fillStyle = "#e0f2fe";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("⚪ +1 Макс. ОЗ", 14060, ly - 18);
-        ctx.restore();
-    }
-
-    // =========================================================================
-    // 6. ARENA GATES, BENCH 3, STRANGER & SECRET PEDESTAL
-    // =========================================================================
-    // Arena Gates (Room 3, X = 11300 and X = 12050, Y = 1380..1550)
-    let gateDrop = storyState.mireArenaGatesSolid ? 170 : 25;
-    for (let gx of [11300, 12050]) {
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(gx, 1380, 26, gateDrop);
-        ctx.strokeStyle = "#475569";
         ctx.lineWidth = 2;
-        ctx.strokeRect(gx, 1380, 26, gateDrop);
-        // Vertical portcullis bars
-        ctx.strokeStyle = "#64748b";
-        ctx.beginPath();
-        ctx.moveTo(gx + 8, 1380); ctx.lineTo(gx + 8, 1380 + gateDrop);
-        ctx.moveTo(gx + 18, 1380); ctx.lineTo(gx + 18, 1380 + gateDrop);
-        ctx.stroke();
-    }
-
-    // Bench 3 Campfire on Arena (X = 11210, Y = 1550)
-    if (storyState.mireArenaCleared) {
-        drawStoryCampfireAndBench(STORY_CONFIG.BENCH_3_X, STORY_CONFIG.BENCH_3_Y);
-    }
-
-    // Stranger NPC under Canopy (Room 3, X = 12750, Y = 1200)
-    if (!storyState.mireBossDefeated) {
-        // Wooden canopy shelter
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(12690, 1070, 160, 12);
-        ctx.strokeStyle = "#1e293b";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(12690, 1070, 160, 12);
-        // Wooden posts
-        ctx.fillRect(12705, 1082, 8, 118);
-        ctx.fillRect(12835, 1082, 8, 118);
-        // Hanging lantern
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.arc(12770, 1095, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Stranger hooded figure
-        let sx = 12750;
-        let sy = 1200;
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(sx - 12, sy - 38, 24, 38);
+        ctx.strokeRect(rpX, 3860, 130, 20);
         ctx.fillStyle = "#0f172a";
         ctx.beginPath();
-        ctx.arc(sx, sy - 40, 10, 0, Math.PI * 2);
+        ctx.arc(rpX + 16, 3880, 6, 0, Math.PI * 2);
+        ctx.arc(rpX + 114, 3880, 6, 0, Math.PI * 2);
         ctx.fill();
-        // Cyan glowing eye slit
-        ctx.fillStyle = "#00e5ff";
-        ctx.fillRect(sx - 4, sy - 42, 6, 2);
+        ctx.stroke();
 
-        // Interaction prompt (matches widened 110px trigger in updateStoryMire)
-        let pLeader = players[0];
-        if (pLeader && Math.abs(pLeader.x - sx) < 110 && Math.abs(pLeader.y - sy) < 100 && !storyDialogue.active) {
-            let bob = Math.sin(now / 200) * 3;
-            ctx.save();
-            ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-            ctx.strokeStyle = "#38bdf8";
-            ctx.lineWidth = 1.5;
-            ctx.shadowColor = "#38bdf8";
-            ctx.shadowBlur = 8;
+        // Vertical Rail Spike Balls (Monolith X = 4650 & 4220)
+        let ballTracks = [
+            { x: 4650, y1: 3440, y2: 3800, ballY: storyState.mireRailSpikeBall1Y || 3480 },
+            { x: 4220, y1: 3280, y2: 3600, ballY: storyState.mireRailSpikeBall2Y || 3300 }
+        ];
+        for (let bt of ballTracks) {
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.roundRect(sx - 65, sy - 64 + bob, 130, 24, 8);
-            ctx.fill();
+            ctx.moveTo(bt.x, bt.y1);
+            ctx.lineTo(bt.x, bt.y2);
             ctx.stroke();
 
-            ctx.shadowBlur = 0;
+            let by = bt.ballY;
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.arc(bt.x, by, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#e2e8f0";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+                let sx1 = bt.x + Math.cos(a) * 16;
+                let sy1 = by + Math.sin(a) * 16;
+                let sx2 = bt.x + Math.cos(a) * 26;
+                let sy2 = by + Math.sin(a) * 26;
+                ctx.beginPath();
+                ctx.moveTo(sx1, sy1);
+                ctx.lineTo(sx2, sy2);
+                ctx.stroke();
+            }
+        }
+
+        // Room 4 Castle Key on Ledge (Monolith: 3570, 3485)
+        if (!storyState.mireKeyCollected) {
+            let ky = 3485 + Math.sin(now / 200) * 4;
+            ctx.save();
+            ctx.shadowColor = "#facc15";
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = "#facc15";
+            ctx.strokeStyle = "#ca8a04";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(3570, ky - 6, 8, 0, Math.PI * 2);
+            ctx.rect(3568, ky - 2, 4, 16);
+            ctx.rect(3572, ky + 8, 5, 3);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Room 4 Breakable Wall (3490, 3340) & Life Shard (3440, 3465)
+        if (!storyState.mireHpSecretWallBroken) {
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(3490, 3340, 26, 170);
+            ctx.strokeStyle = "#64748b";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(3490, 3340, 26, 170);
+            ctx.strokeStyle = "#94a3b8";
+            ctx.beginPath();
+            ctx.moveTo(3496, 3370); ctx.lineTo(3508, 3430); ctx.lineTo(3500, 3480);
+            ctx.stroke();
+        } else if (!storyState.mireHpShardCollected) {
+            let ly = 3465 + Math.sin(now / 250) * 4;
+            ctx.save();
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 20;
             ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(3440, ly, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath();
+            ctx.arc(3440, ly, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#e0f2fe";
             ctx.font = "bold 11px sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText("[E / X / ↓] Говорить", sx, sy - 48 + bob);
+            ctx.fillText("⚪ +1 Макс. ОЗ", 3440, ly - 18);
             ctx.restore();
         }
     }
 
-    // Secret Wall & Sign Items Pedestal under Arena
-    if (!storyState.mireSecretWallBroken) {
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(11240, 1720, 26, 160);
-        ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(11240, 1720, 26, 160);
-        ctx.strokeStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.moveTo(11246, 1750); ctx.lineTo(11258, 1800); ctx.lineTo(11248, 1850);
-        ctx.stroke();
-    } else if (!storyState.mireBadgesCollected) {
-        // Pedestal with 🔷 «Щит Бездны» and 🔘 «Шипы Ярости»
-        let px = 11100;
-        let py = 1880;
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(px - 20, py - 25, 40, 25);
-        ctx.strokeStyle = "#64748b";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(px - 20, py - 25, 40, 25);
-
-        // 🔷 Щит Бездны (Blue slot)
-        ctx.save();
-        ctx.shadowColor = "#00e5ff";
-        ctx.shadowBlur = 12;
-        ctx.fillStyle = "#00e5ff";
-        ctx.beginPath();
-        ctx.arc(px - 10, py - 35, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // 🔘 Шипы Ярости (Grey slot)
-        ctx.save();
-        ctx.shadowColor = "#94a3b8";
-        ctx.shadowBlur = 10;
-        ctx.fillStyle = "#cbd5e1";
-        ctx.beginPath();
-        ctx.arc(px + 10, py - 35, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-    }
-
-    // Castle Gate (Room 3, X = 12400, Y = 2150..2350)
-    let cGateH = storyState.castleGateUnlocked ? 30 : 200;
-    ctx.fillStyle = "#090d16";
-    ctx.fillRect(12400, 2150, 30, cGateH);
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(12400, 2150, 30, cGateH);
-
-    // Stone Columns in Castle Hall (12760 and 13320)
-    for (let cx of [12760, 13320]) {
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(cx, 2180, 32, 170);
-        ctx.strokeStyle = "#334155";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(cx, 2180, 32, 170);
-    }
-
     // =========================================================================
-    // 6B. ROOM 3 ANCIENT LOCK & BOSS CHASM HOLE (X = 11670, Y = 1880 - Image 1)
+    // 6. ROOM 3: ARENA GATES, BENCH 3, STRANGER, SECRET PEDESTAL & ANCIENT LOCK
     // =========================================================================
     if (storyState.currentRoom === 3) {
-        let lockX = 11670;
-        let lockY = 1880;
-
-        if (!storyState.mireLockUnlocked) {
-            // Iron Trapdoor Covering the Chasm (11620..11720, Y = 1880)
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(11620, 1880, 100, 20);
+        // Arena Gates (Monolith Room 3: X = 1550 and X = 2300, Y = 3710..3940)
+        let gateDrop = storyState.mireArenaGatesSolid ? 230 : 25;
+        for (let gx of [1550, 2300]) {
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(gx, 3710, 26, gateDrop);
             ctx.strokeStyle = "#475569";
             ctx.lineWidth = 2;
-            ctx.strokeRect(11620, 1880, 100, 20);
+            ctx.strokeRect(gx, 3710, 26, gateDrop);
+            ctx.strokeStyle = "#64748b";
+            ctx.beginPath();
+            ctx.moveTo(gx + 8, 3710); ctx.lineTo(gx + 8, 3710 + gateDrop);
+            ctx.moveTo(gx + 18, 3710); ctx.lineTo(gx + 18, 3710 + gateDrop);
+            ctx.stroke();
+        }
 
-            // Metal reinforcement bands & rivets
+        // Bench 3 Campfire on Arena (Monolith: X = 1520, Y = 3940)
+        if (storyState.mireArenaCleared) {
+            drawStoryCampfireAndBench(STORY_CONFIG.BENCH_3_X, STORY_CONFIG.BENCH_3_Y);
+        }
+
+        // Stranger NPC under Canopy (Monolith Room 3: X = 3020, Y = 3590)
+        if (!storyState.mireBossDefeated) {
             ctx.fillStyle = "#334155";
-            ctx.fillRect(11635, 1880, 10, 20);
-            ctx.fillRect(11695, 1880, 10, 20);
-            ctx.fillStyle = "#94a3b8";
-            for (let rx of [11640, 11700]) {
+            ctx.fillRect(2960, 3460, 160, 12);
+            ctx.strokeStyle = "#1e293b";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(2960, 3460, 160, 12);
+            ctx.fillRect(2975, 3472, 8, 118);
+            ctx.fillRect(3105, 3472, 8, 118);
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.arc(3040, 3485, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            let sx = 3020;
+            let sy = 3590;
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(sx - 12, sy - 38, 24, 38);
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.arc(sx, sy - 40, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#00e5ff";
+            ctx.fillRect(sx - 4, sy - 42, 6, 2);
+
+            let pLeader = players[0];
+            if (pLeader && Math.abs(pLeader.x - sx) < 110 && Math.abs(pLeader.y - sy) < 100 && !storyDialogue.active) {
+                let bob = Math.sin(now / 200) * 3;
+                ctx.save();
+                ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 1.5;
+                ctx.shadowColor = "#38bdf8";
+                ctx.shadowBlur = 8;
                 ctx.beginPath();
-                ctx.arc(rx, 1885, 2, 0, Math.PI * 2);
-                ctx.arc(rx, 1895, 2, 0, Math.PI * 2);
+                ctx.roundRect(sx - 65, sy - 64 + bob, 130, 24, 8);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 11px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("[E / X / ↓] Говорить", sx, sy - 48 + bob);
+                ctx.restore();
+            }
+        }
+
+        // Secret Wall & Sign Items Pedestal under Arena (Monolith: Wall 1490, 4070..4270; Pedestal 1410, 4270)
+        if (!storyState.mireSecretWallBroken) {
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(1490, 4070, 26, 200);
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(1490, 4070, 26, 200);
+            ctx.strokeStyle = "#94a3b8";
+            ctx.beginPath();
+            ctx.moveTo(1496, 4100); ctx.lineTo(1508, 4165); ctx.lineTo(1498, 4235);
+            ctx.stroke();
+        } else if (!storyState.mireBadgesCollected) {
+            let px = 1410;
+            let py = 4270;
+            ctx.fillStyle = "#334155";
+            ctx.fillRect(px - 20, py - 25, 40, 25);
+            ctx.strokeStyle = "#64748b";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px - 20, py - 25, 40, 25);
+
+            ctx.save();
+            ctx.shadowColor = "#00e5ff";
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = "#00e5ff";
+            ctx.beginPath();
+            ctx.arc(px - 10, py - 35, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            ctx.shadowColor = "#94a3b8";
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = "#cbd5e1";
+            ctx.beginPath();
+            ctx.arc(px + 10, py - 35, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 6B. ROOM 3 ANCIENT LOCK & BOSS CHASM HOLE (Monolith: X = 1850..2000, center 1925, Y = 4510)
+        let lockX = 1925;
+        let lockY = 4510;
+
+        if (!storyState.mireLockUnlocked) {
+            // Iron Trapdoor Covering the Chasm (1850..2000, Y = 4510)
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(1850, 4510, 150, 35);
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(1850, 4510, 150, 35);
+
+            ctx.fillStyle = "#334155";
+            ctx.fillRect(1870, 4510, 12, 35);
+            ctx.fillRect(1968, 4510, 12, 35);
+            ctx.fillStyle = "#94a3b8";
+            for (let rx of [1876, 1974]) {
+                ctx.beginPath();
+                ctx.arc(rx, 4518, 2.2, 0, Math.PI * 2);
+                ctx.arc(rx, 4536, 2.2, 0, Math.PI * 2);
                 ctx.fill();
             }
 
@@ -8628,7 +8455,6 @@ function drawStoryMireWorld() {
             ctx.save();
             ctx.shadowColor = "#facc15";
             ctx.shadowBlur = 8;
-            // Padlock Body
             ctx.fillStyle = "#ca8a04";
             ctx.strokeStyle = "#fef08a";
             ctx.lineWidth = 1.5;
@@ -8637,14 +8463,12 @@ function drawStoryMireWorld() {
             ctx.fill();
             ctx.stroke();
 
-            // Shackle Arch
             ctx.strokeStyle = "#94a3b8";
             ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.arc(lockX, lockY - 10, 8, Math.PI, 0);
             ctx.stroke();
 
-            // Keyhole
             ctx.fillStyle = "#0f172a";
             ctx.beginPath();
             ctx.arc(lockX, lockY - 4, 3, 0, Math.PI * 2);
@@ -8652,9 +8476,8 @@ function drawStoryMireWorld() {
             ctx.fill();
             ctx.restore();
 
-            // Floating Prompt: [▼] Осмотреть when nearby
             let pLeader = players[0];
-            let isNearLock = pLeader && Math.abs(pLeader.x - lockX) < 65 && Math.abs(pLeader.y - lockY) < 70;
+            let isNearLock = pLeader && Math.abs(pLeader.x - lockX) < 95 && Math.abs(pLeader.y - lockY) < 75;
             if (isNearLock && (!storyState.mireLockInspectState || storyState.mireLockInspectState === 'NONE')) {
                 let promptBob = Math.sin(now / 220) * 3;
                 ctx.save();
@@ -8676,48 +8499,44 @@ function drawStoryMireWorld() {
                 ctx.restore();
             }
         } else {
-            // Open Chasm Hole in the Floor (11620..11720, Y = 1880)
-            let holeGrad = ctx.createLinearGradient(11670, 1880, 11670, 1940);
+            // Open Chasm Hole in the Floor (1850..2000, Y = 4510)
+            let holeGrad = ctx.createLinearGradient(lockX, 4510, lockX, 4560);
             holeGrad.addColorStop(0, "#020617");
             holeGrad.addColorStop(1, "#000000");
             ctx.fillStyle = holeGrad;
-            ctx.fillRect(11620, 1880, 100, 60);
+            ctx.fillRect(1850, 4510, 150, 50);
 
-            // Broken edges of the opening
             ctx.strokeStyle = "#475569";
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(11620, 1880);
-            ctx.lineTo(11620, 1940);
-            ctx.moveTo(11720, 1880);
-            ctx.lineTo(11720, 1940);
+            ctx.moveTo(1850, 4510);
+            ctx.lineTo(1850, 4560);
+            ctx.moveTo(2000, 4510);
+            ctx.lineTo(2000, 4560);
             ctx.stroke();
 
-            // Broken chain remnants dangling
             ctx.strokeStyle = "#64748b";
             ctx.lineWidth = 1.8;
-            for (let cx of [11628, 11712]) {
+            for (let cx of [1858, 1992]) {
                 ctx.beginPath();
-                ctx.moveTo(cx, 1880);
-                ctx.lineTo(cx, 1894);
-                ctx.lineTo(cx + (cx < 11670 ? 3 : -3), 1904);
+                ctx.moveTo(cx, 4510);
+                ctx.lineTo(cx, 4524);
+                ctx.lineTo(cx + (cx < lockX ? 3 : -3), 4536);
                 ctx.stroke();
             }
 
-            // Upward spectral mist particles rising from the abyss
             ctx.save();
             ctx.fillStyle = "rgba(56, 189, 248, 0.4)";
-            for (let mi = 0; mi < 5; mi++) {
-                let mx = 11635 + ((now * 0.04 + mi * 19) % 70);
-                let my = 1920 - ((now * 0.05 + mi * 23) % 45);
+            for (let mi = 0; mi < 6; mi++) {
+                let mx = 1865 + ((now * 0.04 + mi * 23) % 120);
+                let my = 4545 - ((now * 0.05 + mi * 23) % 45);
                 ctx.beginPath();
                 ctx.arc(mx, my, 2.5, 0, Math.PI * 2);
                 ctx.fill();
             }
 
-            // Guide arrow down into arena
             let pLeader = players[0];
-            if (pLeader && Math.abs(pLeader.x - lockX) < 120 && pLeader.y < 1920) {
+            if (pLeader && Math.abs(pLeader.x - lockX) < 130 && pLeader.y < 4540) {
                 let arrowBob = Math.sin(now / 200) * 4;
                 ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
                 ctx.strokeStyle = "#00e5ff";
@@ -8737,56 +8556,54 @@ function drawStoryMireWorld() {
     }
 
     // =========================================================================
-    // 6C. ROOM 5 BOSS ARENA ARCHITECTURE (Image 2 Sketch Details)
+    // 6C. ROOM 5 BOSS ARENA ARCHITECTURE (MONOLITH: X: 1420..2420, Y: 4530..4930)
     // =========================================================================
     if (storyState.currentRoom === 5) {
-        // --- 1. Diagonal Support Struts beneath Ledges (Sketch 2) ---
-        // Left Ledge Strut: from outer edge (17220, 1250) down-left to wall (17030, 1345)
+        // --- 1. Diagonal Support Struts beneath Ledges ---
         ctx.save();
         ctx.fillStyle = "#0c1829";
         ctx.strokeStyle = "#1e293b";
         ctx.lineWidth = 2.5;
 
-        // Left diagonal strut body
+        // Left Ledge Strut: (1640, 4780) down-left to wall (1450, 4880)
         ctx.beginPath();
-        ctx.moveTo(17220, 1250);
-        ctx.lineTo(17190, 1250);
-        ctx.quadraticCurveTo(17070, 1280, 17030, 1350);
-        ctx.lineTo(17030, 1330);
-        ctx.quadraticCurveTo(17090, 1270, 17220, 1250);
+        ctx.moveTo(1640, 4780);
+        ctx.lineTo(1610, 4780);
+        ctx.quadraticCurveTo(1490, 4810, 1450, 4880);
+        ctx.lineTo(1450, 4860);
+        ctx.quadraticCurveTo(1510, 4800, 1640, 4780);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Right Ledge Strut: from outer edge (17780, 1250) down-right to wall (17970, 1345)
+        // Right Ledge Strut: (2200, 4780) down-right to wall (2390, 4880)
         ctx.beginPath();
-        ctx.moveTo(17780, 1250);
-        ctx.lineTo(17810, 1250);
-        ctx.quadraticCurveTo(17900, 1280, 17970, 1350);
-        ctx.lineTo(17970, 1330);
-        ctx.quadraticCurveTo(17880, 1270, 17780, 1250);
+        ctx.moveTo(2200, 4780);
+        ctx.lineTo(2230, 4780);
+        ctx.quadraticCurveTo(2320, 4810, 2390, 4880);
+        ctx.lineTo(2390, 4860);
+        ctx.quadraticCurveTo(2300, 4800, 2200, 4780);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
         // Carved stone corbel brackets under the ledges
         ctx.fillStyle = "#1e293b";
-        ctx.fillRect(17030, 1250, 24, 18);
-        ctx.fillRect(17946, 1250, 24, 18);
+        ctx.fillRect(1450, 4780, 24, 18);
+        ctx.fillRect(2366, 4780, 24, 18);
         ctx.restore();
 
         // --- 2. Wall Sconces with Spectral Cold Blue Flames ---
         let torches = [
-            { x: 17042, y: 1100 },
-            { x: 17042, y: 1260 },
-            { x: 17958, y: 1100 },
-            { x: 17958, y: 1260 },
-            { x: 17360, y: 1080 },
-            { x: 17640, y: 1080 }
+            { x: 1462, y: 4630 },
+            { x: 1462, y: 4790 },
+            { x: 2378, y: 4630 },
+            { x: 2378, y: 4790 },
+            { x: 1780, y: 4610 },
+            { x: 2060, y: 4610 }
         ];
         ctx.save();
         for (let t of torches) {
-            // Iron sconce bracket
             ctx.fillStyle = "#0f172a";
             ctx.strokeStyle = "#475569";
             ctx.lineWidth = 1.5;
@@ -8795,7 +8612,6 @@ function drawStoryMireWorld() {
             ctx.fill();
             ctx.stroke();
 
-            // Flickering spectral flame
             let fBob = Math.sin(now * 0.015 + t.x) * 2;
             let fGlow = 10 + Math.sin(now * 0.02 + t.y) * 4;
             ctx.shadowColor = "#00e5ff";
@@ -8811,61 +8627,45 @@ function drawStoryMireWorld() {
         }
         ctx.restore();
 
-        // --- 3. Ceiling Gap Opening (X: 17420..17580, Y = 1000) ---
-        // Downward celestial / cavern light shaft pouring into arena
+        // --- 3. Ceiling Gap Opening (Monolith X: 1840..2000, Y = 4530..4890) ---
         ctx.save();
-        let shaftGrad = ctx.createLinearGradient(17500, 1000, 17500, 1360);
+        let shaftGrad = ctx.createLinearGradient(1920, 4530, 1920, 4890);
         shaftGrad.addColorStop(0, "rgba(56, 189, 248, 0.14)");
         shaftGrad.addColorStop(0.6, "rgba(56, 189, 248, 0.05)");
         shaftGrad.addColorStop(1, "rgba(56, 189, 248, 0.0)");
         ctx.fillStyle = shaftGrad;
         ctx.beginPath();
-        ctx.moveTo(17420, 1000);
-        ctx.lineTo(17580, 1000);
-        ctx.lineTo(17660, 1360);
-        ctx.lineTo(17340, 1360);
+        ctx.moveTo(1840, 4530);
+        ctx.lineTo(2000, 4530);
+        ctx.lineTo(2080, 4890);
+        ctx.lineTo(1760, 4890);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
 
-        // --- 4. Exit Portal back to Mire when Boss Defeated (Left Wall at 17030, 1280..1360) ---
+        // --- 4. Ascending Exit Portal at Ceiling Opening when Boss Defeated (Monolith: 1840..2000, Y = 4540) ---
         if (storyState.mireBossDefeated) {
             ctx.save();
-            let px = 17030;
-            let py = 1280;
-            let pw = 36;
-            let ph = 80;
+            let px = 1840;
+            let py = 4540;
+            let pw = 160;
+            let ph = 24;
 
-            // Gothic Archway Frame
-            ctx.fillStyle = "#020617";
+            ctx.fillStyle = "rgba(0, 229, 255, 0.25)";
             ctx.strokeStyle = "#38bdf8";
             ctx.lineWidth = 2.5;
             ctx.shadowColor = "#00e5ff";
-            ctx.shadowBlur = 16;
+            ctx.shadowBlur = 18;
             ctx.beginPath();
-            ctx.roundRect(px, py, pw, ph, [16, 16, 0, 0]);
+            ctx.roundRect(px, py, pw, ph, 10);
             ctx.fill();
             ctx.stroke();
 
-            // Swirling Azure Portal Vortex
-            let portalWave = Math.sin(now / 180) * 3;
-            let pGrad = ctx.createRadialGradient(px + pw / 2, py + ph / 2, 2, px + pw / 2, py + ph / 2, pw);
-            pGrad.addColorStop(0, "#e0f2fe");
-            pGrad.addColorStop(0.5, "#00e5ff");
-            pGrad.addColorStop(1, "#0369a1");
-            ctx.fillStyle = pGrad;
-            ctx.beginPath();
-            ctx.ellipse(px + pw / 2, py + ph / 2 + portalWave, pw * 0.4, ph * 0.42, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Prompt text above portal
-            let pLeader = players[0];
-            if (pLeader && pLeader.x < 17200) {
-                ctx.fillStyle = "#ffffff";
-                ctx.font = "bold 11px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText("⬅ [A / ←] Выход в Топь", px + 40, py - 12);
-            }
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "#e0f2fe";
+            ctx.font = "bold 11px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("▲ Выход в Топь", px + pw / 2, py + ph + 16);
             ctx.restore();
         }
     }
@@ -9213,12 +9013,12 @@ function drawStoryMireWorld() {
     }
 
     // =========================================================================
-    // 9. HEAL SCROLL DESCENT & RITUAL (Room 5 Center Platform at 17480, Y: mireScrollHealY)
+    // 9. HEAL SCROLL DESCENT & RITUAL (Monolith Room 5 Center Platform at 1920, 4680)
     // =========================================================================
     if (storyState.mireScrollHealDropped && !storyState.healUnlocked) {
-        let hx = storyState.mireScrollHealX || (storyState.currentRoom === 5 ? 17480 : 13000);
-        let hy = storyState.mireScrollHealY || (storyState.currentRoom === 5 ? 1180 : 2260);
-        let ceilY = (storyState.currentRoom === 5 ? 1000 : 2050);
+        let hx = storyState.mireScrollHealX || 1920;
+        let hy = storyState.mireScrollHealY || 4645;
+        let ceilY = 4530;
         ctx.save();
         ctx.shadowColor = "#00e5ff";
         ctx.shadowBlur = 24;

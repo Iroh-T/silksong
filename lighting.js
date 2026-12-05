@@ -170,10 +170,14 @@
         let ambientDarkness = 'rgba(6, 10, 22, 0.24)';
 
         if (mode === 'STORY' && typeof storyState !== 'undefined') {
-            if (cx >= 11000) {
+            if (storyState.currentRoom === 5 || cy >= 4500) {
+                ambientDarkness = 'rgba(3, 6, 16, 0.30)';
+            } else if (storyState.currentRoom === 3 || storyState.currentRoom === 4 || cy >= 3200) {
                 ambientDarkness = 'rgba(4, 9, 18, 0.28)';
-            } else if (cy >= 1200) {
+            } else if (storyState.currentRoom === 2 || cy >= 1980) {
                 ambientDarkness = 'rgba(5, 6, 16, 0.34)';
+            } else if (cy >= 880) {
+                ambientDarkness = 'rgba(5, 6, 16, 0.32)';
             } else if (cy >= 400) {
                 ambientDarkness = 'rgba(7, 6, 18, 0.30)';
             } else if (cx >= 3600) {
@@ -228,13 +232,13 @@
             addLight(b2x, b2y, 260 + flicker * 0.6, 0.92, 'rgba(255, 185, 75, 0.28)', 'rgba(245, 158, 11, 0.08)', true, '#fbbf24');
 
             if (typeof storyState !== 'undefined' && storyState.mireArenaCleared) {
-                let b3x = (typeof STORY_CONFIG !== 'undefined') ? STORY_CONFIG.BENCH_3_X : 11210;
-                let b3y = (typeof STORY_CONFIG !== 'undefined') ? STORY_CONFIG.BENCH_3_Y - 14 : 1536;
+                let b3x = (typeof STORY_CONFIG !== 'undefined') ? STORY_CONFIG.BENCH_3_X : 1520;
+                let b3y = (typeof STORY_CONFIG !== 'undefined') ? STORY_CONFIG.BENCH_3_Y - 14 : 3926;
                 addLight(b3x, b3y, 260 + flicker * 0.6, 0.92, 'rgba(255, 185, 75, 0.28)', 'rgba(245, 158, 11, 0.08)', true, '#fbbf24');
             }
 
             if (typeof storyState !== 'undefined' && !storyState.mireBossDefeated) {
-                addLight(12770, 1095, 210 + flicker * 0.4, 0.80, 'rgba(250, 204, 21, 0.25)', 'rgba(245, 158, 11, 0.07)', true, '#fde047');
+                addLight(3040, 3485, 210 + flicker * 0.4, 0.80, 'rgba(250, 204, 21, 0.25)', 'rgba(245, 158, 11, 0.07)', true, '#fde047');
             }
 
             let altarX = (typeof STORY_CONFIG !== 'undefined') ? STORY_CONFIG.ALTAR_X : 2000;
