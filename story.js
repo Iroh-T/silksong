@@ -222,9 +222,10 @@ function setupStoryPlatforms() {
             x: -480, 
             y: STORY_CONFIG.LOWER_FLOOR, 
             w: storyState.bluePowerUnlocked ? 2440 : 2920, 
-            h: 65, 
+            h: 140, 
             solid: true, 
-            tier: 3 
+            tier: 3,
+            proStyle: 'moss'
         },
 
         // Shaft 1 Ancient Descent (X = 1960..2440, Y = 840) - Открывается только после получения Голубой Силы!
@@ -239,77 +240,70 @@ function setupStoryPlatforms() {
             }
         ]),
 
-        // --- ROOM 1: 3-TIER PARKOUR DESCENT & SPIKES (Screen-Height Tiers matching user sketches!) ---
-        // Left boundary wall of Middle & Bottom Tier (X = 1040, Y = 960..2020)
-        { x: 1040, y: 960, w: 40, h: 1060, solid: true, isWall: true },
-        // Right boundary wall of Room 1 (X = 2440, Y = 850..2020)
-        { x: 2440, y: 850, w: 40, h: 1170, solid: true, isWall: true },
+        // --- ROOM 1: 3-TIER PARKOUR DESCENT & SPIKES ---
+        { x: 1040, y: 960, w: 40, h: 1060, solid: true, isWall: true, canJumpThrough: false, proStyle: 'moss' },
+        { x: 2440, y: 390, w: 40, h: 1630, solid: true, isWall: true },
 
-        // Shaft 1: Top Tier (Bench 2 at Y=850) <-> Middle Tier (Y=1400) - Staggered solid platforms (стена в воздухе)
+        // Shaft 1: Top Tier (Bench 2 at Y=850) <-> Middle Tier (Y=1400)
         { x: 1980, y: 930,  w: 160, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 2260, y: 1030, w: 140, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 2020, y: 1120, w: 140, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 2260, y: 1210, w: 140, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 2020, y: 1305, w: 140, h: 24, solid: true, mossy: true, isRoom1: true },
 
-        // Middle Tier (Y = 1400) - Path moves RIGHT to LEFT!
-        // Solid landing floor right of center spikes (X: 1960..2380)
+        // Middle Tier (Y = 1400)
         { x: 1960, y: 1400, w: 420, h: 40, solid: true, mossy: true, isRoom1: true },
-        // Solid sub-floor under right spike pit (X: 2380..2480)
         { x: 2380, y: 1410, w: 100, h: 40, solid: true, isFloor: true, isRoom1: true },
-        // Floating rock ledge directly over center sunken spike pit (Sketch 1 🟢 - jump-through floating platform!)
         { x: 1720, y: 1350, w: 200, h: 24, canJumpThrough: true, solid: false, mossy: true, isRoom1: true },
-        // Solid sub-floor under center spike pit (X: 1680..1960)
         { x: 1680, y: 1410, w: 280, h: 40, solid: true, isFloor: true, isRoom1: true },
-        // Solid floor left of center spikes (X: 1420..1680)
         { x: 1420, y: 1400, w: 260, h: 40, solid: true, mossy: true, isRoom1: true },
-        // Hanging Vine Barrier (Sketch 1 Red Arrow 🌿: X = 1420, Y = 960..1400) - slashed with attack
         { x: 1420, y: 960,  w: 30,  h: 440, solid: !storyState.room1VinesBroken, isVineBarrier: true, isRoom1: true },
-        // Solid floor past vines leading to left drop-off (X: 1200..1420)
         { x: 1200, y: 1400, w: 220, h: 40, solid: true, mossy: true, isRoom1: true },
 
-        // Shaft 2: Middle Tier left side (Y=1400) <-> Bottom Tier (Y=1950) - Staggered solid platforms (стена в воздухе)
+        // Shaft 2: Middle Tier <-> Bottom Tier
         { x: 1080, y: 1490, w: 110, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 1270, y: 1580, w: 110, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 1080, y: 1670, w: 110, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 1270, y: 1760, w: 110, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 1080, y: 1855, w: 110, h: 24, solid: true, mossy: true, isRoom1: true },
 
-        // Bottom Tier (Y = 1950) - Path moves LEFT to RIGHT!
-        // Continuous Solid Bottom Tier Floor (X: 1040..2320, Y = 1950 - seamless, no snagging step at X=1120)
-        { x: 1040, y: 1950, w: 1280, h: 60, solid: true, mossy: true, tier: 3, isRoom1: true },
-
-        // High Path Steps to Secret Room (Sketch 1 White Line): jumps UP to Secret Room (solid floating blocks!)
+        // Bottom Tier (Y = 1950)
+        { x: 1040, y: 1950, w: 1280, h: 60, solid: true, mossy: true, tier: 3, isRoom1: true, proStyle: 'moss' },
         { x: 1680, y: 1850, w: 120, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 1840, y: 1750, w: 120, h: 24, solid: true, mossy: true, isRoom1: true },
         { x: 2000, y: 1650, w: 120, h: 24, solid: true, mossy: true, isRoom1: true },
 
-        // Secret Room (Sketch 1 Pink Arrow 🧱: X = 2120..2480, Y = 1520..1650)
+        // Secret Room
         { x: 2120, y: 1520, w: 30,  h: 130, solid: !storyState.room1SecretWallBroken, isSecretWall: true, isRoom1: true },
         { x: 2120, y: 1650, w: 340, h: 30,  solid: true, mossy: true, isRoom1: true },
         { x: 2120, y: 1500, w: 340, h: 24,  solid: true, isWall: true, isRoom1: true },
         { x: 2440, y: 1500, w: 30,  h: 180, solid: true, isWall: true, isRoom1: true },
 
-        // --- ROOM 2: SCROLL CAVERN (MONOLITH: DIRECTLY BELOW ROOM 1, X: 1150..2560, Y: 2000..3380) ---
+        // --- ROOM 2: SCROLL CAVERN (TIMUR'S APPROVED MOSSY LAYOUT) ---
         { x: 1180, y: 2220, w: 1120, h: 30, solid: true, isWall: true, isRoom2: true },
         { x: 2440, y: 2220, w: 120,  h: 30, solid: true, isWall: true, isRoom2: true },
         { x: 2300, y: 2000, w: 24,   h: 220, solid: true, isWall: true, isRoom2: true },
         { x: 2440, y: 2000, w: 24,   h: 220, solid: true, isWall: true, isRoom2: true },
-        { x: 1150, y: 2220, w: 30,   h: 820, solid: true, isWall: true, mossy: true, isRoom2: true },
-        { x: 1150, y: 3040, w: 30,   h: 340, solid: true, isWall: true, mossy: true, isRoom2: true },
+        { x: 1150, y: 2220, w: 30,   h: 820, solid: true, isWall: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1150, y: 3040, w: 30,   h: 340, solid: true, isWall: true, mossy: true, isRoom2: true, proStyle: 'moss' },
         { x: 2530, y: 2220, w: 30,   h: 960, solid: true, isWall: true, isRoom2: true },
-        { x: 2220, y: 2640, w: 260,  h: 26, solid: true, mossy: true, isRoom2: true },
-        { x: 1150, y: 3040, w: 130,  h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 1330, y: 3040, w: 110,  h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 1500, y: 3050, w: 160,  h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 1420, y: 3230, w: 100,  h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 1330, y: 3140, w: 100,  h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 1150, y: 3320, w: 1220, h: 60, solid: true, tier: 3, mossy: true, isRoom2: true },
-        { x: 2210, y: 3240, w: 120,  h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 2340, y: 3150, w: 110,  h: 24, solid: true, mossy: true, isRoom2: true },
-        { x: 1660, y: 3060, w: 660,  h: 30, solid: true, mossy: true, isRoom2: true },
-        { x: 1660, y: 2880, w: 860,  h: 30, solid: true, isCeiling: true, mossy: true, isRoom2: true },
+        { x: 2230, y: 2660, w: 260,  h: 26, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1150, y: 3040, w: 130,  h: 24, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1500, y: 3070, w: 160,  h: 24, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1420, y: 3230, w: 100,  h: 24, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1310, y: 3120, w: 100,  h: 24, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1150, y: 3320, w: 1220, h: 60, solid: true, tier: 3, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 2210, y: 3240, w: 120,  h: 24, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 2340, y: 3150, w: 110,  h: 24, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1660, y: 3060, w: 660,  h: 30, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1660, y: 2880, w: 860,  h: 30, solid: true, isCeiling: false, mossy: true, isRoom2: true, proStyle: 'moss' },
         { x: 1660, y: 2880, w: 35,   h: 180, solid: false, isOneWayWall: true, isRoom2: true },
+        // Room 2 Timur's additional mossy parkour ledges
+        { x: 1450, y: 2930, w: 130,  h: 20, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 1980, y: 2770, w: 130,  h: 22, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 2180, y: 2550, w: 80,   h: 20, solid: true, mossy: true, isRoom2: true, canJumpThrough: false, proStyle: 'moss' },
+        { x: 2400, y: 2450, w: 80,   h: 20, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
+        { x: 2220, y: 2380, w: 100,  h: 20, solid: true, mossy: true, isRoom2: true, proStyle: 'moss' },
 
         // Dedicated Isolated Trials Arena Chamber (X = 4780..6320, Y = 430..915)
         { x: 4780, y: STORY_CONFIG.LOWER_FLOOR, w: 1540, h: 65, solid: true, isTrialsArenaFloor: true },
@@ -340,8 +334,8 @@ function setupStoryPlatforms() {
         { x: 1550, y: 3710, w: 26,   h: 230, solid: !!(storyState && storyState.mireArenaActive && storyState.mireArenaGatesSolid), isMireArenaGate: true, isWall: true, isRoom3: true },
         { x: 2300, y: 3710, w: 26,   h: 230, solid: !!(storyState && storyState.mireArenaActive && storyState.mireArenaGatesSolid), isMireArenaGate: true, isRoom3: true },
         // Платформы-лесенка справа
-        { x: 2530, y: 3820, w: 130,  h: 22, solid: true, mossy: false, isRoom3: true },
-        { x: 2760, y: 3680, w: 130,  h: 22, solid: true, mossy: false, isRoom3: true },
+        { x: 2530, y: 3830, w: 130,  h: 22, solid: true, mossy: false, isRoom3: true },
+        { x: 2760, y: 3720, w: 130,  h: 22, solid: true, mossy: false, isRoom3: true },
         { x: 2920, y: 3860, w: 140,  h: 22, solid: true, mossy: false, isRoom3: true },
         // Верхний уступ Незнакомца
         { x: 2920, y: 3590, w: 420,  h: 28, solid: true, mossy: false, isRoom3: true },
@@ -350,19 +344,25 @@ function setupStoryPlatforms() {
         // Порог перехода в Room 4
         { x: 3230, y: 3840, w: 120,  h: 24, solid: true, mossy: false, isRoom3: true },
         // Нижний коридор под ареной & тайник & замок
-        { x: 1490, y: 4070, w: 26,   h: 200, solid: !storyState.mireSecretWallBroken, isMireSecretWall: true, isRoom3: true },
-        { x: 2710, y: 4010, w: 120,  h: 22, solid: true, mossy: false, isRoom3: true },
-        { x: 1360, y: 4270, w: 910,  h: 35, solid: true, mossy: false, isRoom3: true },
+        { x: 1490, y: 4070, w: 26,   h: 270, solid: !storyState.mireSecretWallBroken, isMireSecretWall: true, isRoom3: true },
+        { x: 2710, y: 4030, w: 120,  h: 22, solid: true, mossy: false, isRoom3: true },
+        { x: 1360, y: 4330, w: 910,  h: 35, solid: true, mossy: false, isRoom3: true },
         { x: 1850, y: 4510, w: 150,  h: 35, solid: !(storyState && storyState.mireLockUnlocked), isMireHoleBlock: true, isRoom3: true },
         { x: 1360, y: 3980, w: 970,  h: 84, solid: true, isCeiling: true, isWall: true, isRoom3: true },
         { x: 2470, y: 4310, w: 880,  h: 35, solid: true, isRoom3: true },
         // Соединительные стены и уступы Монолита (Комната 3)
-        { x: 2530, y: 3180, w: 30,   h: 430, solid: true, isWall: true, isRoom3: true },
-        { x: 2450, y: 3480, w: 80,   h: 20,  solid: true, isRoom3: true },
+        { x: 2530, y: 3180, w: 30,   h: 430, solid: true, isWall: true, isRoom3: true, isCeiling: false },
+        { x: 2450, y: 3500, w: 80,   h: 20,  solid: true, isRoom3: true, isCeiling: false },
         { x: 3350, y: 3860, w: 12,   h: 670, solid: true, isWall: true, isRoom3: true },
         { x: 2410, y: 4140, w: 200,  h: 20,  solid: true, isRoom3: true },
         { x: 1360, y: 4510, w: 490,  h: 30,  solid: true, isWall: true, isRoom3: true },
         { x: 2000, y: 4510, w: 1360, h: 40,  solid: true, isWall: true, isRoom3: true },
+        // Room 3 Timur's additional ledges
+        { x: 1350, y: 3830, w: 90,   h: 20,  solid: true, isWall: false, isRoom3: true },
+        { x: 1440, y: 3720, w: 60,   h: 20,  solid: true, isRoom3: true },
+        { x: 2410, y: 4400, w: 80,   h: 20,  solid: true, isRoom3: true },
+        { x: 2220, y: 4210, w: 70,   h: 20,  solid: true, isRoom3: true },
+        { x: 2770, y: 3610, w: 40,   h: 20,  solid: true, isRoom3: true },
 
         // =========================================================================
         // --- ROOM 4: MIRE RAIL PARKOUR (MONOLITH: RIGHT OF ROOM 3, X: 3370..4960, Y: 3220..4025) ---
@@ -377,9 +377,13 @@ function setupStoryPlatforms() {
         { x: 4090, y: 3540, w: 120,  h: 22,  solid: true, mossy: false, isRoom4: true },
         { x: 3800, y: 3520, w: 110,  h: 22,  solid: true, mossy: false, isRoom4: true },
         { x: 3400, y: 3510, w: 260,  h: 26,  solid: true, mossy: false, isRoom4: true },
-        { x: 3490, y: 3340, w: 26,   h: 170, solid: !storyState.mireHpSecretWallBroken, isMireHpSecretWall: true, isRoom4: true },
-        { x: 3390, y: 3340, w: 100,  h: 22,  solid: true, isCeiling: true, isRoom4: true },
+        { x: 3490, y: 3320, w: 26,   h: 100, solid: !storyState.mireHpSecretWallBroken, isMireHpSecretWall: true, isRoom4: true },
+        { x: 3390, y: 3320, w: 100,  h: 22,  solid: true, isCeiling: true, isRoom4: true },
         { x: 3370, y: 3990, w: 1540, h: 35,  solid: true, isRoom4: true },
+        // Room 4 Timur's additional walls & shelf
+        { x: 3330, y: 3690, w: 24,   h: 170, solid: true, isWall: true, isRoom4: true },
+        { x: 3400, y: 3430, w: 100,  h: 80,  solid: true, isWall: true, isRoom4: true },
+        { x: 3400, y: 3418, w: 100,  h: 12,  solid: true, isRoom4: true },
 
         // =========================================================================
         // --- ROOM 5: BOSS ARENA (MONOLITH: BELOW ROOM 3 LOCK, X: 1420..2420, Y: 4530..4930) ---

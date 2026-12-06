@@ -11,9 +11,38 @@
 
     const TEMPLATES_KEY = 'silksong_custom_enemy_templates_v1';
 
+    // Baked default Story Mode backgrounds & pickups (Timur's approved v94.2 map)
+    const DEFAULT_STORY_BACKGROUNDS = [
+        {
+            id: 'bg_mxbu8480', name: 'Ночные Горы',
+            x: -570, y: 390, w: 3020, h: 480,
+            theme: 'gradient', topColor: '#17002e', bottomColor: '#472000', accentColor: '#f3ff94',
+            pattern: 'mountains', atmosphere: 'fireflies',
+            parallax: 0.1, softEdges: true, opacity: 1, zIndex: 1
+        }
+    ];
+    const DEFAULT_STORY_PICKUPS = [
+        {
+            id: 'pk_mxbtpdes_974', kind: 'mask', x: 3440, y: 3380,
+            name: 'Сердце ОЗ', amount: 1, respawnOnBench: false,
+            color: '#078df2', collected: false
+        },
+        {
+            id: 'pk_mxbtqwah_450', kind: 'key', x: 3540, y: 3470,
+            name: 'Золотой Ключ', keyId: 'key_qwah', amount: 1, respawnOnBench: false,
+            color: '#facc15', collected: false
+        }
+    ];
+
     // Live world arrays (saved/loaded/exported by editor.js)
-    window.STORY_BACKGROUNDS = window.STORY_BACKGROUNDS || [];
-    window.STORY_PICKUPS = window.STORY_PICKUPS || [];
+    window._ORIGINAL_STORY_BACKGROUNDS = DEFAULT_STORY_BACKGROUNDS.map(b => Object.assign({}, b));
+    window._ORIGINAL_STORY_PICKUPS = DEFAULT_STORY_PICKUPS.map(p => Object.assign({}, p));
+    window.STORY_BACKGROUNDS = (window.STORY_BACKGROUNDS && window.STORY_BACKGROUNDS.length)
+        ? window.STORY_BACKGROUNDS
+        : DEFAULT_STORY_BACKGROUNDS.map(b => Object.assign({}, b));
+    window.STORY_PICKUPS = (window.STORY_PICKUPS && window.STORY_PICKUPS.length)
+        ? window.STORY_PICKUPS
+        : DEFAULT_STORY_PICKUPS.map(p => Object.assign({}, p));
     window.STORY_CUSTOM_ENEMIES = window.STORY_CUSTOM_ENEMIES || [];
 
     // Built-in Enemy Presets + User-created templates

@@ -11,7 +11,7 @@
 (function() {
     'use strict';
 
-    const STORAGE_KEY = 'silksong_live_world_v92';
+    const STORAGE_KEY = 'silksong_live_world_v94';
 
     // Quick-jump zones across the unified Monolith Story Mode world
     const ZONES = [
@@ -25,22 +25,8 @@
         { id: 'room5',    label: '😈 Комн. 5 (Босс)',     x: 1920,  y: 4730, zoom: 0.85, room: 5, spawnX: 1520,  spawnY: 4840 }
     ];
 
-    // Default transparent Story Mode links (Timur's Monolith Map v92.0):
-    // - kindType === 'transition': Two-Way Screen Transition (Side A <-> Side B, NO target dot!)
-    // - kindType === 'portal':     Portal with custom configurable target exit (targetX, targetY)
+    // Default Story Mode links (Timur's approved Monolith Map v94.2):
     const DEFAULT_TRANSITIONS = [
-        {
-            id: 'tr_r1_r2_pit', kindType: 'transition', name: 'Комната 1 (Яма) ↔ Комната 2 (Шахта)',
-            ax: 2310, ay: 1935, aw: 140, ah: 70, roomA: 1, exitDirA: 'left',
-            bx: 2320, by: 2170, bw: 120, bh: 70, roomB: 2, exitDirB: 'down',
-            fadeEffect: true, requireFlag: 'none', color: '#38bdf8'
-        },
-        {
-            id: 'tr_r2_r3', kindType: 'transition', name: 'Комната 2 ↔ Мрачная Топь (Комн. 3)',
-            ax: 2370, ay: 3310, aw: 165, ah: 30, roomA: 2, exitDirA: 'left',
-            bx: 2350, by: 3340, bw: 190, bh: 60, roomB: 3, exitDirB: 'left',
-            fadeEffect: true, requireFlag: 'none', color: '#34d399'
-        },
         {
             id: 'tr_r3_r4', kindType: 'transition', name: 'Мрачная Топь ↔ Паркур за Ключом',
             ax: 3290, ay: 3700, aw: 55, ah: 150, roomA: 3, exitDirA: 'left',
@@ -49,19 +35,67 @@
         },
         {
             id: 'pt_r3_to_r5', kindType: 'portal', name: 'Люк к Боссу (Топь → Арена)',
-            x: 1850, y: 4510, w: 160, h: 30,
-            targetX: 1920, targetY: 4600,
+            x: 1850, y: 4480, w: 150, h: 30,
+            targetX: 1920, targetY: 4610,
             room: 3, targetRoom: 5,
-            triggerType: 'touch', style: 'portal', fadeEffect: true,
-            requireFlag: 'mireLockUnlocked', color: '#ec4899'
+            triggerType: 'touch', style: 'invisible', fadeEffect: true, noEffects: true,
+            requireFlag: 'key:key_qwah', color: '#ec4899'
         },
         {
             id: 'pt_r5_to_r3', kindType: 'portal', name: 'Выход из Арены Босса → Топь',
             x: 1840, y: 4540, w: 160, h: 20,
-            targetX: 1810, targetY: 4480,
+            targetX: 1810, targetY: 4490,
             room: 5, targetRoom: 3,
             triggerType: 'touch', style: 'door', fadeEffect: true,
             requireFlag: 'mireBossDefeated', color: '#ec4899'
+        },
+        {
+            id: 'pt_1796495861406', kindType: 'portal', name: 'Портал (Касание)',
+            x: 2300, y: 2190, w: 160, h: 60,
+            targetX: 2290, targetY: 1870,
+            room: 2, targetRoom: 0,
+            triggerType: 'touch', style: 'invisible', fadeEffect: true, noEffects: true,
+            requireFlag: 'none', color: '#a855f7'
+        },
+        {
+            id: 'pt_1796495865121', kindType: 'portal', name: 'Портал (Касание)',
+            x: 2290, y: 1960, w: 170, h: 70,
+            targetX: 2270, targetY: 2330,
+            room: 2, targetRoom: 0,
+            triggerType: 'touch', style: 'invisible', fadeEffect: true, noEffects: true,
+            requireFlag: 'none', color: '#a855f7'
+        },
+        {
+            id: 'pt_1796562095153', kindType: 'portal', name: 'Портал (Касание)',
+            x: 3300, y: 250, w: 60, h: 60,
+            targetX: 3540, targetY: 240,
+            room: 0, targetRoom: 0,
+            triggerType: 'up', style: 'invisible', fadeEffect: true, noEffects: true,
+            requireFlag: 'none', color: '#a855f7'
+        },
+        {
+            id: 'pt_1796563815594', kindType: 'portal', name: 'Портал (Без эффектов)',
+            x: 2370, y: 3370, w: 160, h: 40,
+            targetX: 2330, targetY: 3300,
+            room: 3, targetRoom: 0,
+            triggerType: 'touch', style: 'invisible', fadeEffect: false, noEffects: true,
+            requireFlag: 'none', color: '#94a3b8'
+        },
+        {
+            id: 'pt_1796563822065', kindType: 'portal', name: 'Портал (Без эффектов)',
+            x: 2370, y: 3320, w: 160, h: 50,
+            targetX: 2490, targetY: 3480,
+            room: 2, targetRoom: 0,
+            triggerType: 'touch', style: 'invisible', fadeEffect: false, noEffects: true,
+            requireFlag: 'none', color: '#94a3b8'
+        },
+        {
+            id: 'pt_1796564078656', kindType: 'portal', name: 'Портал (Без эффектов)',
+            x: 2280, y: 2570, w: 160, h: 90,
+            targetX: 2250, targetY: 1910,
+            room: 2, targetRoom: 0,
+            triggerType: 'up', style: 'invisible', fadeEffect: true, noEffects: true,
+            requireFlag: 'none', color: '#94a3b8'
         }
     ];
 
@@ -643,8 +677,16 @@
             window.STORY_TRANSITIONS.length = 0;
             window._ORIGINAL_STORY_TRANSITIONS.forEach(t => window.STORY_TRANSITIONS.push(Object.assign({}, t)));
         }
-        getLiveBackgrounds().length = 0;
-        getLivePickups().length = 0;
+        let liveB = getLiveBackgrounds();
+        liveB.length = 0;
+        if (Array.isArray(window._ORIGINAL_STORY_BACKGROUNDS)) {
+            window._ORIGINAL_STORY_BACKGROUNDS.forEach(b => liveB.push(Object.assign({}, b)));
+        }
+        let livePk = getLivePickups();
+        livePk.length = 0;
+        if (Array.isArray(window._ORIGINAL_STORY_PICKUPS)) {
+            window._ORIGINAL_STORY_PICKUPS.forEach(pk => livePk.push(Object.assign({}, pk)));
+        }
         getLiveEnemies().length = 0;
         if (typeof window.setupStoryPlatforms === 'function') {
             window.setupStoryPlatforms();

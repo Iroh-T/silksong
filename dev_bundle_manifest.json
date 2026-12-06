@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T13:35:01.419Z",
+  "generatedAt": "2026-12-06T14:07:34.896Z",
   "silksong": [
     {
       "path": ".gitattributes",
@@ -543,7 +543,7 @@
     },
     {
       "path": "editor.js",
-      "size": 210151
+      "size": 211915
     },
     {
       "path": "fullindex.html",
@@ -587,7 +587,7 @@
     },
     {
       "path": "pro_assets.js",
-      "size": 21346
+      "size": 21951
     },
     {
       "path": "script.js",
@@ -595,11 +595,11 @@
     },
     {
       "path": "silksong_gfx.js",
-      "size": 48424
+      "size": 48891
     },
     {
       "path": "story.js",
-      "size": 580641
+      "size": 581045
     },
     {
       "path": "style.css",
@@ -607,7 +607,7 @@
     },
     {
       "path": "world_custom.js",
-      "size": 59098
+      "size": 60508
     },
     {
       "path": "битва с боссом огня.mp3",
