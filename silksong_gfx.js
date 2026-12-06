@@ -99,50 +99,50 @@
     // ========================================================================
     const BIOME_PROFILES = {
         FOREST: {
-            tint: [0.89, 0.93, 0.91], shadowTint: [0.01, 0.04, 0.03],
-            rayColor: [0.68, 0.88, 0.66], mistColor: [0.07, 0.19, 0.16],
+            tint: [0.98, 1.01, 0.99], shadowTint: [0.02, 0.05, 0.04],
+            rayColor: [0.68, 0.88, 0.66], mistColor: [0.08, 0.21, 0.18],
             bloomTint: [0.85, 0.96, 0.86], particleA: [0.62, 0.88, 0.58], particleB: [0.90, 0.84, 0.52],
-            rayStrength: 0.08, mistStrength: 0.10, bloomStrength: 0.18, vignette: 0.34, heatShimmer: 0.0,
+            rayStrength: 0.09, mistStrength: 0.11, bloomStrength: 0.18, vignette: 0.22, heatShimmer: 0.0,
             grassHue: '#2f7a50', grassTip: '#64b87c', mossColor: '#225c3e',
-            rimColor: 'rgba(130, 210, 160, 0.16)', silkColor: 'rgba(195, 225, 215, 0.18)'
+            rimColor: 'rgba(130, 210, 160, 0.18)', silkColor: 'rgba(195, 225, 215, 0.18)'
         },
         CAVERN: {
-            tint: [0.87, 0.91, 0.95], shadowTint: [0.01, 0.03, 0.07],
-            rayColor: [0.42, 0.76, 0.90], mistColor: [0.05, 0.13, 0.22],
+            tint: [0.96, 0.99, 1.03], shadowTint: [0.02, 0.04, 0.08],
+            rayColor: [0.42, 0.76, 0.90], mistColor: [0.06, 0.15, 0.25],
             bloomTint: [0.76, 0.90, 1.00], particleA: [0.35, 0.82, 0.92], particleB: [0.68, 0.78, 0.94],
-            rayStrength: 0.07, mistStrength: 0.11, bloomStrength: 0.20, vignette: 0.36, heatShimmer: 0.0,
+            rayStrength: 0.08, mistStrength: 0.12, bloomStrength: 0.20, vignette: 0.24, heatShimmer: 0.0,
             grassHue: '#1f6473', grassTip: '#52b8cc', mossColor: '#174857',
-            rimColor: 'rgba(105, 195, 225, 0.16)', silkColor: 'rgba(175, 215, 235, 0.20)'
+            rimColor: 'rgba(105, 195, 225, 0.18)', silkColor: 'rgba(175, 215, 235, 0.20)'
         },
         RUINS: {
-            tint: [0.89, 0.88, 0.95], shadowTint: [0.03, 0.02, 0.07],
-            rayColor: [0.68, 0.64, 0.88], mistColor: [0.10, 0.08, 0.20],
+            tint: [0.97, 0.96, 1.02], shadowTint: [0.04, 0.03, 0.08],
+            rayColor: [0.68, 0.64, 0.88], mistColor: [0.11, 0.09, 0.22],
             bloomTint: [0.88, 0.82, 1.00], particleA: [0.72, 0.64, 0.90], particleB: [0.85, 0.86, 0.95],
-            rayStrength: 0.07, mistStrength: 0.11, bloomStrength: 0.19, vignette: 0.38, heatShimmer: 0.0,
+            rayStrength: 0.08, mistStrength: 0.12, bloomStrength: 0.19, vignette: 0.25, heatShimmer: 0.0,
             grassHue: '#443d70', grassTip: '#9c8fd6', mossColor: '#312b54',
-            rimColor: 'rgba(166, 151, 223, 0.16)', silkColor: 'rgba(210, 200, 235, 0.20)'
+            rimColor: 'rgba(166, 151, 223, 0.18)', silkColor: 'rgba(210, 200, 235, 0.20)'
         },
         CITADEL: {
-            tint: [0.94, 0.89, 0.86], shadowTint: [0.05, 0.02, 0.03],
-            rayColor: [0.88, 0.72, 0.48], mistColor: [0.16, 0.07, 0.08],
+            tint: [1.02, 0.97, 0.94], shadowTint: [0.05, 0.03, 0.04],
+            rayColor: [0.88, 0.72, 0.48], mistColor: [0.16, 0.08, 0.09],
             bloomTint: [0.98, 0.82, 0.70], particleA: [0.90, 0.70, 0.40], particleB: [0.88, 0.40, 0.44],
-            rayStrength: 0.09, mistStrength: 0.10, bloomStrength: 0.21, vignette: 0.36, heatShimmer: 0.0,
+            rayStrength: 0.09, mistStrength: 0.10, bloomStrength: 0.21, vignette: 0.24, heatShimmer: 0.0,
             grassHue: '#73323b', grassTip: '#d9848f', mossColor: '#54222c',
             rimColor: 'rgba(225, 185, 130, 0.18)', silkColor: 'rgba(235, 208, 190, 0.20)'
         },
         FIRE: {
-            tint: [0.95, 0.89, 0.84], shadowTint: [0.06, 0.02, 0.01],
+            tint: [1.03, 0.97, 0.92], shadowTint: [0.06, 0.02, 0.01],
             rayColor: [0.90, 0.56, 0.24], mistColor: [0.18, 0.07, 0.03],
             bloomTint: [1.00, 0.78, 0.56], particleA: [0.92, 0.50, 0.16], particleB: [0.92, 0.82, 0.42],
-            rayStrength: 0.08, mistStrength: 0.11, bloomStrength: 0.24, vignette: 0.38, heatShimmer: 0.85,
+            rayStrength: 0.08, mistStrength: 0.11, bloomStrength: 0.24, vignette: 0.25, heatShimmer: 0.85,
             grassHue: '#7d2b10', grassTip: '#d97a32', mossColor: '#63240e',
             rimColor: 'rgba(230, 155, 85, 0.20)', silkColor: 'rgba(230, 180, 130, 0.16)'
         },
         VOID: {
-            tint: [0.88, 0.87, 0.95], shadowTint: [0.02, 0.01, 0.05],
-            rayColor: [0.60, 0.42, 0.88], mistColor: [0.08, 0.04, 0.17],
+            tint: [0.96, 0.95, 1.02], shadowTint: [0.03, 0.02, 0.06],
+            rayColor: [0.60, 0.42, 0.88], mistColor: [0.09, 0.05, 0.19],
             bloomTint: [0.84, 0.78, 1.02], particleA: [0.58, 0.42, 0.90], particleB: [0.30, 0.84, 0.90],
-            rayStrength: 0.07, mistStrength: 0.12, bloomStrength: 0.22, vignette: 0.42, heatShimmer: 0.0,
+            rayStrength: 0.07, mistStrength: 0.12, bloomStrength: 0.22, vignette: 0.28, heatShimmer: 0.0,
             grassHue: '#3e2d63', grassTip: '#8c72d6', mossColor: '#2c1d47',
             rimColor: 'rgba(155, 120, 225, 0.18)', silkColor: 'rgba(190, 170, 235, 0.20)'
         }
@@ -162,10 +162,10 @@
     }
 
     const curBiome = {
-        tint: [0.89, 0.93, 0.91], shadowTint: [0.01, 0.04, 0.03],
-        rayColor: [0.68, 0.88, 0.66], mistColor: [0.07, 0.19, 0.16],
+        tint: [0.98, 1.01, 0.99], shadowTint: [0.02, 0.05, 0.04],
+        rayColor: [0.68, 0.88, 0.66], mistColor: [0.08, 0.21, 0.18],
         bloomTint: [0.85, 0.96, 0.86], particleA: [0.62, 0.88, 0.58], particleB: [0.90, 0.84, 0.52],
-        rayStrength: 0.08, mistStrength: 0.10, bloomStrength: 0.18, vignette: 0.34, heatShimmer: 0.0
+        rayStrength: 0.09, mistStrength: 0.11, bloomStrength: 0.18, vignette: 0.22, heatShimmer: 0.0
     };
 
     function lerp(a, b, t) { return a + (b - a) * t; }
@@ -741,23 +741,23 @@
                 col += uMistColor * mMask * wave * uMistStrength;
             }
 
-            // 4. Subtle Hero Lantern Halo (soft, never washes out hero/foreground)
+            // 4. Clean Hero Lantern Halo (illuminates dark caves without washing out hero)
             if (uPlayerActive > 0.5) {
                 vec2 pd = vUv - uPlayerUv;
                 pd.x *= 2.5;
-                float lantern = exp(-dot(pd, pd) * 10.0);
-                col += (uRayColor * 0.45 + vec3(0.32)) * lantern * 0.042;
+                float lantern = exp(-dot(pd, pd) * 7.5);
+                col += (uRayColor * 0.45 + vec3(0.36)) * lantern * 0.075;
             }
 
-            // 5. Calm Silksong Painterly Color Grading & Soft Vignette (comfortable eye-friendly brightness)
+            // 5. Balanced Silksong Painterly Color Grading & Gentle Vignette
             float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-            col += uShadowTint * smoothstep(0.24, 0.0, luma) * 0.22;
-            col *= uTint * 0.93;
-            col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.04);
-            col = (col * (1.0 + col * 0.06)) / (1.0 + col * 0.18);
+            col += uShadowTint * smoothstep(0.28, 0.0, luma) * 0.35;
+            col *= uTint * 1.03;
+            col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.05);
+            col = (col * (1.0 + col * 0.08)) / (1.0 + col * 0.14);
 
-            vec2 vig = (vUv - 0.5) * vec2(1.16, 1.28);
-            col *= (1.0 - smoothstep(0.42, 1.18, length(vig)) * uVignette);
+            vec2 vig = (vUv - 0.5) * vec2(1.12, 1.22);
+            col *= (1.0 - smoothstep(0.52, 1.28, length(vig)) * uVignette);
 
             outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
         }

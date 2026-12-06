@@ -3988,17 +3988,17 @@ function drawStoryMode() {
         target2 = [18, 26, 40];
         target3 = [10, 14, 22];
     } else if (camY >= 780) {
-        // Underground Mossy Grotto (Room 1 & Room 2): Deep Lush Emerald-Teal Moss Cavern!
-        target0 = [7, 17, 15];
-        target1 = [12, 31, 26];
-        target2 = [18, 48, 36];
-        target3 = [9, 21, 17];
+        // Underground Mossy Grotto (Room 1 & Room 2): Clear, Lush Emerald-Teal Moss Cavern!
+        target0 = [14, 30, 27];
+        target1 = [21, 48, 40];
+        target2 = [28, 66, 52];
+        target3 = [15, 34, 28];
     } else if (camY >= 400) {
-        // Underground Cavern & Trials: Deep Twilight Mossy Slate
-        target0 = [10, 15, 22];
-        target1 = [16, 28, 34];
-        target2 = [22, 42, 42];
-        target3 = [11, 22, 24];
+        // Underground Cavern & Trials: Clear Twilight Mossy Slate
+        target0 = [14, 22, 30];
+        target1 = [22, 36, 44];
+        target2 = [28, 52, 54];
+        target3 = [16, 28, 32];
     } else if (camX >= 3600) {
         // Water Pond & Sacred Shore: Deep Sapphire to Bioluminescent Cyan
         target0 = [10, 18, 34];
