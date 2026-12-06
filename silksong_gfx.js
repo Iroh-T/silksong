@@ -99,52 +99,52 @@
     // ========================================================================
     const BIOME_PROFILES = {
         FOREST: {
-            tint: [0.96, 1.03, 0.99], shadowTint: [0.02, 0.07, 0.06],
-            rayColor: [0.76, 0.98, 0.72], mistColor: [0.10, 0.28, 0.24],
-            bloomTint: [0.92, 1.08, 0.94], particleA: [0.72, 1.00, 0.65], particleB: [1.00, 0.92, 0.55],
-            rayStrength: 0.21, mistStrength: 0.22, bloomStrength: 0.42, vignette: 0.30, heatShimmer: 0.0,
-            grassHue: '#3ea86b', grassTip: '#9ef0a8', mossColor: '#2d7a52',
-            rimColor: 'rgba(170, 245, 195, 0.34)', silkColor: 'rgba(215, 245, 235, 0.28)'
+            tint: [0.89, 0.93, 0.91], shadowTint: [0.01, 0.04, 0.03],
+            rayColor: [0.68, 0.88, 0.66], mistColor: [0.07, 0.19, 0.16],
+            bloomTint: [0.85, 0.96, 0.86], particleA: [0.62, 0.88, 0.58], particleB: [0.90, 0.84, 0.52],
+            rayStrength: 0.08, mistStrength: 0.10, bloomStrength: 0.18, vignette: 0.34, heatShimmer: 0.0,
+            grassHue: '#2f7a50', grassTip: '#64b87c', mossColor: '#225c3e',
+            rimColor: 'rgba(130, 210, 160, 0.16)', silkColor: 'rgba(195, 225, 215, 0.18)'
         },
         CAVERN: {
-            tint: [0.93, 0.99, 1.06], shadowTint: [0.02, 0.05, 0.11],
-            rayColor: [0.46, 0.86, 1.00], mistColor: [0.07, 0.19, 0.32],
-            bloomTint: [0.80, 0.98, 1.12], particleA: [0.35, 0.92, 1.00], particleB: [0.75, 0.85, 1.00],
-            rayStrength: 0.19, mistStrength: 0.25, bloomStrength: 0.46, vignette: 0.35, heatShimmer: 0.0,
-            grassHue: '#257a8a', grassTip: '#67e8f9', mossColor: '#1d5d6e',
-            rimColor: 'rgba(125, 225, 255, 0.34)', silkColor: 'rgba(190, 235, 255, 0.32)'
+            tint: [0.87, 0.91, 0.95], shadowTint: [0.01, 0.03, 0.07],
+            rayColor: [0.42, 0.76, 0.90], mistColor: [0.05, 0.13, 0.22],
+            bloomTint: [0.76, 0.90, 1.00], particleA: [0.35, 0.82, 0.92], particleB: [0.68, 0.78, 0.94],
+            rayStrength: 0.07, mistStrength: 0.11, bloomStrength: 0.20, vignette: 0.36, heatShimmer: 0.0,
+            grassHue: '#1f6473', grassTip: '#52b8cc', mossColor: '#174857',
+            rimColor: 'rgba(105, 195, 225, 0.16)', silkColor: 'rgba(175, 215, 235, 0.20)'
         },
         RUINS: {
-            tint: [0.97, 0.95, 1.06], shadowTint: [0.05, 0.03, 0.11],
-            rayColor: [0.78, 0.72, 1.00], mistColor: [0.16, 0.11, 0.29],
-            bloomTint: [0.96, 0.88, 1.12], particleA: [0.82, 0.72, 1.00], particleB: [0.95, 0.95, 1.00],
-            rayStrength: 0.18, mistStrength: 0.26, bloomStrength: 0.44, vignette: 0.36, heatShimmer: 0.0,
-            grassHue: '#564d8c', grassTip: '#c4b5fd', mossColor: '#3f386b',
-            rimColor: 'rgba(196, 181, 253, 0.34)', silkColor: 'rgba(235, 225, 255, 0.34)'
+            tint: [0.89, 0.88, 0.95], shadowTint: [0.03, 0.02, 0.07],
+            rayColor: [0.68, 0.64, 0.88], mistColor: [0.10, 0.08, 0.20],
+            bloomTint: [0.88, 0.82, 1.00], particleA: [0.72, 0.64, 0.90], particleB: [0.85, 0.86, 0.95],
+            rayStrength: 0.07, mistStrength: 0.11, bloomStrength: 0.19, vignette: 0.38, heatShimmer: 0.0,
+            grassHue: '#443d70', grassTip: '#9c8fd6', mossColor: '#312b54',
+            rimColor: 'rgba(166, 151, 223, 0.16)', silkColor: 'rgba(210, 200, 235, 0.20)'
         },
         CITADEL: {
-            tint: [1.05, 0.97, 0.93], shadowTint: [0.08, 0.03, 0.05],
-            rayColor: [1.00, 0.80, 0.52], mistColor: [0.24, 0.10, 0.12],
-            bloomTint: [1.10, 0.90, 0.76], particleA: [1.00, 0.78, 0.42], particleB: [1.00, 0.42, 0.48],
-            rayStrength: 0.22, mistStrength: 0.22, bloomStrength: 0.48, vignette: 0.35, heatShimmer: 0.0,
-            grassHue: '#8c3b46', grassTip: '#fda4af', mossColor: '#692a36',
-            rimColor: 'rgba(253, 210, 150, 0.36)', silkColor: 'rgba(255, 228, 210, 0.34)'
+            tint: [0.94, 0.89, 0.86], shadowTint: [0.05, 0.02, 0.03],
+            rayColor: [0.88, 0.72, 0.48], mistColor: [0.16, 0.07, 0.08],
+            bloomTint: [0.98, 0.82, 0.70], particleA: [0.90, 0.70, 0.40], particleB: [0.88, 0.40, 0.44],
+            rayStrength: 0.09, mistStrength: 0.10, bloomStrength: 0.21, vignette: 0.36, heatShimmer: 0.0,
+            grassHue: '#73323b', grassTip: '#d9848f', mossColor: '#54222c',
+            rimColor: 'rgba(225, 185, 130, 0.18)', silkColor: 'rgba(235, 208, 190, 0.20)'
         },
         FIRE: {
-            tint: [1.06, 0.97, 0.90], shadowTint: [0.10, 0.03, 0.01],
-            rayColor: [1.00, 0.62, 0.25], mistColor: [0.28, 0.10, 0.04],
-            bloomTint: [1.14, 0.86, 0.62], particleA: [1.00, 0.55, 0.16], particleB: [1.00, 0.90, 0.45],
-            rayStrength: 0.18, mistStrength: 0.24, bloomStrength: 0.54, vignette: 0.36, heatShimmer: 1.0,
-            grassHue: '#9a3412', grassTip: '#fb923c', mossColor: '#7c2d12',
-            rimColor: 'rgba(255, 175, 95, 0.40)', silkColor: 'rgba(255, 200, 145, 0.25)'
+            tint: [0.95, 0.89, 0.84], shadowTint: [0.06, 0.02, 0.01],
+            rayColor: [0.90, 0.56, 0.24], mistColor: [0.18, 0.07, 0.03],
+            bloomTint: [1.00, 0.78, 0.56], particleA: [0.92, 0.50, 0.16], particleB: [0.92, 0.82, 0.42],
+            rayStrength: 0.08, mistStrength: 0.11, bloomStrength: 0.24, vignette: 0.38, heatShimmer: 0.85,
+            grassHue: '#7d2b10', grassTip: '#d97a32', mossColor: '#63240e',
+            rimColor: 'rgba(230, 155, 85, 0.20)', silkColor: 'rgba(230, 180, 130, 0.16)'
         },
         VOID: {
-            tint: [0.95, 0.94, 1.06], shadowTint: [0.03, 0.01, 0.08],
-            rayColor: [0.68, 0.45, 1.00], mistColor: [0.11, 0.05, 0.24],
-            bloomTint: [0.92, 0.85, 1.16], particleA: [0.65, 0.45, 1.00], particleB: [0.32, 0.95, 1.00],
-            rayStrength: 0.17, mistStrength: 0.26, bloomStrength: 0.52, vignette: 0.40, heatShimmer: 0.0,
-            grassHue: '#4c3778', grassTip: '#a78bfa', mossColor: '#372459',
-            rimColor: 'rgba(180, 140, 255, 0.36)', silkColor: 'rgba(210, 190, 255, 0.34)'
+            tint: [0.88, 0.87, 0.95], shadowTint: [0.02, 0.01, 0.05],
+            rayColor: [0.60, 0.42, 0.88], mistColor: [0.08, 0.04, 0.17],
+            bloomTint: [0.84, 0.78, 1.02], particleA: [0.58, 0.42, 0.90], particleB: [0.30, 0.84, 0.90],
+            rayStrength: 0.07, mistStrength: 0.12, bloomStrength: 0.22, vignette: 0.42, heatShimmer: 0.0,
+            grassHue: '#3e2d63', grassTip: '#8c72d6', mossColor: '#2c1d47',
+            rimColor: 'rgba(155, 120, 225, 0.18)', silkColor: 'rgba(190, 170, 235, 0.20)'
         }
     };
 
@@ -162,10 +162,10 @@
     }
 
     const curBiome = {
-        tint: [0.96, 1.03, 0.99], shadowTint: [0.02, 0.07, 0.06],
-        rayColor: [0.76, 0.98, 0.72], mistColor: [0.10, 0.28, 0.24],
-        bloomTint: [0.92, 1.08, 0.94], particleA: [0.72, 1.00, 0.65], particleB: [1.00, 0.92, 0.55],
-        rayStrength: 0.21, mistStrength: 0.22, bloomStrength: 0.42, vignette: 0.30, heatShimmer: 0.0
+        tint: [0.89, 0.93, 0.91], shadowTint: [0.01, 0.04, 0.03],
+        rayColor: [0.68, 0.88, 0.66], mistColor: [0.07, 0.19, 0.16],
+        bloomTint: [0.85, 0.96, 0.86], particleA: [0.62, 0.88, 0.58], particleB: [0.90, 0.84, 0.52],
+        rayStrength: 0.08, mistStrength: 0.10, bloomStrength: 0.18, vignette: 0.34, heatShimmer: 0.0
     };
 
     function lerp(a, b, t) { return a + (b - a) * t; }
@@ -649,9 +649,9 @@
         out vec4 outColor;
         void main() {
             vec3 c = texture(uScene, vUv).rgb;
-            float e = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), max(c.r, max(c.g, c.b)) * 0.85);
-            float w = smoothstep(0.48, 0.92, e);
-            outColor = vec4(c * w * 1.25, 1.0);
+            float e = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), max(c.r, max(c.g, c.b)) * 0.80);
+            float w = smoothstep(0.68, 0.98, e);
+            outColor = vec4(c * w * 0.85, 1.0);
         }
     `;
 
@@ -717,7 +717,7 @@
             vec2 cuv = clamp(uv, 0.001, 0.999);
             vec3 col;
             if (uChromatic > 0.002) {
-                vec2 ca = (cuv - 0.5) * uChromatic * 0.011;
+                vec2 ca = (cuv - 0.5) * uChromatic * 0.010;
                 col.r = texture(uScene, clamp(cuv + ca, 0.001, 0.999)).r;
                 col.g = texture(uScene, cuv).g;
                 col.b = texture(uScene, clamp(cuv - ca, 0.001, 0.999)).b;
@@ -725,39 +725,39 @@
                 col = texture(uScene, cuv).rgb;
             }
 
-            // 1. Quarter-Res Smooth HDR Bloom
+            // 1. Subtle Quarter-Res HDR Bloom (only genuine bright lights/spells)
             col += texture(uBloom, cuv).rgb * uBloomTint * uBloomStrength;
 
-            // 2. Fast Analytic Volumetric Diagonal God Rays (parallaxed to camera)
+            // 2. Soft Atmospheric Diagonal God Rays (parallaxed to camera)
             float rc = vUv.x * 4.0 + (1.0 - vUv.y) * 1.4 + uCam.x * 0.00055;
-            float shafts = pow(0.5 + 0.35 * sin(rc * 3.1 + uTime * 0.25) + 0.15 * sin(rc * 7.3 - uTime * 0.18), 2.5);
-            col += uRayColor * shafts * smoothstep(0.10, 0.95, vUv.y) * uRayStrength;
+            float shafts = pow(0.5 + 0.35 * sin(rc * 3.1 + uTime * 0.25) + 0.15 * sin(rc * 7.3 - uTime * 0.18), 2.8);
+            col += uRayColor * shafts * smoothstep(0.15, 0.95, vUv.y) * uRayStrength;
 
-            // 3. Fast Analytic Layered Parallax Mist (zero heavy noise loops!)
-            float mMask = smoothstep(0.48, 0.0, vUv.y);
+            // 3. Gentle Layered Parallax Mist (preserves deep dark contrast)
+            float mMask = smoothstep(0.42, 0.0, vUv.y);
             if (mMask > 0.002) {
                 float wx = vUv.x * 6.283 + uCam.x * 0.0022;
                 float wave = 0.5 + 0.28 * sin(wx + uTime * 0.45) + 0.22 * sin(wx * 1.9 - uTime * 0.31 + vUv.y * 4.0);
                 col += uMistColor * mMask * wave * uMistStrength;
             }
 
-            // 4. Soft Hero Lantern Halo
+            // 4. Subtle Hero Lantern Halo (soft, never washes out hero/foreground)
             if (uPlayerActive > 0.5) {
                 vec2 pd = vUv - uPlayerUv;
                 pd.x *= 2.5;
-                float lantern = exp(-dot(pd, pd) * 9.0);
-                col += (uRayColor * 0.5 + vec3(0.42)) * lantern * 0.10;
+                float lantern = exp(-dot(pd, pd) * 10.0);
+                col += (uRayColor * 0.45 + vec3(0.32)) * lantern * 0.042;
             }
 
-            // 5. Silksong Painterly Color Grading & Soft Vignette
+            // 5. Calm Silksong Painterly Color Grading & Soft Vignette (comfortable eye-friendly brightness)
             float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-            col += uShadowTint * smoothstep(0.30, 0.0, luma) * 0.5;
-            col *= uTint;
-            col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.11);
-            col = (col * (1.0 + col * 0.12)) / (1.0 + col * 0.16);
+            col += uShadowTint * smoothstep(0.24, 0.0, luma) * 0.22;
+            col *= uTint * 0.93;
+            col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.04);
+            col = (col * (1.0 + col * 0.06)) / (1.0 + col * 0.18);
 
             vec2 vig = (vUv - 0.5) * vec2(1.16, 1.28);
-            col *= (1.0 - smoothstep(0.45, 1.20, length(vig)) * uVignette);
+            col *= (1.0 - smoothstep(0.42, 1.18, length(vig)) * uVignette);
 
             outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
         }
@@ -774,15 +774,15 @@
         out float vTwinkle;
         void main() {
             float d = aSeed.z;
-            float dy = mix(0.018, 0.085, uHeat) * (0.45 + d * 0.7);
-            float dx = sin(uTime * 0.45 + aSeed.w) * 0.025 * d + 0.014 * d;
+            float dy = mix(0.015, 0.075, uHeat) * (0.45 + d * 0.7);
+            float dx = sin(uTime * 0.40 + aSeed.w) * 0.022 * d + 0.012 * d;
             float x = fract(aSeed.x - uCam.x * 0.00042 * d + uTime * dx);
             float y = fract(aSeed.y + uCam.y * 0.00042 * d + uTime * dy);
             gl_Position = vec4(x * 2.0 - 1.0, y * 2.0 - 1.0, 0.0, 1.0);
-            gl_PointSize = (d > 1.15) ? (8.0 + fract(aSeed.w) * 6.0) : (2.2 + d * 3.4);
+            gl_PointSize = (d > 1.15) ? (6.5 + fract(aSeed.w) * 4.5) : (1.8 + d * 2.5);
             vDepth = d;
             vSeed = aSeed.w;
-            vTwinkle = 0.55 + 0.45 * sin(uTime * 2.2 + aSeed.w * 6.2831);
+            vTwinkle = 0.65 + 0.35 * sin(uTime * 1.6 + aSeed.w * 6.2831);
         }
     `;
 
@@ -799,9 +799,9 @@
             float r2 = dot(p, p);
             if (r2 > 1.0) discard;
             float isBokeh = step(1.15, vDepth);
-            float shape = mix(exp(-r2 * 4.0), smoothstep(1.0, 0.25, r2) * 0.28, isBokeh);
+            float shape = mix(exp(-r2 * 4.2), smoothstep(1.0, 0.28, r2) * 0.22, isBokeh);
             vec3 col = mix(uColorA, uColorB, fract(vSeed * 3.71));
-            float a = shape * vTwinkle * mix(0.55, 0.32, isBokeh);
+            float a = shape * vTwinkle * mix(0.28, 0.14, isBokeh);
             outColor = vec4(col * a, a);
         }
     `;

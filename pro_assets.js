@@ -279,7 +279,7 @@
             const startI = Math.floor((cx - parX - 240) / span);
             const endI = Math.ceil((cx + gw - parX + 240) / span);
 
-            ctx.globalAlpha = isUndergroundMoss ? 0.42 : 0.34;
+            ctx.globalAlpha = isUndergroundMoss ? 0.28 : 0.22;
             for (let i = startI; i <= endI; i++) {
                 const r = hashNum(i * 19, 7);
                 const wx = i * span + parX + r * 110;
@@ -297,7 +297,7 @@
                 const mSpan = 360;
                 const mStart = Math.floor((cx - mParX - 220) / mSpan);
                 const mEnd = Math.ceil((cx + gw - mParX + 220) / mSpan);
-                ctx.globalAlpha = 0.36;
+                ctx.globalAlpha = 0.25;
                 for (let i = mStart; i <= mEnd; i++) {
                     const r = hashNum(i * 29, 53);
                     const wx = i * mSpan + mParX + r * 95;
@@ -315,7 +315,7 @@
             }
 
             // Layer 3: Rolling hand-painted mossy hills along lower horizon (0.65x parallax)
-            ctx.globalAlpha = isUndergroundMoss ? 0.48 : 0.42;
+            ctx.globalAlpha = isUndergroundMoss ? 0.34 : 0.28;
             const hParX = cx * 0.35;
             const hSpan = 320;
             const hStart = Math.floor((cx - hParX - 200) / hSpan);
@@ -340,7 +340,7 @@
                 const cSpan = 210;
                 const cStart = Math.floor((cx - cParX - 160) / cSpan);
                 const cEnd = Math.ceil((cx + gw - cParX + 160) / cSpan);
-                ctx.globalAlpha = 0.34;
+                ctx.globalAlpha = 0.24;
                 for (let i = cStart; i <= cEnd; i++) {
                     const r = hashNum(i * 41, 19);
                     if (r < 0.25) continue;
@@ -435,7 +435,7 @@
                             flip: hashNum(gx + 3, p.y) > 0.5,
                             phase: r * 6.28,
                             isHanging: false,
-                            alpha: 0.90
+                            alpha: 0.72
                         });
                     } else if (isMossyArea) {
                         // Pro Hand-Painted Ferns / Bushes / Moss Tufts
@@ -448,7 +448,7 @@
                             flip: hashNum(gx + 5, p.y) > 0.5,
                             phase: r * 6.28,
                             isHanging: false,
-                            alpha: 0.92
+                            alpha: 0.74
                         });
                     }
                 }
@@ -465,7 +465,7 @@
                             flip: r > 0.6,
                             phase: r * 6.28,
                             isHanging: false,
-                            alpha: 0.55
+                            alpha: 0.34
                         });
                     }
                 }
@@ -485,7 +485,7 @@
                         flip: hashNum(hx + 11, p.y) > 0.5,
                         phase: r * 6.28,
                         isHanging: true,
-                        alpha: 0.88
+                        alpha: 0.72
                     });
                 }
             }
