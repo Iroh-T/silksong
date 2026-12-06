@@ -155,8 +155,7 @@
             const cy = (typeof camY !== 'undefined') ? camY : 0;
             const rm = (typeof storyState !== 'undefined' && storyState) ? (storyState.currentRoom || 1) : 1;
             if (rm === 5 || cy >= 4450) return 'VOID';
-            if (rm === 3 || rm === 4 || cy >= 3150) return 'RUINS';
-            if (rm === 2 || cy >= 880) return 'CAVERN';
+            if (rm === 3 || rm === 4 || cy >= 3280) return 'RUINS';
             return 'FOREST';
         }
         return 'CAVERN';
@@ -282,8 +281,8 @@
             const pw = p.w || 0, ph = p.h || 24;
             if (pw < 30) continue;
 
-            // NO grass or green vines in Gloomy Mire (Room 3) or deep caverns (Y >= 1950)!
-            const isNoGreenery = !!(p.isRoom3 || p.isRoom4 || p.isRoom5 || p.isRoom2 || p.y >= 1950);
+            // NO grass or green vines in Gloomy Mire (Room 3), Monolith (Room 4), or Boss (Room 5)!
+            const isNoGreenery = !!(p.isRoom3 || p.isRoom4 || p.isRoom5 || (!p.isRoom2 && !p.isRoom1 && p.y >= 3340));
 
             if (!isNoGreenery && !(p.isWall && ph > pw * 1.4)) {
                 for (let gx = p.x + 10; gx < p.x + pw - 10; gx += grassStep) {

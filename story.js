@@ -3980,18 +3980,25 @@ function drawStoryMode() {
     let target2 = [20, 38, 48]; // Horizon mist
     let target3 = [11, 22, 26]; // Treeline / Ground base
 
-    if (camY >= 1200) {
-        // Deep Descent / Catacombs (Rooms 1 & 2): Cold Crypt Slate to Iron Foundation
-        target0 = [10, 12, 18];
-        target1 = [16, 20, 34];
-        target2 = [22, 28, 44];
-        target3 = [12, 14, 22];
+    const curRm = (typeof storyState !== 'undefined' && storyState) ? (storyState.currentRoom || 1) : 1;
+    if (curRm >= 3 || camY >= 3280) {
+        // Gloomy Mire / Monolith / Boss (Rooms 3-5): Cold Abyssal Slate (NO green)
+        target0 = [8, 12, 18];
+        target1 = [13, 19, 30];
+        target2 = [18, 26, 40];
+        target3 = [10, 14, 22];
+    } else if (camY >= 780) {
+        // Underground Mossy Grotto (Room 1 & Room 2): Deep Lush Emerald-Teal Moss Cavern!
+        target0 = [7, 17, 15];
+        target1 = [12, 31, 26];
+        target2 = [18, 48, 36];
+        target3 = [9, 21, 17];
     } else if (camY >= 400) {
-        // Underground Cavern & Trials: Obsidian Slate to Subterranean Mystical Violet
-        target0 = [12, 10, 20];
-        target1 = [22, 18, 38];
-        target2 = [38, 28, 62];
-        target3 = [16, 14, 28];
+        // Underground Cavern & Trials: Deep Twilight Mossy Slate
+        target0 = [10, 15, 22];
+        target1 = [16, 28, 34];
+        target2 = [22, 42, 42];
+        target3 = [11, 22, 24];
     } else if (camX >= 3600) {
         // Water Pond & Sacred Shore: Deep Sapphire to Bioluminescent Cyan
         target0 = [10, 18, 34];

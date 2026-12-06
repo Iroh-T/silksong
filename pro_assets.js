@@ -132,8 +132,8 @@
         const h = plat.h || 24;
         const seed = hashNum(Math.round(x), Math.round(y));
 
-        // Decide visual material style (NO green moss in Gloomy Mire Room 3 or deep caverns unless explicitly set!)
-        const isMireOrDeep = !!(plat.isRoom3 || plat.isRoom4 || plat.isRoom5 || plat.isRoom2 || y >= 1950);
+        // Decide visual material style (NO green moss in Gloomy Mire Room 3, Room 4, or Room 5 unless explicitly set!)
+        const isMireOrDeep = !!(plat.isRoom3 || plat.isRoom4 || plat.isRoom5 || (!plat.isRoom2 && !plat.isRoom1 && y >= 3340));
         let style = plat.proStyle || 'auto';
         if (style === 'auto') {
             if (plat.isCeiling) {
@@ -250,10 +250,11 @@
         if (!b) {
             if (window.isFireBossMode) b = 'CAVE';
             else if (window.isStoryMode) {
-                // Only Surface Forest (cy < 880) gets Lush Mossy Columns & Hills!
-                // Room 2, Gloomy Mire (Room 3), Room 4, Room 5 get Dark Cave Rocks & Spires!
+                // Surface Forest, Room 1 (Mossy Underground Cavern), and Room 2 (Mossy Scroll Cavern)
+                // get Lush Hand-Painted Mossy Backdrop!
+                // Gloomy Mire (Room 3), Monolith (Room 4), and Boss (Room 5) get Dark Cave Rocks & Spires (NO green)!
                 const rm = (typeof storyState !== 'undefined' && storyState) ? (storyState.currentRoom || 1) : 1;
-                b = (cy < 880 && rm === 1) ? 'MOSS' : 'CAVE';
+                b = ((rm === 1 || rm === 2) && cy < 3280) ? 'MOSS' : 'CAVE';
             } else {
                 b = 'CAVE';
             }
@@ -263,32 +264,60 @@
         if (b === 'MOSS') {
             const col1 = ready('bg_moss_col_1');
             const col2 = ready('bg_moss_col_2');
+            const mound = ready('bg_moss_mound');
             const hill1 = ready('moss_hill_1');
             const hill2 = ready('moss_hill_2');
+            const vp1 = ready('vine_pillar_1');
+            const vp2 = ready('vine_pillar_2');
             if (!col1 && !hill1) { ctx.restore(); return; }
 
-            // Far mossy columns (0.45x world parallax)
-            const parX = cx * 0.55;
-            const span = 420;
-            const startI = Math.floor((cx - parX - 200) / span);
-            const endI = Math.ceil((cx + gw - parX + 200) / span);
+            const isUndergroundMoss = (cy >= 550);
 
-            ctx.globalAlpha = 0.34;
+            // Layer 1: Far ancient mossy cavern columns (0.38x world parallax)
+            const parX = cx * 0.62;
+            const span = isUndergroundMoss ? 340 : 420;
+            const startI = Math.floor((cx - parX - 240) / span);
+            const endI = Math.ceil((cx + gw - parX + 240) / span);
+
+            ctx.globalAlpha = isUndergroundMoss ? 0.42 : 0.34;
             for (let i = startI; i <= endI; i++) {
                 const r = hashNum(i * 19, 7);
-                const wx = i * span + parX + r * 120;
+                const wx = i * span + parX + r * 110;
                 const im = (i % 2 === 0 ? col1 : col2) || col1;
                 if (im) {
-                    const ch = Math.max(360, gh * 1.15);
+                    const ch = Math.max(380, gh * 1.18);
                     const cw = Math.round(im.naturalWidth * (ch / im.naturalHeight));
-                    ctx.drawImage(im, wx, cy - 30, cw, ch);
+                    ctx.drawImage(im, wx, cy - 34, cw, ch);
                 }
             }
 
-            // Rolling mossy hills along lower horizon (0.65x parallax)
-            ctx.globalAlpha = 0.42;
+            // Layer 2 (Mid-depth): Mossy cavern mounds & distant vine-wrapped silhouettes
+            if (isUndergroundMoss && (mound || vp1)) {
+                const mParX = cx * 0.48;
+                const mSpan = 360;
+                const mStart = Math.floor((cx - mParX - 220) / mSpan);
+                const mEnd = Math.ceil((cx + gw - mParX + 220) / mSpan);
+                ctx.globalAlpha = 0.36;
+                for (let i = mStart; i <= mEnd; i++) {
+                    const r = hashNum(i * 29, 53);
+                    const wx = i * mSpan + mParX + r * 95;
+                    if (i % 2 === 0 && mound) {
+                        const mw = 280 + r * 130;
+                        const mh = Math.round(mw * (mound.naturalHeight / mound.naturalWidth));
+                        ctx.drawImage(mound, wx, cy + gh - mh + 36, mw, mh);
+                    } else if (vp1 || vp2) {
+                        const vim = (i % 3 === 0 ? vp1 : vp2) || vp1;
+                        const vh = Math.max(320, gh * 0.96);
+                        const vw = Math.round(vim.naturalWidth * (vh / vim.naturalHeight));
+                        ctx.drawImage(vim, wx, cy + gh - vh + 24, vw, vh);
+                    }
+                }
+            }
+
+            // Layer 3: Rolling hand-painted mossy hills along lower horizon (0.65x parallax)
+            ctx.globalAlpha = isUndergroundMoss ? 0.48 : 0.42;
             const hParX = cx * 0.35;
-            const hSpan = 340;
+            const hSpan = 320;
             const hStart = Math.floor((cx - hParX - 200) / hSpan);
             const hEnd = Math.ceil((cx + gw - hParX + 200) / hSpan);
             for (let i = hStart; i <= hEnd; i++) {
@@ -296,9 +325,33 @@
                 if (!im) continue;
                 const r = hashNum(i * 31, 13);
                 const wx = i * hSpan + hParX + r * 60;
-                const hw = 300 + r * 110;
+                const hw = 300 + r * 120;
                 const hh = Math.round(hw * (im.naturalHeight / im.naturalWidth));
                 ctx.drawImage(im, wx, cy + gh - hh + 28, hw, hh);
+            }
+
+            // Layer 4 (Underground Mossy Grotto canopy): Soft distant hanging moss along top shadow
+            if (isUndergroundMoss) {
+                const hm1 = ready('hang_moss_1');
+                const hm2 = ready('hang_moss_2');
+                const hf1 = ready('hang_fern_1');
+                const hf3 = ready('hang_fern_3');
+                const cParX = cx * 0.45;
+                const cSpan = 210;
+                const cStart = Math.floor((cx - cParX - 160) / cSpan);
+                const cEnd = Math.ceil((cx + gw - cParX + 160) / cSpan);
+                ctx.globalAlpha = 0.34;
+                for (let i = cStart; i <= cEnd; i++) {
+                    const r = hashNum(i * 41, 19);
+                    if (r < 0.25) continue;
+                    const pick = (i % 4 === 0 ? hm1 : (i % 4 === 1 ? hf1 : (i % 4 === 2 ? hm2 : hf3))) || hm1;
+                    if (!pick) continue;
+                    const wx = i * cSpan + cParX + r * 70;
+                    const sc = 0.34 + r * 0.24;
+                    const dw = Math.round(pick.naturalWidth * sc);
+                    const dh = Math.round(pick.naturalHeight * sc);
+                    ctx.drawImage(pick, wx, cy - 8, dw, dh);
+                }
             }
         } else {
             // Deep Cave / Gloomy Mire massive hand-painted dark stone spires & mounds (NO green!)
@@ -359,9 +412,9 @@
             const pw = p.w || 0, ph = p.h || 24;
             if (pw < 70) continue;
 
-            // STRICT NO-GREENERY RULE FOR GLOOMY MIRE (Room 3) & DEEP ROOMS (Y >= 1950)!
-            const isMireOrDeep = !!(p.isRoom3 || p.isRoom4 || p.isRoom5 || p.isRoom2 || p.y >= 1950);
-            const isMossyArea = !isMireOrDeep && (!!p.mossy || (isStory && p.y < 920));
+            // STRICT NO-GREENERY RULE FOR GLOOMY MIRE (Room 3), MONOLITH (Room 4), AND BOSS (Room 5)!
+            const isMireOrDeep = !!(p.isRoom3 || p.isRoom4 || p.isRoom5 || (!p.isRoom2 && !p.isRoom1 && p.y >= 3340));
+            const isMossyArea = !isMireOrDeep && (!!p.mossy || p.proStyle === 'moss' || (isStory && p.y < 920));
             if (!isMossyArea) continue;
 
             // Top surface props (only on walkable horizontal surfaces, not walls/ceilings)

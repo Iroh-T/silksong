@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T14:07:34.896Z",
+  "generatedAt": "2026-12-06T14:30:14.031Z",
   "silksong": [
     {
       "path": ".gitattributes",
@@ -587,7 +587,7 @@
     },
     {
       "path": "pro_assets.js",
-      "size": 21951
+      "size": 24946
     },
     {
       "path": "script.js",
@@ -595,11 +595,11 @@
     },
     {
       "path": "silksong_gfx.js",
-      "size": 48891
+      "size": 48861
     },
     {
       "path": "story.js",
-      "size": 581045
+      "size": 581393
     },
     {
       "path": "style.css",
