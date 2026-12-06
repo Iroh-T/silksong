@@ -44,6 +44,7 @@
         ? window.STORY_PICKUPS
         : DEFAULT_STORY_PICKUPS.map(p => Object.assign({}, p));
     window.STORY_CUSTOM_ENEMIES = window.STORY_CUSTOM_ENEMIES || [];
+    window._ORIGINAL_STORY_ENEMIES = window._ORIGINAL_STORY_ENEMIES || [];
 
     // Built-in Enemy Presets + User-created templates
     const DEFAULT_ENEMY_TEMPLATES = [
@@ -142,6 +143,8 @@
             patrolRange: Math.max(40, Number(t.patrolRange) || 180),
             color: t.color || '#15803d',
             glowColor: t.glowColor || '#4ade80',
+            customSprite: t.customSprite || null,
+            customSprite2: t.customSprite2 || null,
             pogoable: t.pogoable !== false,
             shootInterval: Math.max(30, Number(t.shootInterval) || 105),
             projSpeed: Math.max(2, Number(t.projSpeed) || 5.0),
@@ -986,12 +989,75 @@
     // =========================================================================
     // 3. RENDER CUSTOM PICKUPS & CUSTOM ENEMIES (WORLD & EDITOR PREVIEW)
     // =========================================================================
+    const ENEMY_SPRITE_CACHE = {};
+    let enemyHitFlashCanvas = null;
+    let enemyHitFlashCtx = null;
+
+    function getCachedEnemySprite(src) {
+        if (!src || typeof src !== 'string') return null;
+        let entry = ENEMY_SPRITE_CACHE[src];
+        if (!entry) {
+            let img = new Image();
+            entry = { img: img, loaded: false };
+            img.onload = function() { entry.loaded = true; };
+            img.src = src;
+            ENEMY_SPRITE_CACHE[src] = entry;
+        }
+        return entry.loaded ? entry.img : null;
+    }
+
     function drawEnemySprite(c, en, now) {
         let x = en.x, y = en.y, w = en.w || 36, h = en.h || 28;
         let body = (en.hitTimer > 0) ? '#ffffff' : (en.color || '#15803d');
         let glow = en.glowColor || '#4ade80';
         let shape = en.shape || 'crawler';
         let dir = en.dir >= 0 ? 1 : -1;
+
+        // Custom Hand-Drawn Enemy Sprite (supports 1 or 2 animation frames!)
+        if ((shape === 'custom' || en.customSprite) && en.customSprite) {
+            let useFrame2 = en.customSprite2 && (Math.floor((now + (en.x || 0) * 3) / 240) % 2 === 1);
+            let img = getCachedEnemySprite(useFrame2 ? en.customSprite2 : en.customSprite) || getCachedEnemySprite(en.customSprite);
+            if (img) {
+                c.save();
+                let bob = Math.sin(now * 0.011 + (en.phase || 0)) * (en.ai === 'flyer' ? 3.2 : 1.1);
+                let stretch = 1 + Math.sin(now * 0.014 + (en.phase || 0)) * 0.035;
+                let cx = x + w * 0.5;
+                let cy = y + h * 0.5 + bob;
+                c.translate(cx, cy);
+                if (dir < 0) c.scale(-1, 1);
+                c.scale(1 / stretch, stretch);
+                if (glow && en.hitTimer <= 0) {
+                    c.shadowColor = glow;
+                    c.shadowBlur = 7;
+                }
+                c.imageSmoothingEnabled = false;
+                if (en.hitTimer > 0) {
+                    // Crisp white silhouette hit-flash without modifying the original cached sprite
+                    if (!enemyHitFlashCanvas) {
+                        enemyHitFlashCanvas = document.createElement('canvas');
+                        enemyHitFlashCanvas.width = 64;
+                        enemyHitFlashCanvas.height = 64;
+                        enemyHitFlashCtx = enemyHitFlashCanvas.getContext('2d');
+                    }
+                    if (enemyHitFlashCtx) {
+                        enemyHitFlashCtx.clearRect(0, 0, 64, 64);
+                        enemyHitFlashCtx.globalCompositeOperation = 'source-over';
+                        enemyHitFlashCtx.drawImage(img, 0, 0, 64, 64);
+                        enemyHitFlashCtx.globalCompositeOperation = 'source-atop';
+                        enemyHitFlashCtx.fillStyle = '#ffffff';
+                        enemyHitFlashCtx.fillRect(0, 0, 64, 64);
+                        enemyHitFlashCtx.globalCompositeOperation = 'source-over';
+                        c.drawImage(enemyHitFlashCanvas, -w * 0.5, -h * 0.5, w, h);
+                    } else {
+                        c.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+                    }
+                } else {
+                    c.drawImage(img, -w * 0.5, -h * 0.5, w, h);
+                }
+                c.restore();
+                return;
+            }
+        }
 
         c.save();
         if (shape === 'fly') {

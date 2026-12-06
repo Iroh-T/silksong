@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T14:44:23.578Z",
+  "generatedAt": "2026-12-06T22:09:35.117Z",
   "silksong": [
     {
       "path": ".gitattributes",
@@ -12,6 +12,14 @@
     {
       "path": ".gitignore",
       "size": 202
+    },
+    {
+      "path": "битва с боссом огня.mp3",
+      "size": 2880576
+    },
+    {
+      "path": "вкусный_банан.mp3",
+      "size": 23173
     },
     {
       "path": "admin.html",
@@ -543,7 +551,7 @@
     },
     {
       "path": "editor.js",
-      "size": 211915
+      "size": 257375
     },
     {
       "path": "fullindex.html",
@@ -559,7 +567,7 @@
     },
     {
       "path": "index.html",
-      "size": 108467
+      "size": 108519
     },
     {
       "path": "lighting.js",
@@ -567,7 +575,7 @@
     },
     {
       "path": "local_server.js",
-      "size": 1429
+      "size": 3055
     },
     {
       "path": "lost_lace.mp3",
@@ -578,12 +586,16 @@
       "size": 51888
     },
     {
-      "path": "player.js",
-      "size": 311299
+      "path": "official_map.js",
+      "size": 244
     },
     {
       "path": "play_local.bat",
       "size": 161
+    },
+    {
+      "path": "player.js",
+      "size": 311299
     },
     {
       "path": "pro_assets.js",
@@ -607,15 +619,7 @@
     },
     {
       "path": "world_custom.js",
-      "size": 60508
-    },
-    {
-      "path": "битва с боссом огня.mp3",
-      "size": 2880576
-    },
-    {
-      "path": "вкусный_банан.mp3",
-      "size": 23173
+      "size": 63697
     }
   ],
   "models": [

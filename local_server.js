@@ -21,6 +21,37 @@ const MIME = {
 };
 
 http.createServer((req, res) => {
+    // Allow 1-click local map bake into official_map.js from the Map Editor!
+    if (req.method === 'POST' && (req.url || '').split('?')[0] === '/api/approve-map') {
+        let chunks = [];
+        let total = 0;
+        req.on('data', chunk => {
+            total += chunk.length;
+            if (total <= 25 * 1024 * 1024) chunks.push(chunk);
+        });
+        req.on('end', () => {
+            try {
+                const raw = Buffer.concat(chunks).toString('utf8');
+                const parsed = JSON.parse(raw);
+                if (!parsed || !Array.isArray(parsed.platforms)) {
+                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+                    res.end(JSON.stringify({ ok: false, error: 'Invalid map payload' }));
+                    return;
+                }
+                const outContent = '// Auto-baked Official Story Map via Map Editor [👑 В оригинал]\n'
+                    + 'window.OFFICIAL_BAKED_MAP = ' + JSON.stringify(parsed) + ';\n';
+                const target = path.join(ROOT, 'official_map.js');
+                fs.writeFileSync(target, outContent, 'utf8');
+                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ ok: true, file: 'official_map.js', bytes: Buffer.byteLength(outContent, 'utf8') }));
+            } catch (e) {
+                res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ ok: false, error: String(e && e.message || e) }));
+            }
+        });
+        return;
+    }
+
     const cleanUrl = decodeURIComponent((req.url || '/').split('?')[0]);
     const rel = cleanUrl === '/' ? '/index.html' : cleanUrl;
     const full = path.normalize(path.join(ROOT, rel));

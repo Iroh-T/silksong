@@ -12,6 +12,7 @@
     'use strict';
 
     const STORAGE_KEY = 'silksong_live_world_v94';
+    const OFFICIAL_CACHE_KEY = 'silksong_official_world_v95';
 
     // Quick-jump zones across the unified Monolith Story Mode world
     const ZONES = [
@@ -606,55 +607,183 @@
         }
     }
 
-    function applyEditorWorldOverrides() {
+    function isOfficialMapApprover() {
         try {
-            let raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return false;
-            let data = JSON.parse(raw);
-            if (!data || !Array.isArray(data.platforms)) return false;
+            let host = (location && location.hostname) || '';
+            let proto = (location && location.protocol) || '';
+            if (host === 'localhost' || host === '127.0.0.1' || proto === 'file:') return true;
+            let u = (typeof currentUser !== 'undefined' && currentUser) ? String(currentUser).trim().toLowerCase() : '';
+            if (!u && typeof window !== 'undefined' && window.currentUser) u = String(window.currentUser).trim().toLowerCase();
+            return u === 'рыба' || u === 'admin' || u === 'carrots_44444' || u === 'сarrots_44444' || u === 'ярослав';
+        } catch (e) {
+            return false;
+        }
+    }
 
-            let liveP = getLivePlatforms();
-            liveP.length = 0;
-            data.platforms.forEach(p => liveP.push(Object.assign({}, p)));
-
-            let liveS = getLiveSpikes();
-            if (liveS && Array.isArray(data.spikes)) {
-                liveS.length = 0;
-                data.spikes.forEach(s => liveS.push(Object.assign({}, s)));
+    function syncDynamicStoryBarriers(liveP) {
+        if (!Array.isArray(liveP) || typeof storyState === 'undefined' || !storyState) return;
+        for (let i = 0; i < liveP.length; i++) {
+            let p = liveP[i];
+            if (!p) continue;
+            if (p.isGuardianVineBarrier) {
+                p.solid = !(storyState.guardianDefeated && (storyState.guardianVineProgress >= 1 || storyState.guardianVineProgress === undefined));
+            } else if (p.isVineBarrier) {
+                p.solid = !storyState.room1VinesBroken;
+            } else if (p.isSecretWall) {
+                p.solid = !storyState.room1SecretWallBroken;
+            } else if (p.isCatacombsGate) {
+                p.solid = !storyState.trialsCleared;
+            } else if (p.isMireArenaGate) {
+                p.solid = !!storyState.mireArenaGatesSolid;
+            } else if (p.isMireSecretWall) {
+                p.solid = !storyState.mireSecretWallBroken;
+            } else if (p.isMireHpSecretWall) {
+                p.solid = !storyState.mireHpSecretWallBroken;
+            } else if (p.isMireHoleBlock) {
+                p.solid = !storyState.mireLockUnlocked;
             }
+        }
+    }
 
-            if (Array.isArray(data.transitions)) {
-                let liveT = getLiveTransitions();
-                liveT.length = 0;
-                data.transitions.forEach(t => liveT.push(Object.assign({}, t)));
+    function updateOriginalBaselinesFromMap(data) {
+        if (!data || !Array.isArray(data.platforms)) return;
+        window._ORIGINAL_STORY_PLATFORMS = data.platforms.map(p => Object.assign({}, p));
+        if (Array.isArray(data.spikes)) {
+            window._ORIGINAL_STORY_SPIKES = data.spikes.map(s => Object.assign({}, s));
+        }
+        if (Array.isArray(data.transitions)) {
+            window._ORIGINAL_STORY_TRANSITIONS = data.transitions.map(t => Object.assign({}, t));
+        }
+        if (Array.isArray(data.backgrounds)) {
+            window._ORIGINAL_STORY_BACKGROUNDS = data.backgrounds.map(b => Object.assign({}, b));
+        }
+        if (Array.isArray(data.pickups)) {
+            window._ORIGINAL_STORY_PICKUPS = data.pickups.map(pk => Object.assign({}, pk, { collected: false }));
+        }
+        if (Array.isArray(data.enemies)) {
+            window._ORIGINAL_STORY_ENEMIES = data.enemies.map(en => Object.assign({ projectiles: [] }, en, {
+                x: en.spawnX !== undefined ? en.spawnX : en.x,
+                y: en.spawnY !== undefined ? en.spawnY : en.y,
+                hp: en.maxHp || en.hp || 3,
+                dead: false,
+                hitTimer: 0
+            }));
+        }
+        if (data.config) {
+            window._ORIGINAL_STORY_CONFIG = Object.assign({}, window._ORIGINAL_STORY_CONFIG || {}, data.config);
+        }
+    }
+
+    function applyMapPayload(data, opts) {
+        if (!data || !Array.isArray(data.platforms)) return false;
+        let isFreshOfficial = !!(opts && opts.freshOfficial);
+
+        let liveP = getLivePlatforms();
+        liveP.length = 0;
+        data.platforms.forEach(p => liveP.push(Object.assign({}, p)));
+        syncDynamicStoryBarriers(liveP);
+
+        let liveS = getLiveSpikes();
+        if (liveS && Array.isArray(data.spikes)) {
+            liveS.length = 0;
+            data.spikes.forEach(s => liveS.push(Object.assign({}, s)));
+        }
+
+        if (Array.isArray(data.transitions)) {
+            let liveT = getLiveTransitions();
+            liveT.length = 0;
+            data.transitions.forEach(t => liveT.push(Object.assign({}, t)));
+        }
+
+        if (Array.isArray(data.backgrounds)) {
+            let liveB = getLiveBackgrounds();
+            liveB.length = 0;
+            data.backgrounds.forEach(b => liveB.push(Object.assign({}, b)));
+        }
+
+        if (Array.isArray(data.pickups)) {
+            let livePk = getLivePickups();
+            // Preserve already-collected status during live gameplay unless resetting fresh
+            let collectedMap = {};
+            if (!isFreshOfficial) {
+                livePk.forEach(pk => { if (pk && pk.id && pk.collected) collectedMap[pk.id] = true; });
             }
+            livePk.length = 0;
+            data.pickups.forEach(pk => {
+                let copy = Object.assign({}, pk);
+                if (isFreshOfficial) copy.collected = false;
+                else if (collectedMap[copy.id]) copy.collected = true;
+                livePk.push(copy);
+            });
+        }
 
-            if (Array.isArray(data.backgrounds)) {
-                let liveB = getLiveBackgrounds();
-                liveB.length = 0;
-                data.backgrounds.forEach(b => liveB.push(Object.assign({}, b)));
-            }
+        if (Array.isArray(data.enemies)) {
+            let liveEn = getLiveEnemies();
+            liveEn.length = 0;
+            data.enemies.forEach(en => {
+                let copy = Object.assign({ projectiles: [] }, en);
+                if (isFreshOfficial) {
+                    copy.x = copy.spawnX !== undefined ? copy.spawnX : copy.x;
+                    copy.y = copy.spawnY !== undefined ? copy.spawnY : copy.y;
+                    copy.hp = copy.maxHp || copy.hp || 3;
+                    copy.dead = false;
+                    copy.hitTimer = 0;
+                }
+                liveEn.push(copy);
+            });
+        }
 
-            if (Array.isArray(data.pickups)) {
-                let livePk = getLivePickups();
-                livePk.length = 0;
-                data.pickups.forEach(pk => livePk.push(Object.assign({}, pk)));
-            }
-
-            if (Array.isArray(data.enemies)) {
-                let liveEn = getLiveEnemies();
-                liveEn.length = 0;
-                data.enemies.forEach(en => liveEn.push(Object.assign({ projectiles: [] }, en)));
-            }
-
-            if (data.config && window.STORY_CONFIG) {
-                for (let k in data.config) {
-                    if (typeof data.config[k] === 'number' && !isNaN(data.config[k])) {
-                        window.STORY_CONFIG[k] = data.config[k];
-                    }
+        if (data.config && window.STORY_CONFIG) {
+            for (let k in data.config) {
+                if (typeof data.config[k] === 'number' && !isNaN(data.config[k])) {
+                    window.STORY_CONFIG[k] = data.config[k];
                 }
             }
-            return true;
+        }
+        return true;
+    }
+
+    function getBestOfficialMap() {
+        let best = null;
+        if (window.OFFICIAL_BAKED_MAP && Array.isArray(window.OFFICIAL_BAKED_MAP.platforms)) {
+            best = window.OFFICIAL_BAKED_MAP;
+        }
+        try {
+            let cachedRaw = localStorage.getItem(OFFICIAL_CACHE_KEY);
+            if (cachedRaw) {
+                let cached = JSON.parse(cachedRaw);
+                if (cached && Array.isArray(cached.platforms)) {
+                    let bestTs = (best && Number(best.approvedAt)) || 0;
+                    let cacheTs = Number(cached.approvedAt) || 0;
+                    if (!best || cacheTs >= bestTs) best = cached;
+                }
+            }
+        } catch (e) {}
+        return best;
+    }
+
+    function applyEditorWorldOverrides() {
+        try {
+            let official = getBestOfficialMap();
+            if (official) updateOriginalBaselinesFromMap(official);
+
+            let draft = null;
+            let raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                let parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.platforms)) draft = parsed;
+            }
+
+            let officialTs = (official && Number(official.approvedAt)) || 0;
+            let draftTs = (draft && Number(draft.savedAt)) || 0;
+
+            if (draft && draftTs >= officialTs) {
+                return applyMapPayload(draft, { freshOfficial: false });
+            }
+            if (official) {
+                return applyMapPayload(official, { freshOfficial: false });
+            }
+            return false;
         } catch (e) {
             console.warn('Error applying editor overrides:', e);
             return false;
@@ -662,38 +791,185 @@
     }
     window.applyEditorWorldOverrides = applyEditorWorldOverrides;
 
+    function buildOfficialMapPayload() {
+        let cfg = {};
+        if (window.STORY_CONFIG) {
+            WORLD_MARKERS.forEach(m => {
+                cfg[m.xKey] = window.STORY_CONFIG[m.xKey];
+                cfg[m.yKey] = window.STORY_CONFIG[m.yKey];
+            });
+        }
+        let author = (typeof currentUser !== 'undefined' && currentUser) ? String(currentUser) : 'РЫБа';
+        return {
+            version: '95.0',
+            mode: 'story',
+            approvedAt: Date.now(),
+            approvedBy: author,
+            platforms: getLivePlatforms().map(p => Object.assign({}, p)),
+            spikes: getLiveSpikes().map(s => Object.assign({}, s)),
+            transitions: getLiveTransitions().map(t => Object.assign({}, t)),
+            backgrounds: getLiveBackgrounds().map(b => Object.assign({}, b)),
+            pickups: getLivePickups().map(pk => Object.assign({}, pk, { collected: false })),
+            enemies: getLiveEnemies().map(en => {
+                let c = serializeEnemy(en);
+                c.x = c.spawnX !== undefined ? c.spawnX : c.x;
+                c.y = c.spawnY !== undefined ? c.spawnY : c.y;
+                c.hp = c.maxHp || c.hp || 3;
+                c.dead = false;
+                c.hitTimer = 0;
+                return c;
+            }),
+            config: cfg
+        };
+    }
+
+    async function approveCurrentMapToOfficial() {
+        if (!isOfficialMapApprover()) {
+            alert('⛔ Одобрять карту в оригинал могут только создатели игры (РЫБа / Ярослав).');
+            return;
+        }
+        if (ed.mode !== 'story') {
+            alert('ℹ️ Одобрение в оригинал работает для Сюжетного мира.');
+            return;
+        }
+        let countP = getLivePlatforms().length;
+        let countE = getLiveEnemies().length;
+        let countB = getLiveBackgrounds().length;
+        let countT = getLiveTransitions().length;
+        if (!confirm(`👑 Сделать текущую карту ОФИЦИАЛЬНЫМ ОРИГИНАЛОМ игры?\n\n• Платформ: ${countP}\n• Переходов/порталов: ${countT}\n• Фонов: ${countB}\n• Кастомных врагов: ${countE}\n\nВсе игроки сразу получат эту карту (предметы и враги будут готовы для нового прохождения)!`)) {
+            return;
+        }
+
+        let btn = document.getElementById('ed-btn-approve-official');
+        let origLabel = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Одобряем...'; }
+        setStatus('👑 Сохраняем карту в официальный оригинал...', '#facc15');
+
+        let payload = buildOfficialMapPayload();
+        let results = [];
+
+        // 1. Instantly make this the new Official Baseline locally (in-memory + cache + clear draft)
+        window.OFFICIAL_BAKED_MAP = payload;
+        updateOriginalBaselinesFromMap(payload);
+        try {
+            localStorage.setItem(OFFICIAL_CACHE_KEY, JSON.stringify(payload));
+            localStorage.removeItem(STORAGE_KEY);
+            results.push('✅ Локальный оригинал обновлён');
+        } catch (e) {
+            results.push('⚠️ Кэш браузера переполнен (' + e.message + ')');
+        }
+
+        // 2. Publish LIVE to Firebase so ALL players on GitHub Pages receive it immediately!
+        if (typeof FIREBASE_URL !== 'undefined' && FIREBASE_URL) {
+            try {
+                let fbRes = await fetch(`${FIREBASE_URL}/officialWorld/story.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (fbRes && fbRes.ok) {
+                    results.push('🌐 Опубликовано LIVE в Firebase — все игроки уже видят новую карту!');
+                } else {
+                    results.push('⚠️ Firebase ответил кодом ' + (fbRes ? fbRes.status : '?'));
+                }
+            } catch (e) {
+                results.push('⚠️ Нет связи с Firebase (оффлайн-режим)');
+            }
+        }
+
+        // 3. If running via local_server.js (play_local.bat), also auto-bake official_map.js right to disk!
+        let host = (location && location.hostname) || '';
+        if (host === 'localhost' || host === '127.0.0.1') {
+            try {
+                let locRes = await fetch('/api/approve-map', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (locRes && locRes.ok) {
+                    results.push('💾 Записано на диск в файл official_map.js (для GitHub)');
+                }
+            } catch (e) {}
+        }
+
+        if (btn) { btn.disabled = false; btn.innerHTML = origLabel || '👑 В оригинал'; }
+        setStatus('👑 Карта ОДОБРЕНА в официальный оригинал!', '#fde047');
+        renderEditor();
+        alert('👑 ГОТОВО! Карта одобрена в оригинал!\n\n' + results.join('\n'));
+    }
+    window.approveCurrentMapToOfficial = approveCurrentMapToOfficial;
+
+    // Background Live Sync: automatically pull latest approved Official Map from Firebase on startup!
+    (function syncOfficialMapFromFirebase() {
+        if (typeof FIREBASE_URL === 'undefined' || !FIREBASE_URL) return;
+        fetch(`${FIREBASE_URL}/officialWorld/story.json`)
+            .then(r => (r && r.ok) ? r.json() : null)
+            .then(remote => {
+                if (!remote || !Array.isArray(remote.platforms)) return;
+                let current = getBestOfficialMap();
+                let curTs = (current && Number(current.approvedAt)) || 0;
+                let remTs = Number(remote.approvedAt) || 0;
+                if (remTs <= curTs) return;
+
+                try { localStorage.setItem(OFFICIAL_CACHE_KEY, JSON.stringify(remote)); } catch (e) {}
+                updateOriginalBaselinesFromMap(remote);
+
+                // Apply live unless the user has a newer unpublished local draft in editor
+                let draftTs = 0;
+                try {
+                    let raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) draftTs = Number(JSON.parse(raw).savedAt) || 0;
+                } catch (e) {}
+                if (draftTs < remTs) {
+                    applyMapPayload(remote, { freshOfficial: false });
+                    if (ed.active) renderEditor();
+                }
+            })
+            .catch(() => {});
+    })();
+
     function resetWorldToOriginal() {
-        if (!confirm('Сбросить ВСЕ изменения текущей карты (платформы, шипы, переходы, фоны, ключи, враги) к оригиналу?')) return;
+        if (!confirm('Сбросить ВСЕ несохранённые правки и вернуться к последнему одобренному оригиналу карты?')) return;
         pushUndo();
         localStorage.removeItem(STORAGE_KEY);
-        if (window._ORIGINAL_STORY_CONFIG && window.STORY_CONFIG) {
-            Object.assign(window.STORY_CONFIG, window._ORIGINAL_STORY_CONFIG);
-        }
-        if (window._ORIGINAL_STORY_SPIKES && window.STORY_SPIKES) {
-            window.STORY_SPIKES.length = 0;
-            window._ORIGINAL_STORY_SPIKES.forEach(s => window.STORY_SPIKES.push(Object.assign({}, s)));
-        }
-        if (window._ORIGINAL_STORY_TRANSITIONS) {
-            window.STORY_TRANSITIONS.length = 0;
-            window._ORIGINAL_STORY_TRANSITIONS.forEach(t => window.STORY_TRANSITIONS.push(Object.assign({}, t)));
-        }
-        let liveB = getLiveBackgrounds();
-        liveB.length = 0;
-        if (Array.isArray(window._ORIGINAL_STORY_BACKGROUNDS)) {
-            window._ORIGINAL_STORY_BACKGROUNDS.forEach(b => liveB.push(Object.assign({}, b)));
-        }
-        let livePk = getLivePickups();
-        livePk.length = 0;
-        if (Array.isArray(window._ORIGINAL_STORY_PICKUPS)) {
-            window._ORIGINAL_STORY_PICKUPS.forEach(pk => livePk.push(Object.assign({}, pk)));
-        }
-        getLiveEnemies().length = 0;
-        if (typeof window.setupStoryPlatforms === 'function') {
-            window.setupStoryPlatforms();
+        let official = getBestOfficialMap();
+        if (official) {
+            updateOriginalBaselinesFromMap(official);
+            applyMapPayload(official, { freshOfficial: true });
+        } else {
+            if (window._ORIGINAL_STORY_CONFIG && window.STORY_CONFIG) {
+                Object.assign(window.STORY_CONFIG, window._ORIGINAL_STORY_CONFIG);
+            }
+            if (window._ORIGINAL_STORY_SPIKES && window.STORY_SPIKES) {
+                window.STORY_SPIKES.length = 0;
+                window._ORIGINAL_STORY_SPIKES.forEach(s => window.STORY_SPIKES.push(Object.assign({}, s)));
+            }
+            if (window._ORIGINAL_STORY_TRANSITIONS) {
+                window.STORY_TRANSITIONS.length = 0;
+                window._ORIGINAL_STORY_TRANSITIONS.forEach(t => window.STORY_TRANSITIONS.push(Object.assign({}, t)));
+            }
+            let liveB = getLiveBackgrounds();
+            liveB.length = 0;
+            if (Array.isArray(window._ORIGINAL_STORY_BACKGROUNDS)) {
+                window._ORIGINAL_STORY_BACKGROUNDS.forEach(b => liveB.push(Object.assign({}, b)));
+            }
+            let livePk = getLivePickups();
+            livePk.length = 0;
+            if (Array.isArray(window._ORIGINAL_STORY_PICKUPS)) {
+                window._ORIGINAL_STORY_PICKUPS.forEach(pk => livePk.push(Object.assign({}, pk)));
+            }
+            let liveEn = getLiveEnemies();
+            liveEn.length = 0;
+            if (Array.isArray(window._ORIGINAL_STORY_ENEMIES)) {
+                window._ORIGINAL_STORY_ENEMIES.forEach(en => liveEn.push(Object.assign({ projectiles: [] }, en)));
+            }
+            if (typeof window.setupStoryPlatforms === 'function') {
+                window.setupStoryPlatforms();
+            }
         }
         ed.selectedItems = [];
         updateInspectorUI();
-        setStatus('🔄 Карта сброшена к оригиналу', '#facc15');
+        setStatus('🔄 Карта сброшена к последнему одобренному оригиналу', '#facc15');
         renderEditor();
     }
 
@@ -998,7 +1274,7 @@
             <!-- TOP TOOLBAR -->
             <div style="background: #0f172a; border-bottom: 2px solid #38bdf8; padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 15px; font-weight: 900; color: #38bdf8; letter-spacing: 0.5px;">🛠 РЕДАКТОР КАРТЫ [v92.1]</span>
+                    <span style="font-size: 15px; font-weight: 900; color: #38bdf8; letter-spacing: 0.5px;">🛠 РЕДАКТОР КАРТЫ [v95.0]</span>
                     <span id="ed-mode-badge" style="font-size: 11px; font-weight: 800; background: #1e3a8a; color: #bae6fd; padding: 3px 8px; border-radius: 5px;">СЮЖЕТНЫЙ МИР</span>
                     <span id="ed-status" style="font-size: 11.5px; color: #94a3b8;">Готов</span>
                 </div>
@@ -1021,6 +1297,7 @@
 
                     <button id="ed-btn-reset" class="ed-ctrl-btn" style="border-color: #ef4444; color: #fca5a5;" title="Сбросить все правки к оригиналу">🔄 Сброс</button>
                     <button id="ed-btn-export" class="ed-ctrl-btn" style="border-color: #a855f7; color: #d8b4fe;" title="Экспорт изменений и заметка для ИИ">📋 Экспорт</button>
+                    <button id="ed-btn-approve-official" class="ed-ctrl-btn" style="background: linear-gradient(135deg, #ca8a04, #eab308); border-color: #fde047; color: #0f172a; font-weight: 900; padding: 6px 12px; box-shadow: 0 0 12px rgba(250,204,21,0.35);" title="Моментально сделать текущую карту ОФИЦИАЛЬНЫМ ОРИГИНАЛОМ для всех игроков!">👑 В оригинал</button>
                     <button id="ed-btn-test" class="ed-ctrl-btn" style="background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: 800; padding: 6px 14px;" title="Закрыть редактор и сразу играть! (F5)">▶ ИГРАТЬ [F5]</button>
                     <button id="ed-btn-close" class="ed-ctrl-btn" style="border-color: #64748b; color: #cbd5e1;" title="Закрыть редактор (Esc)">✕</button>
                 </div>
@@ -1069,15 +1346,15 @@
                         <div style="margin-top: 6px; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px;">
                             <label style="font-size: 10.5px; color: #94a3b8;">Шаблон врага для постановки:</label>
                             <select id="ed-enemy-tpl-select" style="width: 100%; background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 4px; padding: 4px; font-size: 11px;"></select>
-                            <button id="ed-btn-enemy-creator" class="ed-ctrl-btn" style="background: #14532d; border-color: #4ade80; color: #bbf7d0; font-weight: 800; font-size: 11px; padding: 6px;">🧬 Создать своего врага</button>
+                            <button id="ed-btn-enemy-creator" class="ed-ctrl-btn" style="background: linear-gradient(135deg, #14532d, #166534); border-color: #4ade80; color: #bbf7d0; font-weight: 800; font-size: 11px; padding: 7px;">🎨 Нарисовать / Создать врага</button>
                         </div>
                     </div>
 
                     <div style="margin-top: auto; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 7px; font-size: 10.5px; color: #cbd5e1; line-height: 1.45;">
                         <b>Подсказки:</b><br>
-                        • <b>🔑 / ❤️ / 🎭 / 👾</b> — кликни по карте чтобы поставить.<br>
-                        • <b>🖼️ Фон</b> — растяни прямоугольник, настрой узор и атмосферу справа.<br>
-                        • <b>👻 Без эффектов</b> — портал работает без искр и свечения.
+                        • <b>🎨 Враги</b> — рисуй кистью, заливкой и симметрией прямо в студии!<br>
+                        • <b>👑 В оригинал</b> — мгновенно публикует карту для всех игроков.<br>
+                        • <b>🖼️ Фон</b> — растяни прямоугольник, настрой узор и атмосферу справа.
                     </div>
                 </div>
 
@@ -1099,58 +1376,122 @@
                 </div>
             </div>
 
-            <!-- ENEMY CREATOR MODAL -->
-            <div id="ed-modal-enemy-creator" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100001; align-items: center; justify-content: center; padding: 16px;">
-                <div style="background: #0f172a; border: 2px solid #4ade80; border-radius: 12px; max-width: 540px; width: 100%; padding: 18px; box-shadow: 0 0 35px rgba(74,222,128,0.35); display: flex; flex-direction: column; gap: 10px; max-height: 92vh; overflow-y: auto;">
+            <!-- ENEMY CREATOR & SPRITE PAINTER STUDIO MODAL -->
+            <div id="ed-modal-enemy-creator" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 100001; align-items: center; justify-content: center; padding: 14px;">
+                <div style="background: #0f172a; border: 2px solid #4ade80; border-radius: 14px; max-width: 820px; width: 100%; padding: 16px; box-shadow: 0 0 40px rgba(74,222,128,0.32); display: flex; flex-direction: column; gap: 10px; max-height: 94vh; overflow-y: auto;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 15px; font-weight: 900; color: #4ade80;">🧬 КОНСТРУКТОР ВРАГОВ</span>
+                        <span id="ec-modal-title" style="font-size: 15px; font-weight: 900; color: #4ade80;">🎨 СТУДИЯ РИСОВАНИЯ И СОЗДАНИЯ ВРАГОВ</span>
                         <button class="ed-ctrl-btn" onclick="document.getElementById('ed-modal-enemy-creator').style.display='none'">✕</button>
                     </div>
-                    <div style="display: flex; gap: 12px; align-items: center; background: #070c17; border: 1px solid #1e293b; border-radius: 8px; padding: 10px;">
-                        <canvas id="ed-enemy-preview-canvas" width="110" height="86" style="background: #040711; border: 1px solid #334155; border-radius: 6px; aspect-ratio: auto !important; flex-shrink: 0;"></canvas>
-                        <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
-                            <label style="font-size: 11px; color: #94a3b8;">Название врага:
-                                <input id="ec-name" type="text" value="Новый Монстр" style="width: 100%; background: #1e293b; border: 1px solid #475569; color: #fff; padding: 5px 8px; border-radius: 5px; box-sizing: border-box; margin-top: 2px;">
-                            </label>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                                <label style="font-size: 11px; color: #94a3b8;">Форма / Вид:
-                                    <select id="ec-shape" style="width: 100%; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 4px; padding: 4px; margin-top: 2px;">
-                                        <option value="crawler">🐛 Ползун</option>
-                                        <option value="fly">🦋 Летающая мошка</option>
-                                        <option value="slime">🟣 Слизень / Плевун</option>
-                                        <option value="demon">🦇 Крылатый демон</option>
-                                        <option value="knight">⚔️ Рогатый рыцарь</option>
-                                        <option value="orb">🔮 Сфера Бездны</option>
-                                    </select>
+
+                    <div style="display: grid; grid-template-columns: 310px 1fr; gap: 14px; align-items: start;">
+                        <!-- LEFT: INTERACTIVE 64x64 SPRITE PAINTER -->
+                        <div style="background: #070c17; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                                <div style="display: flex; gap: 4px;">
+                                    <button id="ec-frame-1" class="ed-ctrl-btn" style="padding: 3px 8px; font-size: 11px; background: #14532d; border-color: #4ade80; color: #fff; font-weight: 800;">Кадр 1</button>
+                                    <button id="ec-frame-2" class="ed-ctrl-btn" style="padding: 3px 8px; font-size: 11px;">Кадр 2 (Аним.)</button>
+                                </div>
+                                <button id="ec-copy-f1-f2" class="ed-ctrl-btn" style="padding: 3px 7px; font-size: 10.5px;" title="Скопировать Кадр 1 в Кадр 2 для лёгкой анимации">📋 1→2</button>
+                            </div>
+
+                            <div style="position: relative; width: 256px; height: 256px; margin: 0 auto; border-radius: 8px; overflow: hidden; border: 2px solid #334155; background-image: linear-gradient(45deg, #111827 25%, transparent 25%), linear-gradient(-45deg, #111827 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #111827 75%), linear-gradient(-45deg, transparent 75%, #111827 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; background-color: #0b1120;">
+                                <canvas id="ec-paint-canvas" width="64" height="64" style="width: 256px; height: 256px; display: block; image-rendering: pixelated; cursor: crosshair; touch-action: none; aspect-ratio: auto !important;"></canvas>
+                                <div id="ec-sym-guide" style="display: none; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(56, 189, 248, 0.65); pointer-events: none;"></div>
+                            </div>
+
+                            <!-- Painter Tools -->
+                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;">
+                                <button id="ec-tool-brush" class="ed-ctrl-btn" style="padding: 5px 4px; font-size: 11px; background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: 700;">🖌️ Кисть</button>
+                                <button id="ec-tool-eraser" class="ed-ctrl-btn" style="padding: 5px 4px; font-size: 11px;">🧽 Ластик</button>
+                                <button id="ec-tool-fill" class="ed-ctrl-btn" style="padding: 5px 4px; font-size: 11px;">🪣 Залив</button>
+                                <button id="ec-tool-pick" class="ed-ctrl-btn" style="padding: 5px 4px; font-size: 11px;">💉 Цвет</button>
+                            </div>
+
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: #cbd5e1;">
+                                <label style="display: flex; align-items: center; gap: 5px; flex: 1;">
+                                    Размер: <input id="ec-brush-size" type="range" min="1" max="10" value="3" style="width: 78px;">
+                                    <span id="ec-brush-size-val" style="font-weight: 800; color: #38bdf8; width: 16px;">3</span>
                                 </label>
-                                <label style="font-size: 11px; color: #94a3b8;">Поведение (ИИ):
-                                    <select id="ec-ai" style="width: 100%; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 4px; padding: 4px; margin-top: 2px;">
-                                        <option value="patrol">🚶 Патруль по земле</option>
-                                        <option value="flyer">🕊️ Летает (для пого)</option>
-                                        <option value="shooter">🧪 Стреляет в героя</option>
-                                        <option value="chaser">🔥 Преследует героя</option>
-                                        <option value="jumper">🦘 Прыгает на героя</option>
-                                    </select>
+                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; background: #1e293b; padding: 3px 7px; border-radius: 5px; border: 1px solid #334155;">
+                                    <input id="ec-sym-x" type="checkbox"> 🪞 Симметрия
+                                </label>
+                            </div>
+
+                            <!-- Quick Silksong Color Palette + Picker -->
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <input id="ec-paint-color" type="color" value="#f8fafc" style="width: 34px; height: 28px; border: 1px solid #475569; border-radius: 5px; background: transparent; cursor: pointer; flex-shrink: 0;" title="Выбрать любой цвет">
+                                <div id="ec-swatches" style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; flex: 1;"></div>
+                            </div>
+
+                            <!-- Painter Actions -->
+                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;">
+                                <button id="ec-paint-undo" class="ed-ctrl-btn" style="padding: 4px; font-size: 10.5px;" title="Отменить штрих">↩️ Отмена</button>
+                                <button id="ec-paint-flip" class="ed-ctrl-btn" style="padding: 4px; font-size: 10.5px;" title="Отразить по горизонтали">↔️ Отраз.</button>
+                                <button id="ec-paint-clear" class="ed-ctrl-btn" style="padding: 4px; font-size: 10.5px; border-color: #ef4444; color: #fca5a5;" title="Очистить текущий кадр">🗑️ Очист.</button>
+                                <label class="ed-ctrl-btn" style="padding: 4px; font-size: 10.5px; text-align: center; cursor: pointer; display: block;" title="Загрузить PNG картинку в холст">
+                                    📁 PNG<input id="ec-paint-upload" type="file" accept="image/*" style="display: none;">
                                 </label>
                             </div>
                         </div>
-                    </div>
-                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 11px;">
-                        <label>❤️ ХП <input id="ec-hp" type="number" value="4" min="1" max="100" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
-                        <label>⚔️ Урон <input id="ec-dmg" type="number" value="1" min="0.5" max="5" step="0.5" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
-                        <label>⚡ Скорость <input id="ec-spd" type="number" value="1.8" min="0.2" max="8" step="0.2" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
-                        <label>↔️ Ширина <input id="ec-w" type="number" value="36" min="18" max="120" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
-                        <label>↕️ Высота <input id="ec-h" type="number" value="30" min="18" max="120" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
-                        <label>📏 Радиус <input id="ec-range" type="number" value="180" min="40" max="900" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
-                    </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 8px 10px; border-radius: 6px; font-size: 11.5px; gap: 10px; flex-wrap: wrap;">
-                        <label style="display:flex; align-items:center; gap:5px;">Цвет тела: <input id="ec-color" type="color" value="#1e1b4b" style="width:30px; height:22px; border:none; background:transparent;"></label>
-                        <label style="display:flex; align-items:center; gap:5px;">Свечение/Глаза: <input id="ec-glow" type="color" value="#f43f5e" style="width:30px; height:22px; border:none; background:transparent;"></label>
-                        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input id="ec-pogo" type="checkbox" checked> Можно делать пого</label>
-                    </div>
-                    <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px;">
-                        <button id="ec-btn-save-place" class="ed-ctrl-btn" style="background: #15803d; border-color: #4ade80; color: #fff; font-weight: 800; padding: 8px 16px;">✅ Сохранить и выбрать для карты</button>
-                        <button class="ed-ctrl-btn" onclick="document.getElementById('ed-modal-enemy-creator').style.display='none'">Отмена</button>
+
+                        <!-- RIGHT: LIVE PREVIEW & ENEMY STATS -->
+                        <div style="display: flex; flex-direction: column; gap: 9px;">
+                            <div style="display: flex; gap: 10px; align-items: center; background: #070c17; border: 1px solid #1e293b; border-radius: 8px; padding: 10px;">
+                                <canvas id="ed-enemy-preview-canvas" width="110" height="86" style="background: #040711; border: 1px solid #334155; border-radius: 6px; aspect-ratio: auto !important; flex-shrink: 0;"></canvas>
+                                <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+                                    <label style="font-size: 11px; color: #94a3b8;">Название врага:
+                                        <input id="ec-name" type="text" value="Новый Монстр" style="width: 100%; background: #1e293b; border: 1px solid #475569; color: #fff; padding: 5px 8px; border-radius: 5px; box-sizing: border-box; margin-top: 2px;">
+                                    </label>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                        <label style="font-size: 11px; color: #94a3b8;">Форма / Вид:
+                                            <select id="ec-shape" style="width: 100%; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 4px; padding: 4px; margin-top: 2px;">
+                                                <option value="custom">🎨 Свой рисунок!</option>
+                                                <option value="crawler">🐛 Ползун</option>
+                                                <option value="fly">🦋 Летающая мошка</option>
+                                                <option value="slime">🟣 Слизень / Плевун</option>
+                                                <option value="demon">🦇 Крылатый демон</option>
+                                                <option value="knight">⚔️ Рогатый рыцарь</option>
+                                                <option value="orb">🔮 Сфера Бездны</option>
+                                            </select>
+                                        </label>
+                                        <label style="font-size: 11px; color: #94a3b8;">Поведение (ИИ):
+                                            <select id="ec-ai" style="width: 100%; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 4px; padding: 4px; margin-top: 2px;">
+                                                <option value="patrol">🚶 Патруль по земле</option>
+                                                <option value="flyer">🕊️ Летает (для пого)</option>
+                                                <option value="shooter">🧪 Стреляет в героя</option>
+                                                <option value="chaser">🔥 Преследует героя</option>
+                                                <option value="jumper">🦘 Прыгает на героя</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 11px;">
+                                <label>❤️ ХП <input id="ec-hp" type="number" value="4" min="1" max="200" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                                <label>⚔️ Урон <input id="ec-dmg" type="number" value="1" min="0.5" max="10" step="0.5" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                                <label>⚡ Скорость <input id="ec-spd" type="number" value="1.8" min="0.2" max="8" step="0.2" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                                <label>↔️ Ширина <input id="ec-w" type="number" value="44" min="18" max="180" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                                <label>↕️ Высота <input id="ec-h" type="number" value="44" min="18" max="180" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                                <label>📏 Радиус <input id="ec-range" type="number" value="180" min="40" max="900" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                            </div>
+
+                            <div style="display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 8px 10px; border-radius: 6px; font-size: 11.5px; gap: 10px; flex-wrap: wrap;">
+                                <label style="display:flex; align-items:center; gap:5px;">Цвет тела: <input id="ec-color" type="color" value="#1e1b4b" style="width:30px; height:22px; border:none; background:transparent;"></label>
+                                <label style="display:flex; align-items:center; gap:5px;">Аура/Свет: <input id="ec-glow" type="color" value="#4ade80" style="width:30px; height:22px; border:none; background:transparent;"></label>
+                                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input id="ec-pogo" type="checkbox" checked> Можно пого</label>
+                            </div>
+
+                            <div style="font-size: 11px; color: #94a3b8; background: #070c17; border: 1px solid #1e293b; border-radius: 6px; padding: 8px; line-height: 1.45;">
+                                💡 <b>Совет:</b> Рисуй врага смотрящим <b>вправо</b> — в игре он сам будет разворачиваться влево/вправо, вспыхивать белым при ударе мечом и анимироваться, если нарисуешь <b>Кадр 2</b>!
+                            </div>
+
+                            <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: auto;">
+                                <button id="ec-btn-save-place" class="ed-ctrl-btn" style="background: #15803d; border-color: #4ade80; color: #fff; font-weight: 800; padding: 9px 16px;">✅ Сохранить и поставить на карту</button>
+                                <button class="ed-ctrl-btn" onclick="document.getElementById('ed-modal-enemy-creator').style.display='none'">Отмена</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2051,6 +2392,7 @@
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
                     <label style="font-size:10.5px;">Форма:
                         <select id="en-shape" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:4px; font-size:11px;">
+                            <option value="custom"  ${en.shape === 'custom'  ? 'selected' : ''}>🎨 Свой рисунок</option>
                             <option value="crawler" ${en.shape === 'crawler' ? 'selected' : ''}>🐛 Ползун</option>
                             <option value="fly"     ${en.shape === 'fly'     ? 'selected' : ''}>🦋 Мошка</option>
                             <option value="slime"   ${en.shape === 'slime'   ? 'selected' : ''}>🟣 Слизень</option>
@@ -2069,6 +2411,7 @@
                         </select>
                     </label>
                 </div>
+                <button id="en-open-painter" class="ed-ctrl-btn" style="width:100%; margin-bottom:8px; background:linear-gradient(135deg,#0284c7,#0369a1); border-color:#38bdf8; color:#fff; font-weight:800;">🎨 ${en.customSprite ? 'Редактировать рисунок врага' : 'Нарисовать свой спрайт врага'}</button>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
                     <label style="font-size:10.5px;">X <input id="ins-x" type="number" value="${Math.round(en.x)}" class="ed-num-inp"></label>
                     <label style="font-size:10.5px;">Y <input id="ins-y" type="number" value="${Math.round(en.y)}" class="ed-num-inp"></label>
@@ -2096,6 +2439,11 @@
             document.getElementById('en-name').onchange = e => { pushUndo(); en.name = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('en-shape').onchange = e => { pushUndo(); en.shape = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('en-ai').onchange = e => { pushUndo(); en.ai = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('en-open-painter').onclick = () => {
+                if (typeof window._openEnemyPainterStudio === 'function') {
+                    window._openEnemyPainterStudio(en);
+                }
+            };
             bindNumberInput('ins-x', v => { pushUndo(); en.x = v; en.spawnX = v; saveWorldOverrides(); renderEditor(); });
             bindNumberInput('ins-y', v => { pushUndo(); en.y = v; en.spawnY = v; saveWorldOverrides(); renderEditor(); });
             bindNumberInput('ins-w', v => { pushUndo(); en.w = Math.max(18, v); saveWorldOverrides(); renderEditor(); });
@@ -2114,7 +2462,9 @@
                         name: en.name || 'Мой враг',
                         ai: en.ai, shape: en.shape, hp: en.maxHp, dmg: en.dmg,
                         speed: en.speed, w: en.w, h: en.h, patrolRange: en.patrolRange,
-                        color: en.color, glowColor: en.glowColor, pogoable: en.pogoable
+                        color: en.color, glowColor: en.glowColor, pogoable: en.pogoable,
+                        customSprite: en.customSprite || null,
+                        customSprite2: en.customSprite2 || null
                     });
                     ed.selectedEnemyTplId = saved.tplId;
                     refreshEnemyTemplateSelect();
@@ -2282,6 +2632,8 @@
         document.getElementById('ed-btn-zoom-out').onclick = () => changeZoom(1 / 1.2);
         document.getElementById('ed-btn-reset').onclick = resetWorldToOriginal;
         document.getElementById('ed-btn-export').onclick = openExportModal;
+        let approveBtn = document.getElementById('ed-btn-approve-official');
+        if (approveBtn) approveBtn.onclick = approveCurrentMapToOfficial;
         document.getElementById('ed-btn-test').onclick = launchLivePlaytest;
         document.getElementById('ed-btn-close').onclick = closeMapEditor;
         document.getElementById('ed-btn-focus-hero').onclick = focusOnHero;
@@ -2298,51 +2650,550 @@
             };
         }
 
-        // Enemy Creator Modal Live Preview & Save
+        // =====================================================================
+        // INTERACTIVE 64x64 ENEMY SPRITE PAINTER & CREATOR STUDIO (v95.0)
+        // =====================================================================
+        const paintCv = document.getElementById('ec-paint-canvas');
+        const paintCtx = paintCv ? paintCv.getContext('2d', { willReadFrequently: true }) : null;
+        const painter = {
+            tool: 'brush', // 'brush' | 'eraser' | 'fill' | 'pick'
+            color: '#f8fafc',
+            size: 3,
+            symX: false,
+            activeFrame: 0, // 0 or 1
+            frames: [null, null], // ImageData snapshots for Frame 1 & Frame 2
+            undoStacks: [[], []],
+            drawing: false,
+            lastX: -1,
+            lastY: -1,
+            editingEnemy: null, // if non-null, saving updates this existing placed enemy!
+            previewTimer: null
+        };
+
+        const SILKSONG_SWATCHES = [
+            '#f8fafc', '#cbd5e1', '#64748b', '#0f172a',
+            '#020617', '#ef4444', '#f97316', '#facc15',
+            '#4ade80', '#15803d', '#22d3ee', '#3b82f6',
+            '#a855f7', '#ec4899', '#78350f', '#fde68a'
+        ];
+
+        function isCanvasEmpty(cvEl) {
+            if (!cvEl) return true;
+            let c = cvEl.getContext('2d', { willReadFrequently: true });
+            let d = c.getImageData(0, 0, cvEl.width, cvEl.height).data;
+            for (let i = 3; i < d.length; i += 4) {
+                if (d[i] > 5) return false;
+            }
+            return true;
+        }
+
+        function exportFrameDataUrl(frameIdx) {
+            if (!paintCv || !paintCtx) return null;
+            // Save currently visible frame first
+            painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+            let imgData = painter.frames[frameIdx];
+            if (!imgData) return null;
+            let hasPixels = false;
+            for (let i = 3; i < imgData.data.length; i += 4) {
+                if (imgData.data[i] > 5) { hasPixels = true; break; }
+            }
+            if (!hasPixels) return null;
+            let tmp = document.createElement('canvas');
+            tmp.width = 64; tmp.height = 64;
+            tmp.getContext('2d').putImageData(imgData, 0, 0);
+            return tmp.toDataURL('image/png');
+        }
+
+        function loadDataUrlIntoFrame(frameIdx, dataUrl, cb) {
+            if (!dataUrl) {
+                painter.frames[frameIdx] = paintCtx ? paintCtx.createImageData(64, 64) : null;
+                if (frameIdx === painter.activeFrame && paintCtx) paintCtx.clearRect(0, 0, 64, 64);
+                if (cb) cb();
+                return;
+            }
+            let img = new Image();
+            img.onload = () => {
+                let tmp = document.createElement('canvas');
+                tmp.width = 64; tmp.height = 64;
+                let tc = tmp.getContext('2d', { willReadFrequently: true });
+                tc.imageSmoothingEnabled = false;
+                tc.clearRect(0, 0, 64, 64);
+                tc.drawImage(img, 0, 0, 64, 64);
+                painter.frames[frameIdx] = tc.getImageData(0, 0, 64, 64);
+                if (frameIdx === painter.activeFrame && paintCtx) {
+                    paintCtx.putImageData(painter.frames[frameIdx], 0, 0);
+                }
+                if (cb) cb();
+            };
+            img.src = dataUrl;
+        }
+
+        function pushPaintUndo() {
+            if (!paintCtx) return;
+            let stack = painter.undoStacks[painter.activeFrame];
+            stack.push(paintCtx.getImageData(0, 0, 64, 64));
+            if (stack.length > 22) stack.shift();
+        }
+
+        function hexToRgbArr(hex) {
+            let h = (hex || '#ffffff').replace('#', '');
+            if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+            let n = parseInt(h, 16) || 0;
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+
+        function rgbToHex(r, g, b) {
+            return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+        }
+
+        function paintDotAt(x, y) {
+            if (!paintCtx) return;
+            let r = painter.size;
+            let half = Math.floor(r / 2);
+            const applyAt = (px, py) => {
+                if (painter.tool === 'eraser') {
+                    paintCtx.clearRect(px - half, py - half, r, r);
+                } else {
+                    paintCtx.fillStyle = painter.color;
+                    if (r <= 2) {
+                        paintCtx.fillRect(px - half, py - half, r, r);
+                    } else {
+                        paintCtx.beginPath();
+                        paintCtx.arc(px + 0.5, py + 0.5, r * 0.5, 0, Math.PI * 2);
+                        paintCtx.fill();
+                    }
+                }
+            };
+            applyAt(x, y);
+            if (painter.symX) applyAt(63 - x, y);
+        }
+
+        function paintLine(x0, y0, x1, y1) {
+            let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+            let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+            let err = dx - dy;
+            while (true) {
+                paintDotAt(x0, y0);
+                if (x0 === x1 && y0 === y1) break;
+                let e2 = 2 * err;
+                if (e2 > -dy) { err -= dy; x0 += sx; }
+                if (e2 < dx)  { err += dx; y0 += sy; }
+            }
+        }
+
+        function paintFloodFill(sx, sy) {
+            if (!paintCtx || sx < 0 || sx >= 64 || sy < 0 || sy >= 64) return;
+            let img = paintCtx.getImageData(0, 0, 64, 64);
+            let d = img.data;
+            let startIdx = (sy * 64 + sx) * 4;
+            let sr = d[startIdx], sg = d[startIdx + 1], sb = d[startIdx + 2], sa = d[startIdx + 3];
+            let [fr, fg, fb] = hexToRgbArr(painter.color);
+            let fa = 255;
+            if (sr === fr && sg === fg && sb === fb && sa === fa) return;
+
+            let stack = [[sx, sy]];
+            let visited = new Uint8Array(64 * 64);
+            while (stack.length > 0) {
+                let [cx, cy] = stack.pop();
+                if (cx < 0 || cx >= 64 || cy < 0 || cy >= 64) continue;
+                let pos = cy * 64 + cx;
+                if (visited[pos]) continue;
+                let idx = pos * 4;
+                if (Math.abs(d[idx] - sr) > 18 || Math.abs(d[idx + 1] - sg) > 18 || Math.abs(d[idx + 2] - sb) > 18 || Math.abs(d[idx + 3] - sa) > 18) continue;
+                visited[pos] = 1;
+                d[idx] = fr; d[idx + 1] = fg; d[idx + 2] = fb; d[idx + 3] = fa;
+                stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+            }
+            paintCtx.putImageData(img, 0, 0);
+        }
+
+        function updatePainterToolButtons() {
+            const tools = {
+                brush: 'ec-tool-brush',
+                eraser: 'ec-tool-eraser',
+                fill: 'ec-tool-fill',
+                pick: 'ec-tool-pick'
+            };
+            Object.keys(tools).forEach(k => {
+                let b = document.getElementById(tools[k]);
+                if (!b) return;
+                let active = (painter.tool === k);
+                b.style.background = active ? '#0284c7' : '';
+                b.style.borderColor = active ? '#38bdf8' : '';
+                b.style.color = active ? '#fff' : '';
+                b.style.fontWeight = active ? '800' : '';
+            });
+        }
+
+        function switchPainterFrame(nextIdx) {
+            if (!paintCtx) return;
+            painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+            painter.activeFrame = nextIdx;
+            if (painter.frames[nextIdx]) {
+                paintCtx.putImageData(painter.frames[nextIdx], 0, 0);
+            } else {
+                paintCtx.clearRect(0, 0, 64, 64);
+                painter.frames[nextIdx] = paintCtx.getImageData(0, 0, 64, 64);
+            }
+            let b1 = document.getElementById('ec-frame-1');
+            let b2 = document.getElementById('ec-frame-2');
+            if (b1) {
+                b1.style.background = nextIdx === 0 ? '#14532d' : '';
+                b1.style.borderColor = nextIdx === 0 ? '#4ade80' : '';
+                b1.style.color = nextIdx === 0 ? '#fff' : '';
+            }
+            if (b2) {
+                b2.style.background = nextIdx === 1 ? '#14532d' : '';
+                b2.style.borderColor = nextIdx === 1 ? '#4ade80' : '';
+                b2.style.color = nextIdx === 1 ? '#fff' : '';
+            }
+        }
+
+        // Populate quick color swatches
+        let swatchWrap = document.getElementById('ec-swatches');
+        if (swatchWrap) {
+            swatchWrap.innerHTML = '';
+            SILKSONG_SWATCHES.forEach(col => {
+                let sw = document.createElement('button');
+                sw.type = 'button';
+                sw.style.cssText = `width: 100%; height: 14px; border-radius: 3px; border: 1px solid #475569; background: ${col}; cursor: pointer; padding: 0;`;
+                sw.title = col;
+                sw.onclick = () => {
+                    painter.color = col;
+                    let colInp = document.getElementById('ec-paint-color');
+                    if (colInp) colInp.value = col;
+                    if (painter.tool === 'eraser' || painter.tool === 'pick') {
+                        painter.tool = 'brush';
+                        updatePainterToolButtons();
+                    }
+                };
+                swatchWrap.appendChild(sw);
+            });
+        }
+
+        let paintColorInp = document.getElementById('ec-paint-color');
+        if (paintColorInp) {
+            paintColorInp.oninput = e => {
+                painter.color = e.target.value;
+                if (painter.tool === 'eraser' || painter.tool === 'pick') {
+                    painter.tool = 'brush';
+                    updatePainterToolButtons();
+                }
+            };
+        }
+        let brushSizeInp = document.getElementById('ec-brush-size');
+        if (brushSizeInp) {
+            brushSizeInp.oninput = e => {
+                painter.size = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 3));
+                let v = document.getElementById('ec-brush-size-val');
+                if (v) v.textContent = painter.size;
+            };
+        }
+        let symXInp = document.getElementById('ec-sym-x');
+        if (symXInp) {
+            symXInp.onchange = e => {
+                painter.symX = !!e.target.checked;
+                let g = document.getElementById('ec-sym-guide');
+                if (g) g.style.display = painter.symX ? 'block' : 'none';
+            };
+        }
+
+        const bindPaintTool = (id, t) => {
+            let b = document.getElementById(id);
+            if (b) b.onclick = () => { painter.tool = t; updatePainterToolButtons(); };
+        };
+        bindPaintTool('ec-tool-brush', 'brush');
+        bindPaintTool('ec-tool-eraser', 'eraser');
+        bindPaintTool('ec-tool-fill', 'fill');
+        bindPaintTool('ec-tool-pick', 'pick');
+
+        let f1Btn = document.getElementById('ec-frame-1');
+        let f2Btn = document.getElementById('ec-frame-2');
+        let cp12Btn = document.getElementById('ec-copy-f1-f2');
+        if (f1Btn) f1Btn.onclick = () => switchPainterFrame(0);
+        if (f2Btn) f2Btn.onclick = () => switchPainterFrame(1);
+        if (cp12Btn) cp12Btn.onclick = () => {
+            if (!paintCtx) return;
+            painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+            let src = painter.frames[0];
+            if (src) {
+                painter.frames[1] = new ImageData(new Uint8ClampedArray(src.data), 64, 64);
+                switchPainterFrame(1);
+                renderEnemyCreatorPreview();
+            }
+        };
+
+        let pUndoBtn = document.getElementById('ec-paint-undo');
+        if (pUndoBtn) pUndoBtn.onclick = () => {
+            if (!paintCtx) return;
+            let st = painter.undoStacks[painter.activeFrame];
+            if (st.length > 0) {
+                let prev = st.pop();
+                paintCtx.putImageData(prev, 0, 0);
+                painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+                renderEnemyCreatorPreview();
+            }
+        };
+        let pFlipBtn = document.getElementById('ec-paint-flip');
+        if (pFlipBtn) pFlipBtn.onclick = () => {
+            if (!paintCtx) return;
+            pushPaintUndo();
+            let tmp = document.createElement('canvas');
+            tmp.width = 64; tmp.height = 64;
+            tmp.getContext('2d').drawImage(paintCv, 0, 0);
+            paintCtx.clearRect(0, 0, 64, 64);
+            paintCtx.save();
+            paintCtx.translate(64, 0);
+            paintCtx.scale(-1, 1);
+            paintCtx.drawImage(tmp, 0, 0);
+            paintCtx.restore();
+            painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+            renderEnemyCreatorPreview();
+        };
+        let pClearBtn = document.getElementById('ec-paint-clear');
+        if (pClearBtn) pClearBtn.onclick = () => {
+            if (!paintCtx) return;
+            pushPaintUndo();
+            paintCtx.clearRect(0, 0, 64, 64);
+            painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+            renderEnemyCreatorPreview();
+        };
+        let pUploadInp = document.getElementById('ec-paint-upload');
+        if (pUploadInp) pUploadInp.onchange = e => {
+            let file = e.target.files && e.target.files[0];
+            if (!file || !paintCtx) return;
+            let reader = new FileReader();
+            reader.onload = ev => {
+                pushPaintUndo();
+                loadDataUrlIntoFrame(painter.activeFrame, ev.target.result, () => {
+                    let sh = document.getElementById('ec-shape');
+                    if (sh) sh.value = 'custom';
+                    renderEnemyCreatorPreview();
+                });
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        };
+
+        // Pointer events on 64x64 sprite painter canvas
+        if (paintCv && paintCtx) {
+            const getPaintCoords = (e) => {
+                let rect = paintCv.getBoundingClientRect();
+                let cx = Math.floor(((e.clientX - rect.left) / rect.width) * 64);
+                let cy = Math.floor(((e.clientY - rect.top) / rect.height) * 64);
+                return [Math.max(0, Math.min(63, cx)), Math.max(0, Math.min(63, cy))];
+            };
+            paintCv.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                paintCv.setPointerCapture(e.pointerId);
+                let [px, py] = getPaintCoords(e);
+                if (painter.tool === 'pick') {
+                    let pix = paintCtx.getImageData(px, py, 1, 1).data;
+                    if (pix[3] > 0) {
+                        painter.color = rgbToHex(pix[0], pix[1], pix[2]);
+                        let ci = document.getElementById('ec-paint-color');
+                        if (ci) ci.value = painter.color;
+                        painter.tool = 'brush';
+                        updatePainterToolButtons();
+                    }
+                    return;
+                }
+                pushPaintUndo();
+                let sh = document.getElementById('ec-shape');
+                if (sh && sh.value !== 'custom') sh.value = 'custom';
+
+                if (painter.tool === 'fill') {
+                    paintFloodFill(px, py);
+                    if (painter.symX) paintFloodFill(63 - px, py);
+                    painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+                    renderEnemyCreatorPreview();
+                    return;
+                }
+                painter.drawing = true;
+                painter.lastX = px;
+                painter.lastY = py;
+                paintDotAt(px, py);
+                painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+                renderEnemyCreatorPreview();
+            });
+            paintCv.addEventListener('pointermove', e => {
+                if (!painter.drawing) return;
+                e.preventDefault();
+                let [px, py] = getPaintCoords(e);
+                paintLine(painter.lastX, painter.lastY, px, py);
+                painter.lastX = px;
+                painter.lastY = py;
+                painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+                renderEnemyCreatorPreview();
+            });
+            const stopPaint = () => {
+                if (!painter.drawing) return;
+                painter.drawing = false;
+                painter.frames[painter.activeFrame] = paintCtx.getImageData(0, 0, 64, 64);
+                renderEnemyCreatorPreview();
+            };
+            paintCv.addEventListener('pointerup', stopPaint);
+            paintCv.addEventListener('pointercancel', stopPaint);
+        }
+
+        // Enemy Creator Modal Live Animated Preview & Save
+        let cachedPreviewSprite1 = null;
+        let cachedPreviewSprite2 = null;
         const renderEnemyCreatorPreview = () => {
             let pcv = document.getElementById('ed-enemy-preview-canvas');
             if (!pcv) return;
             let pctx = pcv.getContext('2d');
             pctx.clearRect(0, 0, pcv.width, pcv.height);
-            let w = Math.min(72, Math.max(18, parseFloat(document.getElementById('ec-w').value) || 36));
-            let h = Math.min(64, Math.max(18, parseFloat(document.getElementById('ec-h').value) || 30));
+            let w = Math.min(76, Math.max(18, parseFloat(document.getElementById('ec-w').value) || 44));
+            let h = Math.min(72, Math.max(18, parseFloat(document.getElementById('ec-h').value) || 44));
+            cachedPreviewSprite1 = exportFrameDataUrl(0);
+            cachedPreviewSprite2 = exportFrameDataUrl(1);
             let mock = {
                 x: (pcv.width - w) / 2, y: (pcv.height - h) / 2, w, h,
                 shape: document.getElementById('ec-shape').value,
+                ai: document.getElementById('ec-ai').value,
                 color: document.getElementById('ec-color').value,
                 glowColor: document.getElementById('ec-glow').value,
-                dir: 1, hitTimer: 0
+                customSprite: cachedPreviewSprite1,
+                customSprite2: cachedPreviewSprite2,
+                dir: 1, hitTimer: 0, phase: 0
             };
             if (typeof window.drawCustomEnemySprite === 'function') {
                 window.drawCustomEnemySprite(pctx, mock, Date.now());
             }
         };
-        document.getElementById('ed-btn-enemy-creator').onclick = () => {
+
+        // Keep live animation preview ticking softly while studio modal is open
+        setInterval(() => {
             let modal = document.getElementById('ed-modal-enemy-creator');
+            if (!modal || modal.style.display === 'none') return;
+            let pcv = document.getElementById('ed-enemy-preview-canvas');
+            if (!pcv) return;
+            let pctx = pcv.getContext('2d');
+            pctx.clearRect(0, 0, pcv.width, pcv.height);
+            let w = Math.min(76, Math.max(18, parseFloat(document.getElementById('ec-w').value) || 44));
+            let h = Math.min(72, Math.max(18, parseFloat(document.getElementById('ec-h').value) || 44));
+            let mock = {
+                x: (pcv.width - w) / 2, y: (pcv.height - h) / 2, w, h,
+                shape: document.getElementById('ec-shape').value,
+                ai: document.getElementById('ec-ai').value,
+                color: document.getElementById('ec-color').value,
+                glowColor: document.getElementById('ec-glow').value,
+                customSprite: cachedPreviewSprite1,
+                customSprite2: cachedPreviewSprite2,
+                dir: 1, hitTimer: 0, phase: 0
+            };
+            if (typeof window.drawCustomEnemySprite === 'function') {
+                window.drawCustomEnemySprite(pctx, mock, Date.now());
+            }
+        }, 80);
+
+        function openEnemyPainterStudio(existingEnemy) {
+            let modal = document.getElementById('ed-modal-enemy-creator');
+            let titleEl = document.getElementById('ec-modal-title');
+            let saveBtn = document.getElementById('ec-btn-save-place');
+            painter.editingEnemy = existingEnemy || null;
+            painter.undoStacks = [[], []];
+            painter.activeFrame = 0;
+
+            if (existingEnemy) {
+                if (titleEl) titleEl.textContent = '🎨 РЕДАКТИРОВАНИЕ ВРАГА: ' + (existingEnemy.name || 'Монстр');
+                if (saveBtn) saveBtn.textContent = '✅ Применить рисунок и настройки к врагу';
+                document.getElementById('ec-name').value = existingEnemy.name || 'Монстр';
+                document.getElementById('ec-shape').value = existingEnemy.customSprite ? 'custom' : (existingEnemy.shape || 'custom');
+                document.getElementById('ec-ai').value = existingEnemy.ai || 'patrol';
+                document.getElementById('ec-hp').value = existingEnemy.maxHp || 4;
+                document.getElementById('ec-dmg').value = existingEnemy.dmg || 1;
+                document.getElementById('ec-spd').value = existingEnemy.speed || 1.8;
+                document.getElementById('ec-w').value = existingEnemy.w || 44;
+                document.getElementById('ec-h').value = existingEnemy.h || 44;
+                document.getElementById('ec-range').value = existingEnemy.patrolRange || 180;
+                document.getElementById('ec-color').value = existingEnemy.color || '#1e1b4b';
+                document.getElementById('ec-glow').value = existingEnemy.glowColor || '#4ade80';
+                document.getElementById('ec-pogo').checked = existingEnemy.pogoable !== false;
+                loadDataUrlIntoFrame(0, existingEnemy.customSprite || null, () => {
+                    loadDataUrlIntoFrame(1, existingEnemy.customSprite2 || null, () => {
+                        switchPainterFrame(0);
+                        renderEnemyCreatorPreview();
+                    });
+                });
+            } else {
+                if (titleEl) titleEl.textContent = '🎨 СТУДИЯ РИСОВАНИЯ И СОЗДАНИЯ ВРАГОВ';
+                if (saveBtn) saveBtn.textContent = '✅ Сохранить и поставить на карту';
+                document.getElementById('ec-shape').value = 'custom';
+                if (paintCtx && !painter.frames[0]) {
+                    paintCtx.clearRect(0, 0, 64, 64);
+                    painter.frames[0] = paintCtx.getImageData(0, 0, 64, 64);
+                    painter.frames[1] = paintCtx.createImageData(64, 64);
+                }
+                switchPainterFrame(0);
+                renderEnemyCreatorPreview();
+            }
+            updatePainterToolButtons();
             modal.style.display = 'flex';
-            renderEnemyCreatorPreview();
-        };
-        ['ec-shape', 'ec-color', 'ec-glow', 'ec-w', 'ec-h'].forEach(id => {
+        }
+        window._openEnemyPainterStudio = openEnemyPainterStudio;
+
+        document.getElementById('ed-btn-enemy-creator').onclick = () => openEnemyPainterStudio(null);
+        ['ec-shape', 'ec-ai', 'ec-color', 'ec-glow', 'ec-w', 'ec-h'].forEach(id => {
             let inp = document.getElementById(id);
             if (inp) inp.oninput = renderEnemyCreatorPreview;
         });
         document.getElementById('ec-btn-save-place').onclick = () => {
-            if (typeof window.saveUserEnemyTemplate !== 'function') return;
-            let tpl = {
-                tplId: 'tpl_user_' + Date.now().toString(36),
+            let sprite1 = exportFrameDataUrl(0);
+            let sprite2 = exportFrameDataUrl(1);
+            let chosenShape = document.getElementById('ec-shape').value;
+            if (chosenShape === 'custom' && !sprite1) {
+                alert('🎨 Нарисуй что-нибудь на холсте слева (или выбери готовую форму в списке «Форма / Вид»)!');
+                return;
+            }
+            let payload = {
                 name: (document.getElementById('ec-name').value || 'Мой Монстр').trim(),
-                shape: document.getElementById('ec-shape').value,
+                shape: sprite1 ? chosenShape : (chosenShape === 'custom' ? 'crawler' : chosenShape),
                 ai: document.getElementById('ec-ai').value,
                 hp: Math.max(1, parseFloat(document.getElementById('ec-hp').value) || 4),
                 dmg: Math.max(0.5, parseFloat(document.getElementById('ec-dmg').value) || 1),
                 speed: Math.max(0.2, parseFloat(document.getElementById('ec-spd').value) || 1.8),
-                w: Math.max(18, parseFloat(document.getElementById('ec-w').value) || 36),
-                h: Math.max(18, parseFloat(document.getElementById('ec-h').value) || 30),
+                w: Math.max(18, parseFloat(document.getElementById('ec-w').value) || 44),
+                h: Math.max(18, parseFloat(document.getElementById('ec-h').value) || 44),
                 patrolRange: Math.max(40, parseFloat(document.getElementById('ec-range').value) || 180),
                 color: document.getElementById('ec-color').value,
                 glowColor: document.getElementById('ec-glow').value,
-                pogoable: document.getElementById('ec-pogo').checked
+                pogoable: document.getElementById('ec-pogo').checked,
+                customSprite: (chosenShape === 'custom' && sprite1) ? sprite1 : null,
+                customSprite2: (chosenShape === 'custom' && sprite1 && sprite2) ? sprite2 : null
             };
+
+            if (painter.editingEnemy) {
+                // Live update the existing placed enemy!
+                pushUndo();
+                let en = painter.editingEnemy;
+                en.name = payload.name;
+                en.shape = payload.shape;
+                en.ai = payload.ai;
+                en.maxHp = payload.hp;
+                en.hp = payload.hp;
+                en.dead = false;
+                en.dmg = payload.dmg;
+                en.speed = payload.speed;
+                en.w = payload.w;
+                en.h = payload.h;
+                en.patrolRange = payload.patrolRange;
+                en.color = payload.color;
+                en.glowColor = payload.glowColor;
+                en.pogoable = payload.pogoable;
+                en.customSprite = payload.customSprite;
+                en.customSprite2 = payload.customSprite2;
+                saveWorldOverrides();
+                updateInspectorUI();
+                renderEditor();
+                document.getElementById('ed-modal-enemy-creator').style.display = 'none';
+                setStatus(`🎨 Враг «${en.name}» обновлён!`, '#4ade80');
+                return;
+            }
+
+            if (typeof window.saveUserEnemyTemplate !== 'function') return;
+            let tpl = Object.assign({ tplId: 'tpl_user_' + Date.now().toString(36) }, payload);
             let saved = window.saveUserEnemyTemplate(tpl);
             ed.selectedEnemyTplId = saved.tplId;
             refreshEnemyTemplateSelect();
@@ -2350,7 +3201,7 @@
             document.querySelectorAll('.ed-pal-btn').forEach(x => x.classList.toggle('active', x.dataset.presetId === 'enemy_place'));
             setTool('draw');
             document.getElementById('ed-modal-enemy-creator').style.display = 'none';
-            setStatus(`🧬 Враг «${saved.name}» создан! Кликни по карте, чтобы поставить его.`, '#4ade80');
+            setStatus(`🎨 Враг «${saved.name}» готов! Кликни по карте, чтобы поставить его.`, '#4ade80');
         };
 
         document.getElementById('ed-btn-copy-all').onclick = () => {
@@ -3341,6 +4192,8 @@
         if (badge) badge.textContent = ed.mode === 'story' ? 'СЮЖЕТНЫЙ МИР (ВСЕ КОМНАТЫ)' : 'ТЕКУЩАЯ БОСС-АРЕНА';
         let zoneBar = document.getElementById('ed-zone-bar');
         if (zoneBar) zoneBar.style.display = ed.mode === 'story' ? 'flex' : 'none';
+        let approveBtn = document.getElementById('ed-btn-approve-official');
+        if (approveBtn) approveBtn.style.display = (ed.mode === 'story' && isOfficialMapApprover()) ? 'inline-block' : 'none';
 
         if (typeof isPaused !== 'undefined') { ed.wasPausedBefore = isPaused; isPaused = true; }
 
