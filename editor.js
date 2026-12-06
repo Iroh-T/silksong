@@ -1649,6 +1649,20 @@
                 </div>
 
                 <div style="margin-bottom:8px;">
+                    <label style="font-size:11px; color:#4ade80; font-weight:bold; display:block; margin-bottom:3px;">🎨 Про-Текстура (Модельки):</label>
+                    <select id="ins-prostyle" style="width:100%; background:#0f172a; color:#ecfdf5; border:1px solid #22c55e; border-radius:5px; padding:5px; font-size:11.5px;">
+                        <option value="auto"        ${(!p.proStyle || p.proStyle === 'auto') ? 'selected' : ''}>✨ Авто (по типу блока)</option>
+                        <option value="moss"        ${p.proStyle === 'moss' ? 'selected' : ''}>🌿 Про-Мох (Платформа/Земля)</option>
+                        <option value="stone"       ${p.proStyle === 'stone' ? 'selected' : ''}>🪨 Про-Камень (Массивный блок)</option>
+                        <option value="slab"        ${p.proStyle === 'slab' ? 'selected' : ''}>🪵 Каменная плита / Балка</option>
+                        <option value="pillar"      ${p.proStyle === 'pillar' ? 'selected' : ''}>🏛️ Каменный столб / Стена</option>
+                        <option value="moss_pillar" ${p.proStyle === 'moss_pillar' ? 'selected' : ''}>🌿 Мшистый столб</option>
+                        <option value="thorns"      ${p.proStyle === 'thorns' ? 'selected' : ''}>☠️ Шипастые лозы</option>
+                        <option value="none"        ${p.proStyle === 'none' ? 'selected' : ''}>⬜ Обычный цвет (без текстуры)</option>
+                    </select>
+                </div>
+
+                <div style="margin-bottom:8px;">
                     <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:3px;">Привязка к комнате:</label>
                     <select id="ins-room" style="width:100%; background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px;">
                         ${roomOptionsHtml(roomNum, false)}
@@ -1679,6 +1693,7 @@
             document.getElementById('ins-ceil').onchange = e => { pushUndo(); p.isCeiling = e.target.checked; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-moss').onchange = e => { pushUndo(); p.mossy = e.target.checked; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-rail').onchange = e => { pushUndo(); p.isMireRailPlatform = e.target.checked; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('ins-prostyle').onchange = e => { pushUndo(); p.proStyle = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-room').onchange = e => { pushUndo(); applyRoomFlag(p, parseInt(e.target.value, 10)); saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-color').onchange = e => { pushUndo(); p.customColor = e.target.value; p.isEditorAdded = true; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-color-clear').onclick = () => { pushUndo(); delete p.customColor; saveWorldOverrides(); renderEditor(); };
@@ -1731,7 +1746,9 @@
                 <label style="font-size:11px; color:#94a3b8;">Стиль / Архитектура:
                     <select id="bg-pattern" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
                         <option value="none"        ${(!bg.pattern || bg.pattern === 'none') ? 'selected' : ''}>Без узора</option>
-                        <option value="forest_deep" ${bg.pattern === 'forest_deep' ? 'selected' : ''}>🌿 Глубокий лес + лучи + лианы</option>
+                        <option value="pro_mossy"   ${bg.pattern === 'pro_mossy' ? 'selected' : ''}>🌿 ПРО-МОХ (Холмы, колонны, лианы)</option>
+                        <option value="pro_cave"    ${bg.pattern === 'pro_cave' ? 'selected' : ''}>🪨 ПРО-ПЕЩЕРА (Гигантские скалы)</option>
+                        <option value="forest_deep" ${bg.pattern === 'forest_deep' ? 'selected' : ''}>🌲 Глубокий лес + лучи + лианы</option>
                         <option value="cave_depth"  ${bg.pattern === 'cave_depth' ? 'selected' : ''}>💎 Пещера (сталактиты + кристаллы)</option>
                         <option value="cathedral"   ${bg.pattern === 'cathedral' ? 'selected' : ''}>🏰 Собор (арки + витражи)</option>
                         <option value="mountains"   ${bg.pattern === 'mountains' ? 'selected' : ''}>🌄 Ночные горы + луна + звёзды</option>
@@ -2976,12 +2993,15 @@
                 else if (p.mossy) { fill = '#132a23'; stroke = '#22c55e'; }
             }
 
-            ctx.fillStyle = fill; ctx.fillRect(p.x, p.y, p.w, ph);
-            if (p.canJumpThrough) { ctx.fillStyle = '#38bdf8'; ctx.fillRect(p.x, p.y, p.w, Math.min(5, ph)); }
-            else if (p.mossy && !p.isWall && !p.isCeiling) { ctx.fillStyle = '#22c55e'; ctx.fillRect(p.x, p.y, p.w, Math.min(5, ph)); }
+            let drawnPro = (typeof window.drawProPlatform === 'function') && window.drawProPlatform(ctx, p);
+            if (!drawnPro) {
+                ctx.fillStyle = fill; ctx.fillRect(p.x, p.y, p.w, ph);
+                if (p.canJumpThrough) { ctx.fillStyle = '#38bdf8'; ctx.fillRect(p.x, p.y, p.w, Math.min(5, ph)); }
+                else if (p.mossy && !p.isWall && !p.isCeiling) { ctx.fillStyle = '#22c55e'; ctx.fillRect(p.x, p.y, p.w, Math.min(5, ph)); }
+            }
 
-            ctx.lineWidth = (sel ? 3 : 1.5) / ed.zoom;
-            ctx.strokeStyle = sel ? '#ffffff' : stroke;
+            ctx.lineWidth = (sel ? 3 : 1.2) / ed.zoom;
+            ctx.strokeStyle = sel ? '#ffffff' : (drawnPro ? 'rgba(148, 163, 184, 0.32)' : stroke);
             if (p.solid === false && !p.canJumpThrough) ctx.setLineDash([6 / ed.zoom, 4 / ed.zoom]);
             ctx.strokeRect(p.x, p.y, p.w, ph);
             ctx.setLineDash([]);

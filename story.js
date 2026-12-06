@@ -4065,6 +4065,11 @@ function drawStoryMode() {
         ctx.restore();
     }
 
+    // 3B. Pro Hand-Painted Mossy & Cave Parallax Backdrop
+    if (typeof window.drawProWorldBackdrop === 'function') {
+        window.drawProWorldBackdrop(ctx, camX, camY);
+    }
+
     // 4. Distant Fir/Pine Trees ("Елки") Silhouette with 3D Depth & Horizon Mist
     drawForestFirTrees(camX, camY);
 
@@ -4224,6 +4229,9 @@ function drawStoryMode() {
     }
     if (typeof drawGfxParticles === 'function') {
         drawGfxParticles(ctx);
+    }
+    if (typeof window.drawProWorldProps === 'function') {
+        window.drawProWorldProps(ctx, camX, camY);
     }
     if (typeof window.renderSilksongWorldDetails === 'function') {
         window.renderSilksongWorldDetails(ctx, camX, camY);
@@ -4997,6 +5005,8 @@ function drawStoryMossyPlatformsAndRoof() {
     for (let plat of platforms) {
         if (!plat.mossy) continue;
         if (plat.isRoom3 || plat.isRoom4 || plat.isRoom5) continue;
+        if (plat.x + plat.w < camX - 160 || plat.x > camX + GAME_WIDTH + 160) continue;
+        if (typeof window.drawProPlatform === 'function' && window.drawProPlatform(ctx, plat)) continue;
 
         if (plat.w < 200) {
             // --- FLOATING SOLID MOSSY ROCK LEDGES (High-Res Layered Slate Texture) ---
@@ -5081,6 +5091,7 @@ function drawStoryMossyPlatformsAndRoof() {
         if (plat.isOneWayWall) continue;
         if (!plat.isRoom2 && !plat.isEditorAdded && !plat.customColor) continue;
         if (plat.x + plat.w < camX - 150 || plat.x > camX + GAME_WIDTH + 150) continue;
+        if (typeof window.drawProPlatform === 'function' && window.drawProPlatform(ctx, plat)) continue;
 
         ctx.fillStyle = plat.customColor || (plat.canJumpThrough ? "rgba(56, 189, 248, 0.35)" : (plat.isWall ? (wallPatR2 || "#090f1d") : "#1e293b"));
         ctx.fillRect(plat.x, plat.y, plat.w, plat.h || 24);
@@ -8019,6 +8030,7 @@ function drawStoryMireWorld() {
         if (storyState.currentRoom === 5 && !plat.isRoom5) continue;
         if (plat.x + plat.w < camX - 100 || plat.x > camX + GAME_WIDTH + 100) continue;
         if (plat.isMireHoleBlock && storyState.mireLockUnlocked) continue; // Open hole!
+        if (typeof window.drawProPlatform === 'function' && window.drawProPlatform(ctx, plat)) continue;
 
         let pw = plat.w;
         let ph = plat.h || 24;

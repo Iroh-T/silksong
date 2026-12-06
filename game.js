@@ -3093,6 +3093,9 @@ function drawBackground() {
     }
 
     for (let p of platforms) {
+        if (!p.num && !p.isObsidian && typeof window.drawProPlatform === 'function' && window.drawProPlatform(ctx, p)) {
+            continue;
+        }
         if (p.isCustomMap) {
             ctx.save();
             ctx.fillStyle = p.canJumpThrough ? "rgba(56, 189, 248, 0.45)" : "#1e293b";
@@ -4846,6 +4849,9 @@ function draw() {
     // 1b. v91.0: Persistent Attack/Explosion Decals & Physics Impact Particles
     if (typeof drawGfxDecals === 'function') drawGfxDecals(ctx);
     if (typeof drawGfxParticles === 'function') drawGfxParticles(ctx);
+    if (typeof window.drawProWorldProps === 'function') {
+        window.drawProWorldProps(ctx, camX, camY);
+    }
     if (typeof window.renderSilksongWorldDetails === 'function') {
         window.renderSilksongWorldDetails(ctx, camX, camY);
     }

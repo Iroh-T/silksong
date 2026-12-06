@@ -157,6 +157,8 @@
     }
 
     const BG_BIOME_PRESETS = [
+        { id: 'pro_mossy_bg',    label: '🌿 ПРО: Мшистая Чаща',  name: 'ПРО: Мшистая Чаща',  theme: 'gradient', topColor: '#051412', bottomColor: '#0d2b22', accentColor: '#4ade80', pattern: 'pro_mossy',   atmosphere: 'spores',    parallax: 0.28, softEdges: true, opacity: 0.96 },
+        { id: 'pro_cave_bg',     label: '🪨 ПРО: Глубокая Пещера',name: 'ПРО: Глубокая Пещера',theme: 'gradient', topColor: '#08070c', bottomColor: '#1b161b', accentColor: '#94a3b8', pattern: 'pro_cave',    atmosphere: 'mist',      parallax: 0.25, softEdges: true, opacity: 0.97 },
         { id: 'moss_grotto',     label: '🌿 Мшистый Грот',       name: 'Мшистый Грот',       theme: 'gradient', topColor: '#061614', bottomColor: '#10342b', accentColor: '#4ade80', pattern: 'forest_deep', atmosphere: 'spores',    parallax: 0.25, softEdges: true, opacity: 0.96 },
         { id: 'crystal_cave',    label: '💎 Кристальная Пещера', name: 'Кристальная Пещера', theme: 'gradient', topColor: '#060f22', bottomColor: '#112c4e', accentColor: '#38bdf8', pattern: 'cave_depth',  atmosphere: 'spores',    parallax: 0.22, softEdges: true, opacity: 0.96 },
         { id: 'ancient_ruins',   label: '🏛️ Древние Руины',      name: 'Древние Руины',      theme: 'gradient', topColor: '#090c1d', bottomColor: '#1c2242', accentColor: '#a5b4fc', pattern: 'arches',      atmosphere: 'mist',      parallax: 0.20, softEdges: true, opacity: 0.95 },
@@ -487,6 +489,65 @@
                 c.quadraticCurveTo(vx + sway, bg.y + vh * 0.5, vx + sway * 1.4, bg.y + vh);
             }
             c.stroke();
+        } else if (pat === 'pro_mossy' && window.PRO_ASSETS) {
+            let col1 = window.PRO_ASSETS.get('bg_moss_col_1');
+            let col2 = window.PRO_ASSETS.get('bg_moss_col_2');
+            let hill1 = window.PRO_ASSETS.get('moss_hill_1');
+            let hill2 = window.PRO_ASSETS.get('moss_hill_2');
+            let h1 = window.PRO_ASSETS.get('hang_fern_1');
+            let h2 = window.PRO_ASSETS.get('hang_moss_1');
+            c.save();
+            // Columns
+            c.globalAlpha *= 0.65;
+            for (let cx0 = bg.x - 40; cx0 < bg.x + bg.w + 120; cx0 += 310) {
+                let dx = cx0 + parOffX * 0.65;
+                if (dx + 180 < viewL || dx - 40 > viewL + viewW) continue;
+                let im = (Math.floor(cx0 / 310) % 2 === 0 ? col1 : col2) || col1;
+                if (im) {
+                    let cw = Math.round(im.naturalWidth * (bg.h / im.naturalHeight));
+                    c.drawImage(im, dx, bg.y, Math.min(220, cw), bg.h);
+                }
+            }
+            // Rolling mossy hills at bottom
+            c.globalAlpha = Math.min(1, c.globalAlpha * 1.35);
+            for (let hx0 = bg.x - 60; hx0 < bg.x + bg.w + 160; hx0 += 290) {
+                let dx = hx0 + parOffX;
+                if (dx + 380 < viewL || dx - 40 > viewL + viewW) continue;
+                let im = (Math.floor(hx0 / 290) % 2 === 0 ? hill1 : hill2) || hill1;
+                if (im) {
+                    let hw = 320, hh = Math.round(hw * (im.naturalHeight / im.naturalWidth));
+                    c.drawImage(im, dx, bg.y + bg.h - hh + 14, hw, hh);
+                }
+            }
+            // Hanging ferns along top
+            for (let fx = bg.x + 40; fx < bg.x + bg.w - 30; fx += 140) {
+                if (fx < viewL - 80 || fx > viewL + viewW + 80) continue;
+                let im = (Math.floor(fx / 140) % 2 === 0 ? h1 : h2) || h1;
+                if (im) {
+                    let dw = im.naturalWidth * 0.42, dh = im.naturalHeight * 0.42;
+                    c.drawImage(im, fx - dw * 0.5, bg.y - 4, dw, dh);
+                }
+            }
+            c.restore();
+        } else if (pat === 'pro_cave' && window.PRO_ASSETS) {
+            let r1 = window.PRO_ASSETS.get('cave_bg_rock_1');
+            let r2 = window.PRO_ASSETS.get('cave_bg_rock_2');
+            let sp = window.PRO_ASSETS.get('cave_bg_spire');
+            let md = window.PRO_ASSETS.get('cave_bg_mound');
+            c.save();
+            c.globalAlpha *= 0.72;
+            for (let rx0 = bg.x - 60; rx0 < bg.x + bg.w + 180; rx0 += 260) {
+                let dx = rx0 + parOffX * 0.75;
+                if (dx + 340 < viewL || dx - 40 > viewL + viewW) continue;
+                let idx = Math.abs(Math.floor(rx0 / 260)) % 4;
+                let im = (idx === 0 ? sp : idx === 1 ? r1 : idx === 2 ? md : r2) || r1;
+                if (im) {
+                    let sc = Math.min(1.1, (bg.h * 0.72) / im.naturalHeight);
+                    let dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+                    c.drawImage(im, dx, bg.y + bg.h - dh + 12, dw, dh);
+                }
+            }
+            c.restore();
         }
 
         // 3. Atmosphere Particles inside zone (batched!)

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T13:17:07.786Z",
+  "generatedAt": "2026-12-06T13:35:01.419Z",
   "silksong": [
     {
       "path": ".gitattributes",
@@ -286,6 +286,194 @@
       "size": 4577
     },
     {
+      "path": "assets/pro/bg_moss_col_1.png",
+      "size": 54744
+    },
+    {
+      "path": "assets/pro/bg_moss_col_2.png",
+      "size": 46402
+    },
+    {
+      "path": "assets/pro/bg_moss_mound.png",
+      "size": 31392
+    },
+    {
+      "path": "assets/pro/cave_bg_mound.png",
+      "size": 35114
+    },
+    {
+      "path": "assets/pro/cave_bg_rock_1.png",
+      "size": 45325
+    },
+    {
+      "path": "assets/pro/cave_bg_rock_2.png",
+      "size": 22040
+    },
+    {
+      "path": "assets/pro/cave_bg_spire.png",
+      "size": 25799
+    },
+    {
+      "path": "assets/pro/cave_plat_beam.png",
+      "size": 17584
+    },
+    {
+      "path": "assets/pro/cave_plat_beam2.png",
+      "size": 26068
+    },
+    {
+      "path": "assets/pro/cave_plat_block.png",
+      "size": 61217
+    },
+    {
+      "path": "assets/pro/cave_plat_col.png",
+      "size": 28868
+    },
+    {
+      "path": "assets/pro/cave_plat_top.png",
+      "size": 34915
+    },
+    {
+      "path": "assets/pro/cave_plat_wall.png",
+      "size": 50594
+    },
+    {
+      "path": "assets/pro/cave_ridge_long.png",
+      "size": 20232
+    },
+    {
+      "path": "assets/pro/cave_slab_1.png",
+      "size": 10528
+    },
+    {
+      "path": "assets/pro/cave_slab_2.png",
+      "size": 10927
+    },
+    {
+      "path": "assets/pro/cave_slab_long.png",
+      "size": 17410
+    },
+    {
+      "path": "assets/pro/cave_slab_wide.png",
+      "size": 14794
+    },
+    {
+      "path": "assets/pro/cave_stone_block.png",
+      "size": 23281
+    },
+    {
+      "path": "assets/pro/cave_stone_wall_1.png",
+      "size": 25455
+    },
+    {
+      "path": "assets/pro/hang_fern_1.png",
+      "size": 17141
+    },
+    {
+      "path": "assets/pro/hang_fern_2.png",
+      "size": 16410
+    },
+    {
+      "path": "assets/pro/hang_fern_3.png",
+      "size": 15106
+    },
+    {
+      "path": "assets/pro/hang_fern_4.png",
+      "size": 14208
+    },
+    {
+      "path": "assets/pro/hang_moss_1.png",
+      "size": 30491
+    },
+    {
+      "path": "assets/pro/hang_moss_2.png",
+      "size": 24525
+    },
+    {
+      "path": "assets/pro/moss_boulder_1.png",
+      "size": 27272
+    },
+    {
+      "path": "assets/pro/moss_boulder_2.png",
+      "size": 18920
+    },
+    {
+      "path": "assets/pro/moss_boulder_3.png",
+      "size": 26113
+    },
+    {
+      "path": "assets/pro/moss_hill_1.png",
+      "size": 53665
+    },
+    {
+      "path": "assets/pro/moss_hill_2.png",
+      "size": 44507
+    },
+    {
+      "path": "assets/pro/moss_pillar.png",
+      "size": 58324
+    },
+    {
+      "path": "assets/pro/moss_plat_long.png",
+      "size": 94464
+    },
+    {
+      "path": "assets/pro/moss_plat_med.png",
+      "size": 66502
+    },
+    {
+      "path": "assets/pro/moss_plat_short.png",
+      "size": 64192
+    },
+    {
+      "path": "assets/pro/moss_plat_wide.png",
+      "size": 85376
+    },
+    {
+      "path": "assets/pro/moss_tuft_1.png",
+      "size": 15893
+    },
+    {
+      "path": "assets/pro/moss_tuft_2.png",
+      "size": 16304
+    },
+    {
+      "path": "assets/pro/plant_bush_1.png",
+      "size": 8176
+    },
+    {
+      "path": "assets/pro/plant_fern_1.png",
+      "size": 5330
+    },
+    {
+      "path": "assets/pro/plant_grass_1.png",
+      "size": 12330
+    },
+    {
+      "path": "assets/pro/plant_palm_1.png",
+      "size": 6506
+    },
+    {
+      "path": "assets/pro/plant_stalks_1.png",
+      "size": 6634
+    },
+    {
+      "path": "assets/pro/thorn_arch_1.png",
+      "size": 28846
+    },
+    {
+      "path": "assets/pro/thorn_wave_1.png",
+      "size": 24596
+    },
+    {
+      "path": "assets/pro/vine_pillar_1.png",
+      "size": 18642
+    },
+    {
+      "path": "assets/pro/vine_pillar_2.png",
+      "size": 15252
+    },
+    {
       "path": "assets/slime/opt/SlimeBasic_00000.png",
       "size": 3263
     },
@@ -355,7 +543,7 @@
     },
     {
       "path": "editor.js",
-      "size": 207780
+      "size": 210151
     },
     {
       "path": "fullindex.html",
@@ -363,7 +551,7 @@
     },
     {
       "path": "game.js",
-      "size": 270592
+      "size": 270866
     },
     {
       "path": "gfx_vfx.js",
@@ -371,7 +559,7 @@
     },
     {
       "path": "index.html",
-      "size": 108417
+      "size": 108467
     },
     {
       "path": "lighting.js",
@@ -398,6 +586,10 @@
       "size": 161
     },
     {
+      "path": "pro_assets.js",
+      "size": 21346
+    },
+    {
       "path": "script.js",
       "size": 671
     },
@@ -407,7 +599,7 @@
     },
     {
       "path": "story.js",
-      "size": 579930
+      "size": 580641
     },
     {
       "path": "style.css",
@@ -415,7 +607,7 @@
     },
     {
       "path": "world_custom.js",
-      "size": 55329
+      "size": 59098
     },
     {
       "path": "битва с боссом огня.mp3",
