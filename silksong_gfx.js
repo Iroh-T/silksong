@@ -151,13 +151,13 @@
     function detectBiomeKey() {
         if (window.isFireBossMode) return 'FIRE';
         if (typeof secretMode !== 'undefined' && secretMode) return 'VOID';
-        if (window.isStoryMode && typeof storyState !== 'undefined' && storyState) {
-            const room = storyState.currentRoom || 1;
-            if (room === 1) return 'FOREST';
-            if (room === 2) return 'CAVERN';
-            if (room === 3) return 'RUINS';
-            if (room === 4) return 'CITADEL';
-            return 'VOID';
+        if (window.isStoryMode) {
+            const cy = (typeof camY !== 'undefined') ? camY : 0;
+            const rm = (typeof storyState !== 'undefined' && storyState) ? (storyState.currentRoom || 1) : 1;
+            if (rm === 5 || cy >= 4450) return 'VOID';
+            if (rm === 3 || rm === 4 || cy >= 3150) return 'RUINS';
+            if (rm === 2 || cy >= 880) return 'CAVERN';
+            return 'FOREST';
         }
         return 'CAVERN';
     }
@@ -282,7 +282,10 @@
             const pw = p.w || 0, ph = p.h || 24;
             if (pw < 30) continue;
 
-            if (!(p.isWall && ph > pw * 1.4)) {
+            // NO grass or green vines in Gloomy Mire (Room 3) or deep caverns (Y >= 1950)!
+            const isNoGreenery = !!(p.isRoom3 || p.isRoom4 || p.isRoom5 || p.isRoom2 || p.y >= 1950);
+
+            if (!isNoGreenery && !(p.isWall && ph > pw * 1.4)) {
                 for (let gx = p.x + 10; gx < p.x + pw - 10; gx += grassStep) {
                     const r = hash2D(gx, p.y);
                     if (r < 0.30) continue;
@@ -302,7 +305,9 @@
                 for (let vx = p.x + 22; vx < p.x + pw - 22; vx += vineStep) {
                     const r = hash2D(vx, p.y + ph);
                     if (r < 0.48) continue;
-                    const isSilk = r > 0.72;
+                    // In Gloomy Mire / deep rooms: ONLY thin silver silk threads (no green vines!)
+                    const isSilk = isNoGreenery ? true : (r > 0.72);
+                    if (isNoGreenery && r < 0.72) continue;
                     hangingStrands.push({
                         x: vx + (r - 0.5) * 14,
                         y: p.y + ph - 1,

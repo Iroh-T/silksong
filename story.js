@@ -8087,8 +8087,8 @@ function drawStoryMireWorld() {
         ctx.lineWidth = 1.5;
         ctx.strokeRect(plat.x, plat.y + 2, pw, ph - 2);
 
-        if (plat.mossy !== false) {
-            // Luminous moss / ancient azure rim when mossy is enabled
+        if (plat.mossy === true && !plat.isRoom3 && !plat.isRoom4 && !plat.isRoom5) {
+            // Luminous moss / ancient azure rim when mossy is explicitly enabled outside Mire
             ctx.fillStyle = isPurified ? "#0284c7" : "#047857";
             ctx.fillRect(plat.x, plat.y, pw, 5);
 

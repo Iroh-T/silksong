@@ -132,14 +132,15 @@
         const h = plat.h || 24;
         const seed = hashNum(Math.round(x), Math.round(y));
 
-        // Decide visual material style
+        // Decide visual material style (NO green moss in Gloomy Mire Room 3 or deep caverns unless explicitly set!)
+        const isMireOrDeep = !!(plat.isRoom3 || plat.isRoom4 || plat.isRoom5 || plat.isRoom2 || y >= 1950);
         let style = plat.proStyle || 'auto';
         if (style === 'auto') {
             if (plat.isCeiling) {
                 style = 'stone';
             } else if (plat.isWall || (h > w * 1.35 && w <= 90)) {
-                style = (plat.mossy && !plat.isRoom2 && !plat.isRoom4 && !plat.isRoom5) ? 'moss_pillar' : 'pillar';
-            } else if (plat.mossy) {
+                style = (plat.mossy && !isMireOrDeep) ? 'moss_pillar' : 'pillar';
+            } else if (plat.mossy && !isMireOrDeep) {
                 style = 'moss';
             } else if (plat.canJumpThrough || h <= 36) {
                 style = 'slab';
@@ -248,9 +249,11 @@
         let b = biome;
         if (!b) {
             if (window.isFireBossMode) b = 'CAVE';
-            else if (window.isStoryMode && typeof storyState !== 'undefined' && storyState) {
-                const rm = storyState.currentRoom || 1;
-                b = (rm === 1 || rm === 3) ? 'MOSS' : 'CAVE';
+            else if (window.isStoryMode) {
+                // Only Surface Forest (cy < 880) gets Lush Mossy Columns & Hills!
+                // Room 2, Gloomy Mire (Room 3), Room 4, Room 5 get Dark Cave Rocks & Spires!
+                const rm = (typeof storyState !== 'undefined' && storyState) ? (storyState.currentRoom || 1) : 1;
+                b = (cy < 880 && rm === 1) ? 'MOSS' : 'CAVE';
             } else {
                 b = 'CAVE';
             }
@@ -298,7 +301,7 @@
                 ctx.drawImage(im, wx, cy + gh - hh + 28, hw, hh);
             }
         } else {
-            // Deep Cave massive hand-painted stone spires & mounds
+            // Deep Cave / Gloomy Mire massive hand-painted dark stone spires & mounds (NO green!)
             const r1 = ready('cave_bg_rock_1');
             const r2 = ready('cave_bg_rock_2');
             const sp = ready('cave_bg_spire');
@@ -356,7 +359,10 @@
             const pw = p.w || 0, ph = p.h || 24;
             if (pw < 70) continue;
 
-            const isMossyArea = !!p.mossy || (isStory && !p.isRoom2 && !p.isRoom4 && !p.isRoom5);
+            // STRICT NO-GREENERY RULE FOR GLOOMY MIRE (Room 3) & DEEP ROOMS (Y >= 1950)!
+            const isMireOrDeep = !!(p.isRoom3 || p.isRoom4 || p.isRoom5 || p.isRoom2 || p.y >= 1950);
+            const isMossyArea = !isMireOrDeep && (!!p.mossy || (isStory && p.y < 920));
+            if (!isMossyArea) continue;
 
             // Top surface props (only on walkable horizontal surfaces, not walls/ceilings)
             if (!p.isWall && !p.isCeiling && !(ph > pw * 1.2)) {
