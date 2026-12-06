@@ -1,0 +1,50 @@
+name: Build C++ WebAssembly Engine
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'cpp_engine/**/*.cpp'
+      - 'cpp_engine/**/*.h'
+      - 'cpp_engine/**/*.hpp'
+      - '.github/workflows/build_wasm.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.64'
+
+      - name: Compile C++ to WebAssembly
+        working-directory: cpp_engine
+        run: |
+          emcc sim.cpp -O3 -std=c++17 \
+            -s WASM=1 \
+            -s MODULARIZE=1 \
+            -s EXPORT_NAME="SilksongCppModule" \
+            -s ALLOW_MEMORY_GROWTH=1 \
+            -s ENVIRONMENT=web \
+            -s EXPORTED_RUNTIME_METHODS="['HEAPF32']" \
+            -o sim.js
+
+      - name: Commit compiled WASM back to main
+        run: |
+          git config user.name "Silksong C++ Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add cpp_engine/sim.js cpp_engine/sim.wasm
+          if ! git diff --cached --quiet; then
+            git commit -m "Build C++ WASM engine (auto) [skip ci]"
+            git push
+          else
+            echo "No WASM binary changes to commit."
+          fi

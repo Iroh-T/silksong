@@ -138,8 +138,423 @@
     };
 
     // =========================================================================
-    // 1. RENDER CUSTOM BACKGROUND ZONES (BEHIND PLATFORMS)
+    // 1. SILKSONG BACKGROUND PRESETS & RENDERER (SHARED BY GAME + MAP EDITOR!)
     // =========================================================================
+    const BG_IMAGE_CACHE = {};
+
+    function getCachedBgImage(src) {
+        if (!src) return null;
+        let entry = BG_IMAGE_CACHE[src];
+        if (!entry) {
+            let img = new Image();
+            entry = { img, loaded: false, error: false };
+            img.onload = () => { entry.loaded = true; };
+            img.onerror = () => { entry.error = true; };
+            img.src = src;
+            BG_IMAGE_CACHE[src] = entry;
+        }
+        return entry.loaded ? entry.img : null;
+    }
+
+    const BG_BIOME_PRESETS = [
+        { id: 'moss_grotto',     label: '🌿 Мшистый Грот',       name: 'Мшистый Грот',       theme: 'gradient', topColor: '#061614', bottomColor: '#10342b', accentColor: '#4ade80', pattern: 'forest_deep', atmosphere: 'spores',    parallax: 0.25, softEdges: true, opacity: 0.96 },
+        { id: 'crystal_cave',    label: '💎 Кристальная Пещера', name: 'Кристальная Пещера', theme: 'gradient', topColor: '#060f22', bottomColor: '#112c4e', accentColor: '#38bdf8', pattern: 'cave_depth',  atmosphere: 'spores',    parallax: 0.22, softEdges: true, opacity: 0.96 },
+        { id: 'ancient_ruins',   label: '🏛️ Древние Руины',      name: 'Древние Руины',      theme: 'gradient', topColor: '#090c1d', bottomColor: '#1c2242', accentColor: '#a5b4fc', pattern: 'arches',      atmosphere: 'mist',      parallax: 0.20, softEdges: true, opacity: 0.95 },
+        { id: 'citadel',         label: '🏰 Цитадель Фарлума',   name: 'Цитадель Фарлума',   theme: 'gradient', topColor: '#1a0a12', bottomColor: '#3b171e', accentColor: '#fbbf24', pattern: 'cathedral',   atmosphere: 'embers',    parallax: 0.20, softEdges: true, opacity: 0.96 },
+        { id: 'city_tears',      label: '🌧️ Город Слёз',         name: 'Город Слёз',         theme: 'gradient', topColor: '#071222', bottomColor: '#142a47', accentColor: '#7dd3fc', pattern: 'cathedral',   atmosphere: 'rain',      parallax: 0.22, softEdges: true, opacity: 0.96 },
+        { id: 'silk_lair',       label: '🕸️ Шёлковое Логово',    name: 'Шёлковое Логово',    theme: 'gradient', topColor: '#0c0717', bottomColor: '#211336', accentColor: '#e879f9', pattern: 'webs',        atmosphere: 'mist',      parallax: 0.18, softEdges: true, opacity: 0.96 },
+        { id: 'volcano',         label: '🔥 Вулкан / Кузня',     name: 'Вулканические Недра',theme: 'gradient', topColor: '#170604', bottomColor: '#3e1207', accentColor: '#fb923c', pattern: 'lava',        atmosphere: 'embers',    parallax: 0.20, softEdges: true, opacity: 0.97 },
+        { id: 'night_mountains', label: '🌄 Ночные Горы',        name: 'Ночные Горы',        theme: 'gradient', topColor: '#040814', bottomColor: '#162b4a', accentColor: '#93c5fd', pattern: 'mountains',   atmosphere: 'fireflies', parallax: 0.35, softEdges: true, opacity: 0.96 },
+        { id: 'abyss_void',      label: '🌑 Бездна Пустоты',     name: 'Бездна Пустоты',     theme: 'gradient', topColor: '#03020a', bottomColor: '#120624', accentColor: '#a855f7', pattern: 'pillars',     atmosphere: 'spores',    parallax: 0.18, softEdges: true, opacity: 0.98 },
+        { id: 'snow_peak',       label: '❄️ Снежный Пик',        name: 'Снежный Пик',        theme: 'gradient', topColor: '#0b1829', bottomColor: '#223d59', accentColor: '#e0f2fe', pattern: 'mountains',   atmosphere: 'snow',      parallax: 0.30, softEdges: true, opacity: 0.95 }
+    ];
+    window.BG_BIOME_PRESETS = BG_BIOME_PRESETS;
+
+    function hexToRgba(hex, alpha) {
+        if (!hex || typeof hex !== 'string') return `rgba(56, 189, 248, ${alpha})`;
+        let h = hex.replace('#', '').trim();
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        if (h.length !== 6) return `rgba(56, 189, 248, ${alpha})`;
+        let r = parseInt(h.slice(0, 2), 16) || 0;
+        let g = parseInt(h.slice(2, 4), 16) || 0;
+        let b = parseInt(h.slice(4, 6), 16) || 0;
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function drawSingleCustomBackground(targetCtx, bg, viewL, viewT, viewW, viewH, now) {
+        if (!targetCtx || !bg || !bg.w || !bg.h) return;
+        if (bg.x + bg.w < viewL - 80 || bg.x > viewL + viewW + 80 || bg.y + bg.h < viewT - 80 || bg.y > viewT + viewH + 80) return;
+
+        let t = now || Date.now();
+        let c = targetCtx;
+        let accent = bg.accentColor || '#38bdf8';
+        let par = Math.max(0, Math.min(0.6, Number(bg.parallax) || 0));
+        let parOffX = ((viewL + viewW * 0.5) - (bg.x + bg.w * 0.5)) * par;
+
+        c.save();
+        c.globalAlpha = Math.max(0.05, Math.min(1, bg.opacity !== undefined ? bg.opacity : 0.95));
+
+        // Clip strictly to zone rectangle
+        c.beginPath();
+        c.rect(bg.x, bg.y, bg.w, bg.h);
+        c.clip();
+
+        // 1. Base Fill / Gradient / Radial Glow
+        let topCol = bg.topColor || '#07101f';
+        let botCol = bg.bottomColor || '#0f2438';
+        if (bg.theme === 'solid') {
+            c.fillStyle = topCol;
+            c.fillRect(bg.x, bg.y, bg.w, bg.h);
+        } else if (bg.theme === 'radial') {
+            let rg = c.createRadialGradient(bg.x + bg.w * 0.5, bg.y + bg.h * 0.35, 10, bg.x + bg.w * 0.5, bg.y + bg.h * 0.5, Math.max(bg.w, bg.h) * 0.72);
+            rg.addColorStop(0, botCol);
+            rg.addColorStop(1, topCol);
+            c.fillStyle = rg;
+            c.fillRect(bg.x, bg.y, bg.w, bg.h);
+        } else {
+            let g = c.createLinearGradient(bg.x, bg.y, bg.x, bg.y + bg.h);
+            g.addColorStop(0, topCol);
+            g.addColorStop(0.58, botCol);
+            g.addColorStop(1, topCol);
+            c.fillStyle = g;
+            c.fillRect(bg.x, bg.y, bg.w, bg.h);
+        }
+
+        // 1B. Optional Custom Image Layer (uploaded PNG/JPG or URL)
+        if (bg.imageUrl) {
+            let img = getCachedBgImage(bg.imageUrl);
+            if (img && img.width > 0 && img.height > 0) {
+                c.save();
+                c.globalAlpha *= (bg.imageOpacity !== undefined ? bg.imageOpacity : 0.85);
+                if (bg.imageFit === 'tile') {
+                    let patImg = c.createPattern(img, 'repeat');
+                    if (patImg) {
+                        c.translate(bg.x + parOffX * 0.5, bg.y);
+                        c.fillStyle = patImg;
+                        c.fillRect(-parOffX * 0.5, 0, bg.w, bg.h);
+                    }
+                } else {
+                    // Cover fit keeping aspect ratio
+                    let sc = Math.max(bg.w / img.width, bg.h / img.height);
+                    let dw = img.width * sc, dh = img.height * sc;
+                    let dx = bg.x + (bg.w - dw) * 0.5 + parOffX * 0.25;
+                    let dy = bg.y + (bg.h - dh) * 0.5;
+                    c.drawImage(img, dx, dy, dw, dh);
+                }
+                c.restore();
+            }
+        }
+
+        // 2. Rich Architectural & Silksong Biome Patterns
+        let pat = bg.pattern || 'none';
+        if (pat === 'bricks') {
+            c.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+            c.lineWidth = 1.5;
+            let bw = 48, bh = 26;
+            let startY = Math.max(bg.y, Math.floor(viewT / bh) * bh);
+            let endY = Math.min(bg.y + bg.h, viewT + viewH + bh);
+            let startX = Math.max(bg.x, Math.floor(viewL / bw) * bw - bw);
+            let endX = Math.min(bg.x + bg.w, viewL + viewW + bw);
+            c.beginPath();
+            for (let ry = startY; ry <= endY; ry += bh) {
+                c.moveTo(startX, ry);
+                c.lineTo(endX, ry);
+                let off = (Math.floor(ry / bh) % 2) * (bw / 2);
+                for (let rx = startX + off; rx <= endX; rx += bw) {
+                    c.moveTo(rx, ry);
+                    c.lineTo(rx, ry + bh);
+                }
+            }
+            c.stroke();
+        } else if (pat === 'pillars') {
+            let pStep = 210;
+            let startX = Math.floor((bg.x - parOffX) / pStep) * pStep;
+            for (let px = startX; px < bg.x + bg.w - parOffX + pStep; px += pStep) {
+                let dx = px + parOffX;
+                if (dx + 56 < viewL - 60 || dx - 16 > viewL + viewW + 60) continue;
+                c.fillStyle = 'rgba(0, 0, 0, 0.34)';
+                c.fillRect(dx, bg.y, 44, bg.h);
+                c.fillStyle = hexToRgba(accent, 0.09);
+                c.fillRect(dx + 6, bg.y, 8, bg.h);
+                c.fillStyle = 'rgba(0, 0, 0, 0.45)';
+                c.fillRect(dx - 7, bg.y, 58, 18);
+                c.fillRect(dx - 7, bg.y + bg.h - 20, 58, 20);
+            }
+        } else if (pat === 'arches' || pat === 'cathedral') {
+            let aStep = 220;
+            let startX = Math.floor((bg.x - parOffX) / aStep) * aStep;
+            for (let ax = startX + 110; ax < bg.x + bg.w - parOffX + aStep; ax += aStep) {
+                let dx = ax + parOffX;
+                if (dx + 120 < viewL - 60 || dx - 120 > viewL + viewW + 60) continue;
+
+                // Cathedral stained-glass glowing lancet window!
+                if (pat === 'cathedral') {
+                    let winTop = bg.y + bg.h * 0.14;
+                    let winBot = bg.y + bg.h * 0.72;
+                    let wg = c.createLinearGradient(dx, winTop, dx, winBot);
+                    wg.addColorStop(0, hexToRgba(accent, 0.24));
+                    wg.addColorStop(0.5, hexToRgba(accent, 0.10));
+                    wg.addColorStop(1, hexToRgba(accent, 0.02));
+                    c.fillStyle = wg;
+                    c.beginPath();
+                    c.moveTo(dx - 38, winBot);
+                    c.lineTo(dx - 38, winTop + 42);
+                    c.quadraticCurveTo(dx, winTop - 16, dx + 38, winTop + 42);
+                    c.lineTo(dx + 38, winBot);
+                    c.closePath();
+                    c.fill();
+                    // Window mullions
+                    c.strokeStyle = 'rgba(0,0,0,0.35)';
+                    c.lineWidth = 2;
+                    c.beginPath();
+                    c.moveTo(dx, winTop + 12); c.lineTo(dx, winBot);
+                    c.moveTo(dx - 38, winTop + (winBot - winTop) * 0.5); c.lineTo(dx + 38, winTop + (winBot - winTop) * 0.5);
+                    c.stroke();
+                }
+
+                // Gothic stone arch frame
+                c.strokeStyle = hexToRgba(accent, 0.18);
+                c.lineWidth = 3.5;
+                c.beginPath();
+                c.moveTo(dx - 78, bg.y + bg.h);
+                c.lineTo(dx - 78, bg.y + Math.min(115, bg.h * 0.35));
+                c.quadraticCurveTo(dx, bg.y + 12, dx + 78, bg.y + Math.min(115, bg.h * 0.35));
+                c.lineTo(dx + 78, bg.y + bg.h);
+                c.stroke();
+            }
+        } else if (pat === 'trees' || pat === 'forest_deep') {
+            // Far silhouette trees + soft sunbeams for forest_deep
+            if (pat === 'forest_deep') {
+                // Soft diagonal god-ray shafts
+                c.fillStyle = hexToRgba(accent, 0.06);
+                let rStep = 260;
+                for (let rx = bg.x - 60; rx < bg.x + bg.w + 100; rx += rStep) {
+                    let dx = rx + parOffX * 0.4;
+                    if (dx + 160 < viewL || dx - 80 > viewL + viewW) continue;
+                    c.beginPath();
+                    c.moveTo(dx, bg.y);
+                    c.lineTo(dx + 65, bg.y);
+                    c.lineTo(dx - 35, bg.y + bg.h);
+                    c.lineTo(dx - 110, bg.y + bg.h);
+                    c.closePath();
+                    c.fill();
+                }
+            }
+            let tStep = 145;
+            let startX = Math.floor((bg.x - parOffX) / tStep) * tStep;
+            for (let tx = startX + 40; tx < bg.x + bg.w - parOffX + tStep; tx += tStep) {
+                let dx = tx + parOffX;
+                if (dx + 90 < viewL - 60 || dx - 90 > viewL + viewW + 60) continue;
+                let seed = Math.abs(Math.sin(tx * 12.9898) * 43758.5453) % 1;
+                let wTrunk = 16 + seed * 22;
+                c.fillStyle = 'rgba(3, 12, 14, 0.42)';
+                c.fillRect(dx - wTrunk / 2, bg.y, wTrunk, bg.h);
+                c.beginPath();
+                c.arc(dx, bg.y + bg.h * (0.18 + seed * 0.14), 52 + seed * 28, 0, Math.PI * 2);
+                c.fill();
+            }
+            if (pat === 'forest_deep') {
+                c.strokeStyle = hexToRgba(accent, 0.22);
+                c.lineWidth = 1.8;
+                c.beginPath();
+                for (let vx = bg.x + 32; vx < bg.x + bg.w; vx += 68) {
+                    if (vx < viewL - 30 || vx > viewL + viewW + 30) continue;
+                    let vh = 45 + (Math.abs(vx * 19) % 95);
+                    let sw = Math.sin(t * 0.0018 + vx * 0.04) * 7;
+                    c.moveTo(vx, bg.y);
+                    c.quadraticCurveTo(vx + sw, bg.y + vh * 0.5, vx + sw * 1.4, bg.y + vh);
+                }
+                c.stroke();
+            }
+        } else if (pat === 'crystals' || pat === 'cave_depth') {
+            if (pat === 'cave_depth') {
+                // Hanging cavern stalactites along top
+                c.fillStyle = 'rgba(2, 6, 16, 0.48)';
+                c.beginPath();
+                for (let sx = bg.x + 20; sx < bg.x + bg.w; sx += 58) {
+                    let dx = sx + parOffX * 0.5;
+                    if (dx < viewL - 40 || dx > viewL + viewW + 40) continue;
+                    let sh = 24 + (Math.abs(sx * 17) % 58);
+                    c.moveTo(dx - 16, bg.y);
+                    c.lineTo(dx, bg.y + sh);
+                    c.lineTo(dx + 16, bg.y);
+                }
+                c.fill();
+            }
+            let cStep = 145;
+            let startX = Math.floor((bg.x - parOffX) / cStep) * cStep;
+            for (let kx = startX + 45; kx < bg.x + bg.w - parOffX + cStep; kx += cStep) {
+                let dx = kx + parOffX;
+                if (dx + 50 < viewL - 60 || dx - 50 > viewL + viewW + 60) continue;
+                let ch = 42 + (Math.abs(kx * 13) % 62);
+                let pulse = 0.20 + Math.sin(t * 0.003 + kx) * 0.08;
+                c.fillStyle = hexToRgba(accent, pulse);
+                c.beginPath();
+                c.moveTo(dx - 16, bg.y + bg.h);
+                c.lineTo(dx - 5, bg.y + bg.h - ch);
+                c.lineTo(dx + 8, bg.y + bg.h - ch * 0.7);
+                c.lineTo(dx + 18, bg.y + bg.h);
+                c.closePath();
+                c.fill();
+            }
+        } else if (pat === 'mountains') {
+            // Starfield + Moon + 3 Parallax Mountain Ridges
+            c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            for (let i = 0; i < 42; i++) {
+                let sx = bg.x + ((i * 197 + 41) % Math.max(100, bg.w));
+                let sy = bg.y + ((i * 89 + 17) % Math.max(60, bg.h * 0.55));
+                if (sx < viewL - 10 || sx > viewL + viewW + 10) continue;
+                let sr = (i % 3 === 0) ? 1.8 : 1.1;
+                c.fillRect(sx, sy, sr, sr);
+            }
+            // Soft Moon
+            let mx = bg.x + bg.w * 0.72 + parOffX * 0.15;
+            let my = bg.y + bg.h * 0.24;
+            let mg = c.createRadialGradient(mx, my, 8, mx, my, 68);
+            mg.addColorStop(0, hexToRgba(accent, 0.45));
+            mg.addColorStop(0.4, hexToRgba(accent, 0.14));
+            mg.addColorStop(1, 'rgba(0,0,0,0)');
+            c.fillStyle = mg;
+            c.beginPath(); c.arc(mx, my, 68, 0, Math.PI * 2); c.fill();
+            c.fillStyle = 'rgba(235, 246, 255, 0.72)';
+            c.beginPath(); c.arc(mx, my, 18, 0, Math.PI * 2); c.fill();
+
+            // 3 layered mountain silhouettes
+            const layers = [
+                { pMul: 0.25, baseY: 0.62, amp: 0.22, col: 'rgba(15, 28, 52, 0.55)', step: 160 },
+                { pMul: 0.50, baseY: 0.74, amp: 0.18, col: 'rgba(8, 16, 34, 0.70)', step: 120 },
+                { pMul: 0.80, baseY: 0.84, amp: 0.13, col: 'rgba(4, 9, 20, 0.85)', step: 95 }
+            ];
+            for (let L of layers) {
+                c.fillStyle = L.col;
+                c.beginPath();
+                c.moveTo(bg.x, bg.y + bg.h);
+                for (let x = bg.x - L.step; x <= bg.x + bg.w + L.step; x += L.step) {
+                    let peak = Math.abs(Math.sin((x - parOffX * L.pMul) * 0.009 + L.baseY * 10));
+                    c.lineTo(x, bg.y + bg.h * (L.baseY - peak * L.amp));
+                }
+                c.lineTo(bg.x + bg.w, bg.y + bg.h);
+                c.closePath();
+                c.fill();
+            }
+        } else if (pat === 'webs') {
+            c.strokeStyle = hexToRgba(accent, 0.20);
+            c.lineWidth = 1.2;
+            c.beginPath();
+            let step = 180;
+            for (let wx = bg.x + 20; wx < bg.x + bg.w; wx += step) {
+                if (wx + step < viewL - 40 || wx > viewL + viewW + 40) continue;
+                for (let k = 1; k <= 4; k++) {
+                    let drop = k * 24;
+                    c.moveTo(wx, bg.y);
+                    c.quadraticCurveTo(wx + step * 0.5, bg.y + drop * 1.4, wx + step, bg.y);
+                }
+                // Vertical silk strands
+                let strandH = 60 + (Math.abs(wx * 23) % 130);
+                c.moveTo(wx + step * 0.35, bg.y);
+                c.lineTo(wx + step * 0.35, bg.y + strandH);
+            }
+            c.stroke();
+        } else if (pat === 'lava') {
+            // Pulsing magma floor glow + jagged volcanic cracks
+            let pulse = 0.24 + Math.sin(t * 0.003) * 0.07;
+            let lg = c.createLinearGradient(bg.x, bg.y + bg.h - 110, bg.x, bg.y + bg.h);
+            lg.addColorStop(0, 'rgba(251, 146, 60, 0)');
+            lg.addColorStop(1, `rgba(234, 88, 12, ${pulse})`);
+            c.fillStyle = lg;
+            c.fillRect(bg.x, bg.y + bg.h - 110, bg.w, 110);
+
+            c.strokeStyle = hexToRgba(accent, 0.26);
+            c.lineWidth = 2;
+            c.beginPath();
+            for (let vx = bg.x + 50; vx < bg.x + bg.w; vx += 150) {
+                if (vx < viewL - 40 || vx > viewL + viewW + 40) continue;
+                c.moveTo(vx, bg.y + bg.h);
+                c.lineTo(vx - 14, bg.y + bg.h - 42);
+                c.lineTo(vx + 8, bg.y + bg.h - 86);
+                c.lineTo(vx - 6, bg.y + bg.h - 125);
+            }
+            c.stroke();
+        } else if (pat === 'vines') {
+            c.strokeStyle = hexToRgba(accent, 0.28);
+            c.lineWidth = 2;
+            c.beginPath();
+            for (let vx = bg.x + 28; vx < bg.x + bg.w; vx += 56) {
+                if (vx < viewL - 30 || vx > viewL + viewW + 30) continue;
+                let vh = 55 + (Math.abs(vx * 19) % 110);
+                let sway = Math.sin(t * 0.0018 + vx * 0.04) * 8;
+                c.moveTo(vx, bg.y);
+                c.quadraticCurveTo(vx + sway, bg.y + vh * 0.5, vx + sway * 1.4, bg.y + vh);
+            }
+            c.stroke();
+        }
+
+        // 3. Atmosphere Particles inside zone (batched!)
+        let atm = bg.atmosphere || 'none';
+        if (atm === 'rain') {
+            c.strokeStyle = 'rgba(186, 230, 253, 0.36)';
+            c.lineWidth = 1.2;
+            c.beginPath();
+            let cnt = Math.min(44, Math.max(12, Math.floor(bg.w / 48)));
+            for (let i = 0; i < cnt; i++) {
+                let rx = bg.x + ((i * 97 + t * 0.12) % bg.w);
+                let ry = bg.y + ((i * 131 + t * 0.55) % bg.h);
+                if (rx < viewL - 20 || rx > viewL + viewW + 20) continue;
+                c.moveTo(rx, ry);
+                c.lineTo(rx - 4, ry + 14);
+            }
+            c.stroke();
+        } else if (atm === 'spores' || atm === 'embers' || atm === 'snow' || atm === 'fireflies') {
+            let isEmber = (atm === 'embers');
+            let isSnow = (atm === 'snow');
+            let isFly = (atm === 'fireflies');
+            c.fillStyle = isEmber ? 'rgba(251, 146, 60, 0.58)'
+                : isSnow ? 'rgba(224, 242, 254, 0.62)'
+                : isFly ? 'rgba(253, 224, 71, 0.68)'
+                : hexToRgba(accent, 0.48);
+            let cnt = Math.min(34, Math.max(10, Math.floor(bg.w / 62)));
+            c.beginPath();
+            for (let i = 0; i < cnt; i++) {
+                let px = bg.x + ((i * 83 + Math.sin(t * 0.0012 + i) * 32 + bg.w) % bg.w);
+                let py = isSnow
+                    ? (bg.y + ((i * 71 + t * 0.045) % bg.h))
+                    : (bg.y + ((bg.h - ((i * 71 + t * (isEmber ? 0.06 : 0.025)) % bg.h)) % bg.h));
+                if (px < viewL - 20 || px > viewL + viewW + 20) continue;
+                let r = isFly ? (2.2 + Math.sin(t * 0.004 + i) * 0.9) : (isEmber ? 2.0 : 2.2);
+                c.moveTo(px + r, py);
+                c.arc(px, py, Math.max(0.8, r), 0, Math.PI * 2);
+            }
+            c.fill();
+        } else if (atm === 'mist') {
+            let mh = Math.min(110, bg.h * 0.45);
+            let mistG = c.createLinearGradient(bg.x, bg.y + bg.h - mh, bg.x, bg.y + bg.h);
+            mistG.addColorStop(0, 'rgba(148, 163, 184, 0)');
+            mistG.addColorStop(1, hexToRgba(accent, 0.16));
+            c.fillStyle = mistG;
+            c.fillRect(bg.x, bg.y + bg.h - mh, bg.w, mh);
+        }
+
+        // 4. Optional Soft Edge Framing (atmospheric vignette along zone edges)
+        if (bg.softEdges) {
+            let fade = Math.min(56, bg.w * 0.16, bg.h * 0.16);
+            let gL = c.createLinearGradient(bg.x, 0, bg.x + fade, 0);
+            gL.addColorStop(0, 'rgba(3, 6, 14, 0.55)'); gL.addColorStop(1, 'rgba(3, 6, 14, 0)');
+            c.fillStyle = gL; c.fillRect(bg.x, bg.y, fade, bg.h);
+            let gR = c.createLinearGradient(bg.x + bg.w - fade, 0, bg.x + bg.w, 0);
+            gR.addColorStop(0, 'rgba(3, 6, 14, 0)'); gR.addColorStop(1, 'rgba(3, 6, 14, 0.55)');
+            c.fillStyle = gR; c.fillRect(bg.x + bg.w - fade, bg.y, fade, bg.h);
+            let gT = c.createLinearGradient(0, bg.y, 0, bg.y + fade);
+            gT.addColorStop(0, 'rgba(3, 6, 14, 0.48)'); gT.addColorStop(1, 'rgba(3, 6, 14, 0)');
+            c.fillStyle = gT; c.fillRect(bg.x, bg.y, bg.w, fade);
+            let gB = c.createLinearGradient(0, bg.y + bg.h - fade, 0, bg.y + bg.h);
+            gB.addColorStop(0, 'rgba(3, 6, 14, 0)'); gB.addColorStop(1, 'rgba(3, 6, 14, 0.48)');
+            c.fillStyle = gB; c.fillRect(bg.x, bg.y + bg.h - fade, bg.w, fade);
+        }
+
+        c.restore();
+    }
+    window.drawSingleCustomBackground = drawSingleCustomBackground;
+
     function drawCustomBackgrounds() {
         if (typeof ctx === 'undefined' || !ctx) return;
         let list = window.STORY_BACKGROUNDS;
@@ -151,157 +566,9 @@
         let gh = typeof GAME_HEIGHT !== 'undefined' ? GAME_HEIGHT : 400;
         let now = Date.now();
 
-        // Sort by zIndex ascending (lower drawn first / further back)
         let sorted = list.slice().sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
-
         for (let bg of sorted) {
-            if (!bg || !bg.w || !bg.h) continue;
-            if (bg.x + bg.w < cx - 80 || bg.x > cx + gw + 80 || bg.y + bg.h < cy - 80 || bg.y > cy + gh + 80) continue;
-
-            ctx.save();
-            ctx.globalAlpha = Math.max(0.05, Math.min(1, bg.opacity !== undefined ? bg.opacity : 0.95));
-
-            // Clip to zone rectangle so patterns & particles stay strictly inside!
-            ctx.beginPath();
-            ctx.rect(bg.x, bg.y, bg.w, bg.h);
-            ctx.clip();
-
-            // 1. Base Fill / Gradient
-            let topCol = bg.topColor || '#07101f';
-            let botCol = bg.bottomColor || '#0f2438';
-            if (bg.theme === 'solid') {
-                ctx.fillStyle = topCol;
-                ctx.fillRect(bg.x, bg.y, bg.w, bg.h);
-            } else {
-                let g = ctx.createLinearGradient(bg.x, bg.y, bg.x, bg.y + bg.h);
-                g.addColorStop(0, topCol);
-                g.addColorStop(1, botCol);
-                ctx.fillStyle = g;
-                ctx.fillRect(bg.x, bg.y, bg.w, bg.h);
-            }
-
-            // 2. Architectural / Organic Patterns
-            let pat = bg.pattern || 'none';
-            if (pat === 'bricks') {
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-                ctx.lineWidth = 1.5;
-                let bw = 48, bh = 26;
-                let startY = Math.max(bg.y, Math.floor(cy / bh) * bh);
-                let endY = Math.min(bg.y + bg.h, cy + gh + bh);
-                let startX = Math.max(bg.x, Math.floor(cx / bw) * bw - bw);
-                let endX = Math.min(bg.x + bg.w, cx + gw + bw);
-                ctx.beginPath();
-                for (let row = 0, ry = startY; ry <= endY; ry += bh, row++) {
-                    ctx.moveTo(startX, ry);
-                    ctx.lineTo(endX, ry);
-                    let off = (Math.floor(ry / bh) % 2) * (bw / 2);
-                    for (let rx = startX + off; rx <= endX; rx += bw) {
-                        ctx.moveTo(rx, ry);
-                        ctx.lineTo(rx, ry + bh);
-                    }
-                }
-                ctx.stroke();
-            } else if (pat === 'pillars') {
-                let pStep = 220;
-                let startX = Math.floor(bg.x / pStep) * pStep;
-                for (let px = startX; px < bg.x + bg.w; px += pStep) {
-                    if (px + 44 < cx - 60 || px > cx + gw + 60) continue;
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-                    ctx.fillRect(px, bg.y, 44, bg.h);
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-                    ctx.fillRect(px + 6, bg.y, 8, bg.h);
-                    ctx.fillRect(px - 6, bg.y, 56, 16);
-                    ctx.fillRect(px - 6, bg.y + bg.h - 18, 56, 18);
-                }
-            } else if (pat === 'arches') {
-                let aStep = 240;
-                ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-                ctx.lineWidth = 3;
-                for (let ax = bg.x + 120; ax < bg.x + bg.w; ax += aStep) {
-                    if (ax + 120 < cx - 60 || ax - 120 > cx + gw + 60) continue;
-                    ctx.beginPath();
-                    ctx.moveTo(ax - 75, bg.y + bg.h);
-                    ctx.lineTo(ax - 75, bg.y + 110);
-                    ctx.quadraticCurveTo(ax, bg.y + 18, ax + 75, bg.y + 110);
-                    ctx.lineTo(ax + 75, bg.y + bg.h);
-                    ctx.stroke();
-                }
-            } else if (pat === 'trees') {
-                let tStep = 170;
-                for (let tx = bg.x + 60; tx < bg.x + bg.w; tx += tStep) {
-                    if (tx + 80 < cx - 60 || tx - 80 > cx + gw + 60) continue;
-                    let wTrunk = 20 + ((tx * 7) % 18);
-                    ctx.fillStyle = 'rgba(4, 14, 18, 0.45)';
-                    ctx.fillRect(tx - wTrunk / 2, bg.y, wTrunk, bg.h);
-                    ctx.beginPath();
-                    ctx.arc(tx, bg.y + bg.h * 0.26, 62, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            } else if (pat === 'crystals') {
-                let cStep = 160;
-                for (let kx = bg.x + 50; kx < bg.x + bg.w; kx += cStep) {
-                    if (kx + 50 < cx - 60 || kx - 50 > cx + gw + 60) continue;
-                    let ch = 45 + ((kx * 13) % 55);
-                    let pulse = 0.22 + Math.sin(now * 0.003 + kx) * 0.08;
-                    ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
-                    ctx.beginPath();
-                    ctx.moveTo(kx - 14, bg.y + bg.h);
-                    ctx.lineTo(kx - 4, bg.y + bg.h - ch);
-                    ctx.lineTo(kx + 12, bg.y + bg.h - ch * 0.65);
-                    ctx.lineTo(kx + 18, bg.y + bg.h);
-                    ctx.closePath();
-                    ctx.fill();
-                }
-            } else if (pat === 'vines') {
-                ctx.strokeStyle = 'rgba(34, 197, 94, 0.28)';
-                ctx.lineWidth = 2;
-                for (let vx = bg.x + 28; vx < bg.x + bg.w; vx += 56) {
-                    if (vx < cx - 30 || vx > cx + gw + 30) continue;
-                    let vh = 55 + ((vx * 19) % 110);
-                    let sway = Math.sin(now * 0.0018 + vx * 0.04) * 8;
-                    ctx.beginPath();
-                    ctx.moveTo(vx, bg.y);
-                    ctx.quadraticCurveTo(vx + sway, bg.y + vh * 0.5, vx + sway * 1.4, bg.y + vh);
-                    ctx.stroke();
-                }
-            }
-
-            // 3. Atmosphere Particles inside zone
-            let atm = bg.atmosphere || 'none';
-            if (atm === 'rain') {
-                ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
-                ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                let cnt = Math.min(48, Math.max(12, Math.floor(bg.w / 45)));
-                for (let i = 0; i < cnt; i++) {
-                    let rx = bg.x + ((i * 97 + now * 0.12) % bg.w);
-                    let ry = bg.y + ((i * 131 + now * 0.55) % bg.h);
-                    if (rx < cx - 20 || rx > cx + gw + 20) continue;
-                    ctx.moveTo(rx, ry);
-                    ctx.lineTo(rx - 4, ry + 14);
-                }
-                ctx.stroke();
-            } else if (atm === 'spores' || atm === 'embers') {
-                let isEmber = (atm === 'embers');
-                ctx.fillStyle = isEmber ? 'rgba(251, 146, 60, 0.55)' : 'rgba(134, 239, 172, 0.45)';
-                let cnt = Math.min(36, Math.max(10, Math.floor(bg.w / 60)));
-                for (let i = 0; i < cnt; i++) {
-                    let px = bg.x + ((i * 83 + Math.sin(now * 0.001 + i) * 35 + bg.w) % bg.w);
-                    let py = bg.y + ((bg.h - ((i * 71 + now * (isEmber ? 0.06 : 0.025)) % bg.h)) % bg.h);
-                    if (px < cx - 20 || px > cx + gw + 20) continue;
-                    ctx.beginPath();
-                    ctx.arc(px, py, isEmber ? 2.1 : 2.5, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            } else if (atm === 'mist') {
-                let mistG = ctx.createLinearGradient(bg.x, bg.y + bg.h - 90, bg.x, bg.y + bg.h);
-                mistG.addColorStop(0, 'rgba(148, 163, 184, 0)');
-                mistG.addColorStop(1, 'rgba(148, 163, 184, 0.18)');
-                ctx.fillStyle = mistG;
-                ctx.fillRect(bg.x, bg.y + bg.h - 90, bg.w, 90);
-            }
-
-            ctx.restore();
+            drawSingleCustomBackground(ctx, bg, cx, cy, gw, gh, now);
         }
     }
     window.drawCustomBackgrounds = drawCustomBackgrounds;

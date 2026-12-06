@@ -1687,11 +1687,24 @@
             return;
         }
 
-        // C) CUSTOM BACKGROUND ZONE INSPECTOR
+        // C) CUSTOM BACKGROUND ZONE INSPECTOR (SILKSONG BACKGROUND STUDIO)
         if (sel.kind === 'background') {
             let bg = sel.ref;
+            let presets = (typeof window.BG_BIOME_PRESETS !== 'undefined' && Array.isArray(window.BG_BIOME_PRESETS)) ? window.BG_BIOME_PRESETS : [];
+            let presetBtnsHtml = presets.map(pr =>
+                `<button type="button" class="ed-bg-preset-btn" data-pid="${pr.id}" style="text-align:left; padding:4px 6px; font-size:10.5px; border-radius:5px; cursor:pointer; background:linear-gradient(135deg, ${pr.topColor}, ${pr.bottomColor}); border:1px solid ${pr.accentColor}; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${pr.label}</button>`
+            ).join('');
+            let curOp = bg.opacity !== undefined ? bg.opacity : 0.96;
+            let curPar = bg.parallax !== undefined ? bg.parallax : 0.22;
+
             box.innerHTML = `
-                <div style="font-weight:900; color:#818cf8; margin-bottom:6px; font-size:13px;">🖼️ ФОН / ЗАДНИЙ ПЛАН</div>
+                <div style="font-weight:900; color:#818cf8; margin-bottom:6px; font-size:13px;">🖼️ СТУДИЯ ФОНА (SILKSONG)</div>
+                <div style="font-size:10.5px; color:#94a3b8; margin-bottom:4px;">Готовые стили (1 клик):</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:8px;">
+                    ${presetBtnsHtml}
+                </div>
+                <button id="bg-fit-view" type="button" class="ed-ctrl-btn" style="width:100%; margin-bottom:8px; border-color:#38bdf8; color:#7dd3fc;">📐 Растянуть на весь экран камеры</button>
+
                 <label style="font-size:11px; color:#94a3b8;">Название:
                     <input id="bg-name" type="text" value="${(bg.name || 'Фон').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px 7px; border-radius:5px; box-sizing:border-box; margin:2px 0 8px 0; font-size:11.5px;">
                 </label>
@@ -1701,57 +1714,194 @@
                     <label style="font-size:11px;">Ширина <input id="ins-w" type="number" value="${Math.round(bg.w)}" class="ed-num-inp"></label>
                     <label style="font-size:11px;">Высота <input id="ins-h" type="number" value="${Math.round(bg.h)}" class="ed-num-inp"></label>
                 </div>
+
                 <label style="font-size:11px; color:#94a3b8;">Тип заливки:
                     <select id="bg-theme" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
-                        <option value="gradient" ${bg.theme !== 'solid' ? 'selected' : ''}>Градиент (верх → низ)</option>
+                        <option value="gradient" ${(!bg.theme || bg.theme === 'gradient') ? 'selected' : ''}>Градиент (верх → центр → низ)</option>
+                        <option value="radial"   ${bg.theme === 'radial' ? 'selected' : ''}>Светящийся центр (радиальный)</option>
                         <option value="solid"    ${bg.theme === 'solid' ? 'selected' : ''}>Однотонный цвет</option>
                     </select>
                 </label>
-                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11px;">
-                    <label style="display:flex; align-items:center; gap:5px;">Верх: <input id="bg-top" type="color" value="${bg.topColor || '#07101f'}" style="width:28px; height:20px; border:none; background:transparent;"></label>
-                    <label style="display:flex; align-items:center; gap:5px;">Низ: <input id="bg-bot" type="color" value="${bg.bottomColor || '#0f2438'}" style="width:28px; height:20px; border:none; background:transparent;"></label>
+                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:10.5px;">
+                    <label style="display:flex; align-items:center; gap:3px;">Верх:<input id="bg-top" type="color" value="${bg.topColor || '#061614'}" style="width:24px; height:20px; border:none; background:transparent;"></label>
+                    <label style="display:flex; align-items:center; gap:3px;">Низ:<input id="bg-bot" type="color" value="${bg.bottomColor || '#10342b'}" style="width:24px; height:20px; border:none; background:transparent;"></label>
+                    <label style="display:flex; align-items:center; gap:3px;">Свет:<input id="bg-acc" type="color" value="${bg.accentColor || '#4ade80'}" style="width:24px; height:20px; border:none; background:transparent;"></label>
                 </div>
-                <label style="font-size:11px; color:#94a3b8;">Узор / Декор:
+
+                <label style="font-size:11px; color:#94a3b8;">Стиль / Архитектура:
                     <select id="bg-pattern" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
-                        <option value="none"     ${(!bg.pattern || bg.pattern === 'none') ? 'selected' : ''}>Без узора</option>
-                        <option value="bricks"   ${bg.pattern === 'bricks' ? 'selected' : ''}>🧱 Каменная кладка</option>
-                        <option value="pillars"  ${bg.pattern === 'pillars' ? 'selected' : ''}>🏛️ Древние колонны</option>
-                        <option value="arches"   ${bg.pattern === 'arches' ? 'selected' : ''}>⛩️ Готические арки</option>
-                        <option value="trees"    ${bg.pattern === 'trees' ? 'selected' : ''}>🌲 Силуэты леса</option>
-                        <option value="crystals" ${bg.pattern === 'crystals' ? 'selected' : ''}>💎 Светящиеся кристаллы</option>
-                        <option value="vines"    ${bg.pattern === 'vines' ? 'selected' : ''}>🌿 Свисающие лианы</option>
+                        <option value="none"        ${(!bg.pattern || bg.pattern === 'none') ? 'selected' : ''}>Без узора</option>
+                        <option value="forest_deep" ${bg.pattern === 'forest_deep' ? 'selected' : ''}>🌿 Глубокий лес + лучи + лианы</option>
+                        <option value="cave_depth"  ${bg.pattern === 'cave_depth' ? 'selected' : ''}>💎 Пещера (сталактиты + кристаллы)</option>
+                        <option value="cathedral"   ${bg.pattern === 'cathedral' ? 'selected' : ''}>🏰 Собор (арки + витражи)</option>
+                        <option value="mountains"   ${bg.pattern === 'mountains' ? 'selected' : ''}>🌄 Ночные горы + луна + звёзды</option>
+                        <option value="webs"        ${bg.pattern === 'webs' ? 'selected' : ''}>🕸️ Шёлковая паутина</option>
+                        <option value="lava"        ${bg.pattern === 'lava' ? 'selected' : ''}>🔥 Вулканические трещины</option>
+                        <option value="arches"      ${bg.pattern === 'arches' ? 'selected' : ''}>⛩️ Готические арки</option>
+                        <option value="pillars"     ${bg.pattern === 'pillars' ? 'selected' : ''}>🏛️ Древние колонны</option>
+                        <option value="bricks"      ${bg.pattern === 'bricks' ? 'selected' : ''}>🧱 Каменная кладка</option>
+                        <option value="trees"       ${bg.pattern === 'trees' ? 'selected' : ''}>🌲 Силуэты деревьев</option>
+                        <option value="crystals"    ${bg.pattern === 'crystals' ? 'selected' : ''}>💠 Кристаллы</option>
+                        <option value="vines"       ${bg.pattern === 'vines' ? 'selected' : ''}>🌱 Лианы</option>
                     </select>
                 </label>
-                <label style="font-size:11px; color:#94a3b8;">Атмосфера (частицы):
+
+                <label style="font-size:11px; color:#94a3b8;">Атмосфера / Погода:
                     <select id="bg-atm" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin:2px 0 8px 0;">
-                        <option value="none"   ${(!bg.atmosphere || bg.atmosphere === 'none') ? 'selected' : ''}>Без частиц</option>
-                        <option value="rain"   ${bg.atmosphere === 'rain' ? 'selected' : ''}>🌧️ Дождь</option>
-                        <option value="spores" ${bg.atmosphere === 'spores' ? 'selected' : ''}>✨ Лесные споры</option>
-                        <option value="embers" ${bg.atmosphere === 'embers' ? 'selected' : ''}>🔥 Искры / Пепел</option>
-                        <option value="mist"   ${bg.atmosphere === 'mist' ? 'selected' : ''}>🌫️ Нижний туман</option>
+                        <option value="none"      ${(!bg.atmosphere || bg.atmosphere === 'none') ? 'selected' : ''}>Без частиц</option>
+                        <option value="spores"    ${bg.atmosphere === 'spores' ? 'selected' : ''}>✨ Светящиеся споры</option>
+                        <option value="fireflies" ${bg.atmosphere === 'fireflies' ? 'selected' : ''}>🌟 Светлячки</option>
+                        <option value="rain"      ${bg.atmosphere === 'rain' ? 'selected' : ''}>🌧️ Дождь</option>
+                        <option value="snow"      ${bg.atmosphere === 'snow' ? 'selected' : ''}>❄️ Снег / Пепел вниз</option>
+                        <option value="embers"    ${bg.atmosphere === 'embers' ? 'selected' : ''}>🔥 Огненные искры</option>
+                        <option value="mist"      ${bg.atmosphere === 'mist' ? 'selected' : ''}>🌫️ Нижний туман</option>
                     </select>
                 </label>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
-                    <label style="font-size:11px;">Прозрачн. (0.1..1) <input id="bg-op" type="number" min="0.1" max="1" step="0.05" value="${bg.opacity !== undefined ? bg.opacity : 0.95}" class="ed-num-inp"></label>
-                    <label style="font-size:11px;">Слой (zIndex) <input id="bg-z" type="number" value="${bg.zIndex || 0}" class="ed-num-inp"></label>
+
+                <!-- Custom Image Upload / Texture -->
+                <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:7px; margin-bottom:8px;">
+                    <div style="font-size:11px; color:#cbd5e1; font-weight:bold; margin-bottom:5px;">🖼️ Своя картинка фона (PNG/JPG):</div>
+                    <input id="bg-img-file" type="file" accept="image/*" style="display:none;">
+                    <div style="display:flex; gap:5px; margin-bottom:5px;">
+                        <button id="bg-img-upload" type="button" class="ed-ctrl-btn" style="flex:1; border-color:#a855f7; color:#e9d5ff; font-size:10.5px;">📂 Загрузить файл</button>
+                        ${bg.imageUrl ? `<button id="bg-img-clear" type="button" class="ed-ctrl-btn" style="border-color:#ef4444; color:#fca5a5; font-size:10.5px;">✕</button>` : ''}
+                    </div>
+                    ${bg.imageUrl ? `
+                    <select id="bg-img-fit" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:4px; font-size:10.5px;">
+                        <option value="cover" ${(bg.imageFit !== 'tile') ? 'selected' : ''}>Растянуть на всю зону</option>
+                        <option value="tile"  ${(bg.imageFit === 'tile') ? 'selected' : ''}>Замостить плиткой (repeat)</option>
+                    </select>` : ''}
                 </div>
+
+                <div style="margin-bottom:6px; font-size:11px; color:#cbd5e1;">
+                    <div style="display:flex; justify-content:space-between;"><span>Прозрачность:</span><b id="bg-op-val">${Math.round(curOp * 100)}%</b></div>
+                    <input id="bg-op" type="range" min="0.1" max="1" step="0.05" value="${curOp}" style="width:100%;">
+                </div>
+                <div style="margin-bottom:8px; font-size:11px; color:#cbd5e1;">
+                    <div style="display:flex; justify-content:space-between;"><span>Глубина (параллакс):</span><b id="bg-par-val">${Math.round(curPar * 100)}%</b></div>
+                    <input id="bg-par" type="range" min="0" max="0.55" step="0.05" value="${curPar}" style="width:100%;">
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; font-size:11px;">
+                    <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input id="bg-soft" type="checkbox" ${bg.softEdges !== false ? 'checked' : ''}> ✨ Мягкие края</label>
+                    <label style="display:flex; align-items:center; gap:4px;">Слой: <input id="bg-z" type="number" value="${bg.zIndex || 0}" class="ed-num-inp" style="width:46px;"></label>
+                </div>
+
                 <div style="display:flex; gap:6px;">
                     <button id="ins-dup" class="ed-ctrl-btn" style="flex:1;">📋 Дубль</button>
                     <button id="ins-del" class="ed-ctrl-btn" style="flex:1; border-color:#ef4444; color:#fca5a5;">🗑️ Удалить</button>
                 </div>
             `;
             styleNumInputs();
+
+            // 1-click Biome Presets
+            box.querySelectorAll('.ed-bg-preset-btn').forEach(btn => {
+                btn.onclick = () => {
+                    let pr = presets.find(p => p.id === btn.dataset.pid);
+                    if (!pr) return;
+                    pushUndo();
+                    bg.name = pr.name;
+                    bg.theme = pr.theme;
+                    bg.topColor = pr.topColor;
+                    bg.bottomColor = pr.bottomColor;
+                    bg.accentColor = pr.accentColor;
+                    bg.pattern = pr.pattern;
+                    bg.atmosphere = pr.atmosphere;
+                    bg.parallax = pr.parallax;
+                    bg.softEdges = pr.softEdges;
+                    bg.opacity = pr.opacity;
+                    saveWorldOverrides();
+                    updateInspectorUI();
+                    renderEditor();
+                    setStatus(`🖼️ Применён стиль «${pr.name}»!`, pr.accentColor);
+                };
+            });
+
+            // Fit to current camera view
+            document.getElementById('bg-fit-view').onclick = () => {
+                let cw = edCanvas ? edCanvas.width : 1000;
+                let ch = edCanvas ? edCanvas.height : 500;
+                pushUndo();
+                bg.x = Math.round(ed.camX);
+                bg.y = Math.round(ed.camY);
+                bg.w = Math.max(200, Math.round(cw / ed.zoom));
+                bg.h = Math.max(160, Math.round(ch / ed.zoom));
+                saveWorldOverrides();
+                updateInspectorUI();
+                renderEditor();
+                setStatus('📐 Фон растянут точно по экрану камеры!', '#38bdf8');
+            };
+
+            // Custom image uploader (auto-downscales to max 1024px JPEG/WebP so saves stay fast!)
+            let fileInp = document.getElementById('bg-img-file');
+            document.getElementById('bg-img-upload').onclick = () => fileInp.click();
+            fileInp.onchange = (ev) => {
+                let file = ev.target.files && ev.target.files[0];
+                if (!file) return;
+                let reader = new FileReader();
+                reader.onload = () => {
+                    let img = new Image();
+                    img.onload = () => {
+                        let maxDim = 960;
+                        let sc = Math.min(1, maxDim / Math.max(img.width, img.height));
+                        let tmp = document.createElement('canvas');
+                        tmp.width = Math.max(1, Math.round(img.width * sc));
+                        tmp.height = Math.max(1, Math.round(img.height * sc));
+                        tmp.getContext('2d').drawImage(img, 0, 0, tmp.width, tmp.height);
+                        let dataUrl = tmp.toDataURL('image/jpeg', 0.82);
+                        pushUndo();
+                        bg.imageUrl = dataUrl;
+                        bg.imageFit = bg.imageFit || 'cover';
+                        saveWorldOverrides();
+                        updateInspectorUI();
+                        renderEditor();
+                        setStatus('🖼️ Своя картинка фона загружена!', '#c084fc');
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            };
+            let clearBtn = document.getElementById('bg-img-clear');
+            if (clearBtn) {
+                clearBtn.onclick = () => {
+                    pushUndo();
+                    delete bg.imageUrl;
+                    saveWorldOverrides();
+                    updateInspectorUI();
+                    renderEditor();
+                };
+            }
+            let fitSel = document.getElementById('bg-img-fit');
+            if (fitSel) {
+                fitSel.onchange = e => { pushUndo(); bg.imageFit = e.target.value; saveWorldOverrides(); renderEditor(); };
+            }
+
             document.getElementById('bg-name').onchange = e => { pushUndo(); bg.name = e.target.value; saveWorldOverrides(); renderEditor(); };
             bindNumberInput('ins-x', v => { pushUndo(); bg.x = v; saveWorldOverrides(); renderEditor(); });
             bindNumberInput('ins-y', v => { pushUndo(); bg.y = v; saveWorldOverrides(); renderEditor(); });
             bindNumberInput('ins-w', v => { pushUndo(); bg.w = Math.max(40, v); saveWorldOverrides(); renderEditor(); });
             bindNumberInput('ins-h', v => { pushUndo(); bg.h = Math.max(40, v); saveWorldOverrides(); renderEditor(); });
             document.getElementById('bg-theme').onchange = e => { pushUndo(); bg.theme = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('bg-top').oninput = e => { bg.topColor = e.target.value; renderEditor(); };
             document.getElementById('bg-top').onchange = e => { pushUndo(); bg.topColor = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('bg-bot').oninput = e => { bg.bottomColor = e.target.value; renderEditor(); };
             document.getElementById('bg-bot').onchange = e => { pushUndo(); bg.bottomColor = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('bg-acc').oninput = e => { bg.accentColor = e.target.value; renderEditor(); };
+            document.getElementById('bg-acc').onchange = e => { pushUndo(); bg.accentColor = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('bg-pattern').onchange = e => { pushUndo(); bg.pattern = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('bg-atm').onchange = e => { pushUndo(); bg.atmosphere = e.target.value; saveWorldOverrides(); renderEditor(); };
-            bindNumberInput('bg-op', v => { pushUndo(); bg.opacity = Math.max(0.1, Math.min(1, v)); saveWorldOverrides(); renderEditor(); });
+            document.getElementById('bg-op').oninput = e => {
+                bg.opacity = parseFloat(e.target.value) || 0.95;
+                document.getElementById('bg-op-val').textContent = Math.round(bg.opacity * 100) + '%';
+                renderEditor();
+            };
+            document.getElementById('bg-op').onchange = () => { pushUndo(); saveWorldOverrides(); };
+            document.getElementById('bg-par').oninput = e => {
+                bg.parallax = parseFloat(e.target.value) || 0;
+                document.getElementById('bg-par-val').textContent = Math.round(bg.parallax * 100) + '%';
+                renderEditor();
+            };
+            document.getElementById('bg-par').onchange = () => { pushUndo(); saveWorldOverrides(); };
+            document.getElementById('bg-soft').onchange = e => { pushUndo(); bg.softEdges = e.target.checked; saveWorldOverrides(); renderEditor(); };
             bindNumberInput('bg-z', v => { pushUndo(); bg.zIndex = v; saveWorldOverrides(); renderEditor(); });
             document.getElementById('ins-dup').onclick = duplicateSelected;
             document.getElementById('ins-del').onclick = deleteSelected;
@@ -2483,22 +2633,30 @@
                 pushUndo();
 
                 if (preset.isBackground) {
+                    let isQuickClick = (box.w < 35 && box.h < 35);
+                    let bw = isQuickClick ? 960 : Math.max(100, box.w);
+                    let bh = isQuickClick ? 520 : Math.max(80, box.h);
+                    let bx = isQuickClick ? Math.round(box.x - bw / 2) : box.x;
+                    let by = isQuickClick ? Math.round(box.y - bh / 2) : box.y;
                     let bg = {
                         id: 'bg_' + Date.now().toString(36),
-                        name: 'Фон комнаты',
-                        x: box.x, y: box.y,
-                        w: Math.max(80, box.w), h: Math.max(60, box.h),
+                        name: 'Мшистый Грот',
+                        x: bx, y: by,
+                        w: bw, h: bh,
                         theme: 'gradient',
-                        topColor: '#07101f',
-                        bottomColor: '#132a46',
-                        pattern: 'bricks',
-                        atmosphere: 'none',
-                        opacity: 0.95,
+                        topColor: '#061614',
+                        bottomColor: '#10342b',
+                        accentColor: '#4ade80',
+                        pattern: 'forest_deep',
+                        atmosphere: 'spores',
+                        parallax: 0.22,
+                        softEdges: true,
+                        opacity: 0.96,
                         zIndex: 0
                     };
                     getLiveBackgrounds().push(bg);
                     ed.selectedItems = [{ kind: 'background', ref: bg }];
-                    setStatus('🖼️ Добавлена зона фона! Настрой цвета, узор и атмосферу справа.', '#818cf8');
+                    setStatus('🖼️ Фон создан! Справа 10 готовых стилей Silksong, загрузка картинки и «Растянуть на экран».', '#818cf8');
                 } else if (preset.isLink && preset.kindType === 'transition') {
                     let rn = detectRoomNumberAt(box.x + box.w / 2, box.y + box.h / 2);
                     let tr = {
@@ -2771,29 +2929,28 @@
             drawRoomFrame(ctx, 1420, 4530, 1000, 400, 'КОМНАТА 5 (АРЕНА БОССА)', 'rgba(236, 72, 153, 0.28)');
         }
 
-        // 2B. Custom Background Zones (rendered behind platforms)
+        // 2B. Custom Background Zones (rendered live with full Silksong details behind platforms!)
         if (ed.mode === 'story') {
-            for (let bg of getLiveBackgrounds()) {
+            let sortedBgs = getLiveBackgrounds().slice().sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+            let nowMs = Date.now();
+            for (let bg of sortedBgs) {
                 if (!bg || bg.x + bg.w < viewL - 50 || bg.x > viewR + 50 || bg.y + bg.h < viewT - 50 || bg.y > viewB + 50) continue;
                 let sel = isSelected('background', bg);
                 ctx.save();
-                ctx.globalAlpha = Math.max(0.25, Math.min(0.75, bg.opacity || 0.7));
-                if (bg.theme === 'solid') {
-                    ctx.fillStyle = bg.topColor || '#07101f';
+                if (typeof window.drawSingleCustomBackground === 'function') {
+                    window.drawSingleCustomBackground(ctx, bg, viewL, viewT, viewR - viewL, viewB - viewT, nowMs);
                 } else {
-                    let grd = ctx.createLinearGradient(bg.x, bg.y, bg.x, bg.y + bg.h);
-                    grd.addColorStop(0, bg.topColor || '#07101f');
-                    grd.addColorStop(1, bg.bottomColor || '#132a46');
-                    ctx.fillStyle = grd;
+                    ctx.globalAlpha = Math.max(0.25, Math.min(0.85, bg.opacity || 0.8));
+                    ctx.fillStyle = bg.topColor || '#07101f';
+                    ctx.fillRect(bg.x, bg.y, bg.w, bg.h);
                 }
-                ctx.fillRect(bg.x, bg.y, bg.w, bg.h);
                 ctx.globalAlpha = 1;
-                ctx.strokeStyle = sel ? '#ffffff' : '#818cf8';
+                ctx.strokeStyle = sel ? '#ffffff' : 'rgba(129, 140, 248, 0.72)';
                 ctx.lineWidth = (sel ? 3 : 1.5) / ed.zoom;
                 ctx.setLineDash([8 / ed.zoom, 5 / ed.zoom]);
                 ctx.strokeRect(bg.x, bg.y, bg.w, bg.h);
                 ctx.setLineDash([]);
-                ctx.fillStyle = sel ? '#ffffff' : '#a5b4fc';
+                ctx.fillStyle = sel ? '#ffffff' : '#c7d2fe';
                 ctx.font = `bold ${Math.round(11 / Math.max(0.5, ed.zoom))}px sans-serif`;
                 ctx.textAlign = 'left';
                 ctx.fillText(`🖼️ ${bg.name || 'Фон'} (${bg.pattern || 'none'})`, bg.x + 8 / ed.zoom, bg.y + 16 / ed.zoom);

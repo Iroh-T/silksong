@@ -1,9 +1,13 @@
 {
-  "generatedAt": "2026-12-05T19:30:33.822Z",
+  "generatedAt": "2026-12-06T13:17:07.786Z",
   "silksong": [
     {
       "path": ".gitattributes",
       "size": 66
+    },
+    {
+      "path": ".github/workflows/build_wasm.yml",
+      "size": 1354
     },
     {
       "path": ".gitignore",
@@ -18,287 +22,299 @@
       "size": 40345
     },
     {
-      "path": "assets\\cave\\boulder1.png",
+      "path": "assets/cave/boulder1.png",
       "size": 3755
     },
     {
-      "path": "assets\\cave\\boulder2.png",
+      "path": "assets/cave/boulder2.png",
       "size": 4123
     },
     {
-      "path": "assets\\cave\\boulder3.png",
+      "path": "assets/cave/boulder3.png",
       "size": 3149
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00000.png",
+      "path": "assets/mossy/platform_moss.png",
+      "size": 21813
+    },
+    {
+      "path": "assets/mossy/vine_left.png",
+      "size": 11940
+    },
+    {
+      "path": "assets/mossy/vine_right.png",
+      "size": 9472
+    },
+    {
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00000.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00005.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00005.png",
       "size": 1359
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00010.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00010.png",
       "size": 1330
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00015.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00015.png",
       "size": 1350
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00020.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00020.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00025.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00025.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00030.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00030.png",
       "size": 1339
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00035.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00035.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00040.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00040.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00045.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00045.png",
       "size": 1350
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00050.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00050.png",
       "size": 1330
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00055.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00055.png",
       "size": 1359
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00000.png",
+      "path": "assets/plants/comp/Comp 1_00000.png",
       "size": 37776
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00001.png",
+      "path": "assets/plants/comp/Comp 1_00001.png",
       "size": 37844
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00002.png",
+      "path": "assets/plants/comp/Comp 1_00002.png",
       "size": 37941
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00003.png",
+      "path": "assets/plants/comp/Comp 1_00003.png",
       "size": 38169
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00004.png",
+      "path": "assets/plants/comp/Comp 1_00004.png",
       "size": 38431
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00005.png",
+      "path": "assets/plants/comp/Comp 1_00005.png",
       "size": 38833
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00006.png",
+      "path": "assets/plants/comp/Comp 1_00006.png",
       "size": 39048
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00007.png",
+      "path": "assets/plants/comp/Comp 1_00007.png",
       "size": 39215
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00008.png",
+      "path": "assets/plants/comp/Comp 1_00008.png",
       "size": 39426
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00009.png",
+      "path": "assets/plants/comp/Comp 1_00009.png",
       "size": 39736
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00010.png",
+      "path": "assets/plants/comp/Comp 1_00010.png",
       "size": 39878
     },
     {
-      "path": "assets\\plants\\comp\\Comp 1_00011.png",
+      "path": "assets/plants/comp/Comp 1_00011.png",
       "size": 39942
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00000.png",
+      "path": "assets/plants/plant1/opt/Plant1_00000.png",
       "size": 2128
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00008.png",
+      "path": "assets/plants/plant1/opt/Plant1_00008.png",
       "size": 2129
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00016.png",
+      "path": "assets/plants/plant1/opt/Plant1_00016.png",
       "size": 2134
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00024.png",
+      "path": "assets/plants/plant1/opt/Plant1_00024.png",
       "size": 2152
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00032.png",
+      "path": "assets/plants/plant1/opt/Plant1_00032.png",
       "size": 2147
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00040.png",
+      "path": "assets/plants/plant1/opt/Plant1_00040.png",
       "size": 2158
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00048.png",
+      "path": "assets/plants/plant1/opt/Plant1_00048.png",
       "size": 2177
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00056.png",
+      "path": "assets/plants/plant1/opt/Plant1_00056.png",
       "size": 2173
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00064.png",
+      "path": "assets/plants/plant1/opt/Plant1_00064.png",
       "size": 2189
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00072.png",
+      "path": "assets/plants/plant1/opt/Plant1_00072.png",
       "size": 2186
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00080.png",
+      "path": "assets/plants/plant1/opt/Plant1_00080.png",
       "size": 2169
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00088.png",
+      "path": "assets/plants/plant1/opt/Plant1_00088.png",
       "size": 2160
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00000.png",
+      "path": "assets/plants/plant2/opt/Plant2_00000.png",
       "size": 3535
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00008.png",
+      "path": "assets/plants/plant2/opt/Plant2_00008.png",
       "size": 3526
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00016.png",
+      "path": "assets/plants/plant2/opt/Plant2_00016.png",
       "size": 3586
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00024.png",
+      "path": "assets/plants/plant2/opt/Plant2_00024.png",
       "size": 3564
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00032.png",
+      "path": "assets/plants/plant2/opt/Plant2_00032.png",
       "size": 3533
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00040.png",
+      "path": "assets/plants/plant2/opt/Plant2_00040.png",
       "size": 3546
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00048.png",
+      "path": "assets/plants/plant2/opt/Plant2_00048.png",
       "size": 3486
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00056.png",
+      "path": "assets/plants/plant2/opt/Plant2_00056.png",
       "size": 3477
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00064.png",
+      "path": "assets/plants/plant2/opt/Plant2_00064.png",
       "size": 3445
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00072.png",
+      "path": "assets/plants/plant2/opt/Plant2_00072.png",
       "size": 3478
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00080.png",
+      "path": "assets/plants/plant2/opt/Plant2_00080.png",
       "size": 3472
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00088.png",
+      "path": "assets/plants/plant2/opt/Plant2_00088.png",
       "size": 3524
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00000.png",
+      "path": "assets/plants/plant3/opt/Plant3_00000.png",
       "size": 4605
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00008.png",
+      "path": "assets/plants/plant3/opt/Plant3_00008.png",
       "size": 4584
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00016.png",
+      "path": "assets/plants/plant3/opt/Plant3_00016.png",
       "size": 4616
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00024.png",
+      "path": "assets/plants/plant3/opt/Plant3_00024.png",
       "size": 4641
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00032.png",
+      "path": "assets/plants/plant3/opt/Plant3_00032.png",
       "size": 4600
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00040.png",
+      "path": "assets/plants/plant3/opt/Plant3_00040.png",
       "size": 4520
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00048.png",
+      "path": "assets/plants/plant3/opt/Plant3_00048.png",
       "size": 4426
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00056.png",
+      "path": "assets/plants/plant3/opt/Plant3_00056.png",
       "size": 4447
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00064.png",
+      "path": "assets/plants/plant3/opt/Plant3_00064.png",
       "size": 4462
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00072.png",
+      "path": "assets/plants/plant3/opt/Plant3_00072.png",
       "size": 4537
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00080.png",
+      "path": "assets/plants/plant3/opt/Plant3_00080.png",
       "size": 4553
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00088.png",
+      "path": "assets/plants/plant3/opt/Plant3_00088.png",
       "size": 4577
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00000.png",
+      "path": "assets/slime/opt/SlimeBasic_00000.png",
       "size": 3263
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00004.png",
+      "path": "assets/slime/opt/SlimeBasic_00004.png",
       "size": 3131
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00008.png",
+      "path": "assets/slime/opt/SlimeBasic_00008.png",
       "size": 3048
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00012.png",
+      "path": "assets/slime/opt/SlimeBasic_00012.png",
       "size": 2959
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00016.png",
+      "path": "assets/slime/opt/SlimeBasic_00016.png",
       "size": 2967
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00020.png",
+      "path": "assets/slime/opt/SlimeBasic_00020.png",
       "size": 2991
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00024.png",
+      "path": "assets/slime/opt/SlimeBasic_00024.png",
       "size": 3122
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00028.png",
+      "path": "assets/slime/opt/SlimeBasic_00028.png",
       "size": 3212
     },
     {
@@ -318,12 +334,28 @@
       "size": 179307
     },
     {
+      "path": "cpp_bridge.js",
+      "size": 10523
+    },
+    {
+      "path": "cpp_engine/build_cpp.bat",
+      "size": 657
+    },
+    {
+      "path": "cpp_engine/README_FOR_YAROSLAV.md",
+      "size": 3123
+    },
+    {
+      "path": "cpp_engine/sim.cpp",
+      "size": 9484
+    },
+    {
       "path": "dev_download.js",
       "size": 27597
     },
     {
       "path": "editor.js",
-      "size": 196678
+      "size": 207780
     },
     {
       "path": "fullindex.html",
@@ -331,7 +363,7 @@
     },
     {
       "path": "game.js",
-      "size": 270054
+      "size": 270592
     },
     {
       "path": "gfx_vfx.js",
@@ -339,11 +371,15 @@
     },
     {
       "path": "index.html",
-      "size": 107633
+      "size": 108417
     },
     {
       "path": "lighting.js",
       "size": 25253
+    },
+    {
+      "path": "local_server.js",
+      "size": 1429
     },
     {
       "path": "lost_lace.mp3",
@@ -355,15 +391,23 @@
     },
     {
       "path": "player.js",
-      "size": 304704
+      "size": 311299
+    },
+    {
+      "path": "play_local.bat",
+      "size": 161
     },
     {
       "path": "script.js",
       "size": 671
     },
     {
+      "path": "silksong_gfx.js",
+      "size": 48424
+    },
+    {
       "path": "story.js",
-      "size": 579513
+      "size": 579930
     },
     {
       "path": "style.css",
@@ -371,7 +415,7 @@
     },
     {
       "path": "world_custom.js",
-      "size": 40193
+      "size": 55329
     },
     {
       "path": "битва с боссом огня.mp3",
@@ -384,431 +428,431 @@
   ],
   "models": [
     {
-      "path": "assets\\cave\\boulder1.png",
+      "path": "assets/cave/boulder1.png",
       "size": 3755
     },
     {
-      "path": "assets\\cave\\boulder2.png",
+      "path": "assets/cave/boulder2.png",
       "size": 4123
     },
     {
-      "path": "assets\\cave\\boulder3.png",
+      "path": "assets/cave/boulder3.png",
       "size": 3149
     },
     {
-      "path": "assets\\mossy\\Mossy - BackgroundDecoration.png",
+      "path": "assets/mossy/Mossy - BackgroundDecoration.png",
       "size": 5036691
     },
     {
-      "path": "assets\\mossy\\Mossy - Decorations&Hazards.png",
+      "path": "assets/mossy/Mossy - Decorations&Hazards.png",
       "size": 4945046
     },
     {
-      "path": "assets\\mossy\\Mossy - FloatingPlatforms.png",
+      "path": "assets/mossy/Mossy - FloatingPlatforms.png",
       "size": 2429406
     },
     {
-      "path": "assets\\mossy\\Mossy - Hanging Plants.png",
+      "path": "assets/mossy/Mossy - Hanging Plants.png",
       "size": 1929431
     },
     {
-      "path": "assets\\mossy\\Mossy - MossyHills.png",
+      "path": "assets/mossy/Mossy - MossyHills.png",
       "size": 1800672
     },
     {
-      "path": "assets\\mossy\\Mossy - TileSet.png",
+      "path": "assets/mossy/Mossy - TileSet.png",
       "size": 3632811
     },
     {
-      "path": "assets\\mossy\\platform_moss.png",
+      "path": "assets/mossy/platform_moss.png",
       "size": 21813
     },
     {
-      "path": "assets\\mossy\\vine_left.png",
+      "path": "assets/mossy/vine_left.png",
       "size": 11940
     },
     {
-      "path": "assets\\mossy\\vine_right.png",
+      "path": "assets/mossy/vine_right.png",
       "size": 9472
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00000.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00000.png",
       "size": 105947
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00005.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00005.png",
       "size": 103394
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00010.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00010.png",
       "size": 103939
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00015.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00015.png",
       "size": 103930
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00020.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00020.png",
       "size": 103928
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00025.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00025.png",
       "size": 103999
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00030.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00030.png",
       "size": 103800
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00035.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00035.png",
       "size": 103999
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00040.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00040.png",
       "size": 103928
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00045.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00045.png",
       "size": 103930
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00050.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00050.png",
       "size": 103939
     },
     {
-      "path": "assets\\plants\\blue_flower\\BlueFlower_00055.png",
+      "path": "assets/plants/blue_flower/BlueFlower_00055.png",
       "size": 103394
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00000.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00000.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00005.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00005.png",
       "size": 1359
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00010.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00010.png",
       "size": 1330
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00015.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00015.png",
       "size": 1350
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00020.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00020.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00025.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00025.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00030.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00030.png",
       "size": 1339
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00035.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00035.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00040.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00040.png",
       "size": 1343
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00045.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00045.png",
       "size": 1350
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00050.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00050.png",
       "size": 1330
     },
     {
-      "path": "assets\\plants\\blue_flower\\opt\\BlueFlower_00055.png",
+      "path": "assets/plants/blue_flower/opt/BlueFlower_00055.png",
       "size": 1359
     },
     {
-      "path": "assets\\plants\\Comp 1_00000.png",
+      "path": "assets/plants/Comp 1_00000.png",
       "size": 37776
     },
     {
-      "path": "assets\\plants\\Comp 1_00001.png",
+      "path": "assets/plants/Comp 1_00001.png",
       "size": 37844
     },
     {
-      "path": "assets\\plants\\Comp 1_00002.png",
+      "path": "assets/plants/Comp 1_00002.png",
       "size": 37941
     },
     {
-      "path": "assets\\plants\\Comp 1_00003.png",
+      "path": "assets/plants/Comp 1_00003.png",
       "size": 38169
     },
     {
-      "path": "assets\\plants\\Comp 1_00004.png",
+      "path": "assets/plants/Comp 1_00004.png",
       "size": 38431
     },
     {
-      "path": "assets\\plants\\Comp 1_00005.png",
+      "path": "assets/plants/Comp 1_00005.png",
       "size": 38833
     },
     {
-      "path": "assets\\plants\\Comp 1_00006.png",
+      "path": "assets/plants/Comp 1_00006.png",
       "size": 39048
     },
     {
-      "path": "assets\\plants\\Comp 1_00007.png",
+      "path": "assets/plants/Comp 1_00007.png",
       "size": 39215
     },
     {
-      "path": "assets\\plants\\Comp 1_00008.png",
+      "path": "assets/plants/Comp 1_00008.png",
       "size": 39426
     },
     {
-      "path": "assets\\plants\\Comp 1_00009.png",
+      "path": "assets/plants/Comp 1_00009.png",
       "size": 39736
     },
     {
-      "path": "assets\\plants\\Comp 1_00010.png",
+      "path": "assets/plants/Comp 1_00010.png",
       "size": 39878
     },
     {
-      "path": "assets\\plants\\Comp 1_00011.png",
+      "path": "assets/plants/Comp 1_00011.png",
       "size": 39942
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00000.png",
+      "path": "assets/plants/plant1/opt/Plant1_00000.png",
       "size": 2128
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00008.png",
+      "path": "assets/plants/plant1/opt/Plant1_00008.png",
       "size": 2129
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00016.png",
+      "path": "assets/plants/plant1/opt/Plant1_00016.png",
       "size": 2134
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00024.png",
+      "path": "assets/plants/plant1/opt/Plant1_00024.png",
       "size": 2152
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00032.png",
+      "path": "assets/plants/plant1/opt/Plant1_00032.png",
       "size": 2147
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00040.png",
+      "path": "assets/plants/plant1/opt/Plant1_00040.png",
       "size": 2158
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00048.png",
+      "path": "assets/plants/plant1/opt/Plant1_00048.png",
       "size": 2177
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00056.png",
+      "path": "assets/plants/plant1/opt/Plant1_00056.png",
       "size": 2173
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00064.png",
+      "path": "assets/plants/plant1/opt/Plant1_00064.png",
       "size": 2189
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00072.png",
+      "path": "assets/plants/plant1/opt/Plant1_00072.png",
       "size": 2186
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00080.png",
+      "path": "assets/plants/plant1/opt/Plant1_00080.png",
       "size": 2169
     },
     {
-      "path": "assets\\plants\\plant1\\opt\\Plant1_00088.png",
+      "path": "assets/plants/plant1/opt/Plant1_00088.png",
       "size": 2160
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00000.png",
+      "path": "assets/plants/plant2/opt/Plant2_00000.png",
       "size": 3535
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00008.png",
+      "path": "assets/plants/plant2/opt/Plant2_00008.png",
       "size": 3526
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00016.png",
+      "path": "assets/plants/plant2/opt/Plant2_00016.png",
       "size": 3586
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00024.png",
+      "path": "assets/plants/plant2/opt/Plant2_00024.png",
       "size": 3564
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00032.png",
+      "path": "assets/plants/plant2/opt/Plant2_00032.png",
       "size": 3533
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00040.png",
+      "path": "assets/plants/plant2/opt/Plant2_00040.png",
       "size": 3546
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00048.png",
+      "path": "assets/plants/plant2/opt/Plant2_00048.png",
       "size": 3486
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00056.png",
+      "path": "assets/plants/plant2/opt/Plant2_00056.png",
       "size": 3477
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00064.png",
+      "path": "assets/plants/plant2/opt/Plant2_00064.png",
       "size": 3445
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00072.png",
+      "path": "assets/plants/plant2/opt/Plant2_00072.png",
       "size": 3478
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00080.png",
+      "path": "assets/plants/plant2/opt/Plant2_00080.png",
       "size": 3472
     },
     {
-      "path": "assets\\plants\\plant2\\opt\\Plant2_00088.png",
+      "path": "assets/plants/plant2/opt/Plant2_00088.png",
       "size": 3524
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00000.png",
+      "path": "assets/plants/plant3/opt/Plant3_00000.png",
       "size": 4605
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00008.png",
+      "path": "assets/plants/plant3/opt/Plant3_00008.png",
       "size": 4584
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00016.png",
+      "path": "assets/plants/plant3/opt/Plant3_00016.png",
       "size": 4616
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00024.png",
+      "path": "assets/plants/plant3/opt/Plant3_00024.png",
       "size": 4641
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00032.png",
+      "path": "assets/plants/plant3/opt/Plant3_00032.png",
       "size": 4600
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00040.png",
+      "path": "assets/plants/plant3/opt/Plant3_00040.png",
       "size": 4520
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00048.png",
+      "path": "assets/plants/plant3/opt/Plant3_00048.png",
       "size": 4426
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00056.png",
+      "path": "assets/plants/plant3/opt/Plant3_00056.png",
       "size": 4447
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00064.png",
+      "path": "assets/plants/plant3/opt/Plant3_00064.png",
       "size": 4462
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00072.png",
+      "path": "assets/plants/plant3/opt/Plant3_00072.png",
       "size": 4537
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00080.png",
+      "path": "assets/plants/plant3/opt/Plant3_00080.png",
       "size": 4553
     },
     {
-      "path": "assets\\plants\\plant3\\opt\\Plant3_00088.png",
+      "path": "assets/plants/plant3/opt/Plant3_00088.png",
       "size": 4577
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00000.png",
+      "path": "assets/slime/opt/SlimeBasic_00000.png",
       "size": 3263
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00004.png",
+      "path": "assets/slime/opt/SlimeBasic_00004.png",
       "size": 3131
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00008.png",
+      "path": "assets/slime/opt/SlimeBasic_00008.png",
       "size": 3048
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00012.png",
+      "path": "assets/slime/opt/SlimeBasic_00012.png",
       "size": 2959
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00016.png",
+      "path": "assets/slime/opt/SlimeBasic_00016.png",
       "size": 2967
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00020.png",
+      "path": "assets/slime/opt/SlimeBasic_00020.png",
       "size": 2991
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00024.png",
+      "path": "assets/slime/opt/SlimeBasic_00024.png",
       "size": 3122
     },
     {
-      "path": "assets\\slime\\opt\\SlimeBasic_00028.png",
+      "path": "assets/slime/opt/SlimeBasic_00028.png",
       "size": 3212
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00000.png",
+      "path": "assets/slime/SlimeBasic_00000.png",
       "size": 52524
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00004.png",
+      "path": "assets/slime/SlimeBasic_00004.png",
       "size": 50031
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00008.png",
+      "path": "assets/slime/SlimeBasic_00008.png",
       "size": 47949
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00012.png",
+      "path": "assets/slime/SlimeBasic_00012.png",
       "size": 46365
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00016.png",
+      "path": "assets/slime/SlimeBasic_00016.png",
       "size": 46078
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00020.png",
+      "path": "assets/slime/SlimeBasic_00020.png",
       "size": 47404
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00024.png",
+      "path": "assets/slime/SlimeBasic_00024.png",
       "size": 49364
     },
     {
-      "path": "assets\\slime\\SlimeBasic_00028.png",
+      "path": "assets/slime/SlimeBasic_00028.png",
       "size": 51457
     },
     {
-      "path": "assets\\slime\\SlimeOrange_00002.png",
+      "path": "assets/slime/SlimeOrange_00002.png",
       "size": 97545
     },
     {
-      "path": "assets\\slime\\SlimeOrange_00006.png",
+      "path": "assets/slime/SlimeOrange_00006.png",
       "size": 96861
     },
     {
-      "path": "assets\\slime\\SlimeOrange_00010.png",
+      "path": "assets/slime/SlimeOrange_00010.png",
       "size": 95668
     },
     {
-      "path": "assets\\slime\\SlimeOrange_00014.png",
+      "path": "assets/slime/SlimeOrange_00014.png",
       "size": 94612
     },
     {
-      "path": "assets\\slime\\SlimeOrange_00018.png",
+      "path": "assets/slime/SlimeOrange_00018.png",
       "size": 94674
     },
     {
-      "path": "assets\\slime\\SlimeOrange_00022.png",
+      "path": "assets/slime/SlimeOrange_00022.png",
       "size": 95639
     },
     {
-      "path": "assets\\slime\\SlimeOrange_00026.png",
+      "path": "assets/slime/SlimeOrange_00026.png",
       "size": 96980
     },
     {

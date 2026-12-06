@@ -4225,6 +4225,12 @@ function drawStoryMode() {
     if (typeof drawGfxParticles === 'function') {
         drawGfxParticles(ctx);
     }
+    if (typeof window.renderSilksongWorldDetails === 'function') {
+        window.renderSilksongWorldDetails(ctx, camX, camY);
+    }
+    if (window.CPP_ENGINE && typeof window.CPP_ENGINE.stepAndDraw === 'function') {
+        window.CPP_ENGINE.stepAndDraw(ctx, camX, camY);
+    }
 
     // 12. Lightning Strike VFX
     if (storyState.step === 'LIGHTNING' && storyState.lightningTimer > 0) {
@@ -4236,6 +4242,9 @@ function drawStoryMode() {
 
     // 12a. Cinematic Foreground Layer (Parallax Pine Boughs, Weeping Vines & Cavern Stalactites)
     drawStoryForeground(camX, camY);
+    if (typeof window.renderSilksongForeground === 'function') {
+        window.renderSilksongForeground(ctx, camX, camY);
+    }
 
     // 12b. Dynamic Atmospheric Lighting (Silksong Two-Pass Lightmap)
     if (typeof renderDynamicLighting === 'function') {

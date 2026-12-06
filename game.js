@@ -4846,6 +4846,12 @@ function draw() {
     // 1b. v91.0: Persistent Attack/Explosion Decals & Physics Impact Particles
     if (typeof drawGfxDecals === 'function') drawGfxDecals(ctx);
     if (typeof drawGfxParticles === 'function') drawGfxParticles(ctx);
+    if (typeof window.renderSilksongWorldDetails === 'function') {
+        window.renderSilksongWorldDetails(ctx, camX, camY);
+    }
+    if (window.CPP_ENGINE && typeof window.CPP_ENGINE.stepAndDraw === 'function') {
+        window.CPP_ENGINE.stepAndDraw(ctx, camX, camY);
+    }
 
     // 2. Dome arena masking (in world coordinates)
     if (window.isFireBossMode && typeof maskOutsideFireDome === 'function') {
@@ -4854,6 +4860,10 @@ function draw() {
 
     ctx.filter = "none";
     ctx.restore(); 
+
+    if (typeof window.renderSilksongForeground === 'function') {
+        window.renderSilksongForeground(ctx, camX, camY);
+    }
 
     // HUD overlays & Vignettes
     let maxChill = 0;
@@ -5456,6 +5466,9 @@ function loop(time) {
 
     try {
         draw();
+        if (typeof window.renderSilksongWebGL === 'function') {
+            window.renderSilksongWebGL();
+        }
     } catch(e) {
         console.error("Game draw loop error:", e);
     }

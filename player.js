@@ -3565,7 +3565,49 @@ function updatePlayers() {
         // =========================================================================
         let pw = p.width;
         let ph = p.height;
-        if (typeof platforms !== 'undefined' && platforms.length > 0) {
+        if (p.ledgeMantleCooldown > 0) p.ledgeMantleCooldown--;
+
+        if (p.ledgeMantle) {
+            if (p.isDowned || p.hp <= 0 || p.tied) {
+                p.ledgeMantle = null;
+            } else {
+                let m = p.ledgeMantle;
+                m.frame++;
+                let t = Math.min(1, m.frame / m.duration);
+                if (t <= 0.55) {
+                    let u = t / 0.55;
+                    let easeY = 1 - (1 - u) * (1 - u);
+                    p.x = m.startX + (m.endX - m.startX) * (u * 0.25);
+                    p.y = m.startY + ((m.endY - 3) - m.startY) * easeY;
+                } else {
+                    let u = (t - 0.55) / 0.45;
+                    let easeX = u * (2 - u);
+                    p.x = m.startX + (m.endX - m.startX) * (0.25 + 0.75 * easeX);
+                    p.y = (m.endY - 3) + 3 * u;
+                }
+                p.vx = 0;
+                p.vy = 0;
+                p.dashBurstTimer = 0;
+                p.airDashed = false;
+                p.facingRight = (m.dir > 0);
+                if (m.frame >= m.duration) {
+                    p.x = m.endX;
+                    p.y = m.endY;
+                    p.vx = m.dir * 1.2;
+                    p.vy = 0;
+                    p.onGround = true;
+                    onPlatform = true;
+                    p.jumps = 0;
+                    p.airDashed = false;
+                    p.ledgeMantle = null;
+                    p.ledgeMantleCooldown = 10;
+                    if (typeof playSound === 'function') playSound('step');
+                    if (typeof stepPuffs !== 'undefined') {
+                        stepPuffs.push({ x: p.x + pw / 2, y: p.y + ph - 1, vx: -m.dir * 1.2, vy: -0.6, r: 3.5, alpha: 0.65 });
+                    }
+                }
+            }
+        } else if (typeof platforms !== 'undefined' && platforms.length > 0) {
             // 1. Horizontal X-axis sweep in <= 4px sub-steps (stops tunneling through even thin 12px walls on dash!)
             let totalDx = p.vx || 0;
             let stepsX = Math.max(1, Math.ceil(Math.abs(totalDx) / 4));
@@ -3689,6 +3731,85 @@ function updatePlayers() {
                     }
                 }
                 if (!anyFixed) break;
+            }
+
+            // 4. SILKSONG LEDGE GRAB & CLIMB-UP (MANTLE) ON PLATFORM/WALL LIPS
+            if (!onFloor && !onPlatform && !p.onGround && !p.isDowned && !p.tied && !kDown && (p.ledgeMantleCooldown || 0) <= 0 && p.vy >= -12.5 && p.vy <= 9.0) {
+                let wantDir = kRight ? 1 : (kLeft ? -1 : (Math.abs(p.vx) > 0.5 ? Math.sign(p.vx) : ((kJump || kUp) ? (p.facingRight ? 1 : -1) : 0)));
+                if (wantDir !== 0) {
+                    for (let plat of platforms) {
+                        if (!plat || (plat.w || 0) < 14) continue;
+                        if (plat.isMireHoleBlock && typeof storyState !== 'undefined' && storyState && storyState.mireLockUnlocked) continue;
+                        let isJT = plat.canJumpThrough || (!plat.solid && !plat.isWall && !plat.isCeiling);
+                        if (isJT && p.vy < -2.5) continue; // Don't grab semi-solid while rising through it
+                        if (!isJT && !plat.solid) continue;
+
+                        let nearLip = (wantDir === 1)
+                            ? (p.x + pw >= plat.x - 10 && p.x + pw <= plat.x + 10)
+                            : (p.x <= plat.x + plat.w + 10 && p.x >= plat.x + plat.w - 10);
+                        if (!nearLip) continue;
+
+                        // Generous vertical grab window: feet below lip, hands/head within 26px below top edge
+                        if (p.y + ph <= plat.y + 3 || p.y > plat.y + 26 || p.y < plat.y - ph + 4) continue;
+
+                        let endX = (wantDir === 1)
+                            ? Math.min(plat.x + 4, plat.x + Math.max(0, plat.w - pw))
+                            : Math.max(plat.x + plat.w - pw - 4, plat.x);
+                        if (plat.w < pw) endX = plat.x + (plat.w - pw) / 2;
+                        let endY = plat.y - ph;
+
+                        // Strict anti-clip clearance check: landing box & vertical lift shaft must be clear of all solid blocks
+                        let blocked = false;
+                        let shaftTop = Math.min(p.y, endY) + 2;
+                        let shaftH = Math.max(4, p.y - endY);
+                        for (let other of platforms) {
+                            if (!other || !other.solid || other.canJumpThrough) continue;
+                            if (other.isMireHoleBlock && typeof storyState !== 'undefined' && storyState && storyState.mireLockUnlocked) continue;
+                            let ow = other.w, oh = other.h || 20;
+                            // Check landing footprint
+                            if (endX + pw - 1 > other.x && endX + 1 < other.x + ow && endY + ph - 1 > other.y && endY + 1 < other.y + oh) {
+                                blocked = true;
+                                break;
+                            }
+                            // Check vertical headroom above current position
+                            if (other !== plat && p.x + pw - 2 > other.x && p.x + 2 < other.x + ow && shaftTop + shaftH > other.y && shaftTop < other.y + oh) {
+                                blocked = true;
+                                break;
+                            }
+                        }
+                        if (blocked) continue;
+
+                        p.ledgeMantle = {
+                            startX: p.x,
+                            startY: p.y,
+                            endX: endX,
+                            endY: endY,
+                            dir: wantDir,
+                            frame: 0,
+                            duration: 9
+                        };
+                        p.vx = 0;
+                        p.vy = 0;
+                        p.dashBurstTimer = 0;
+                        p.airDashed = false;
+                        p.facingRight = (wantDir === 1);
+                        if (typeof playSound === 'function') playSound('step');
+                        if (typeof stepPuffs !== 'undefined') {
+                            let lipX = (wantDir === 1) ? plat.x : (plat.x + plat.w);
+                            for (let k = 0; k < 4; k++) {
+                                stepPuffs.push({
+                                    x: lipX + (Math.random() - 0.5) * 6,
+                                    y: plat.y + (Math.random() - 0.5) * 4,
+                                    vx: -wantDir * (0.8 + Math.random() * 1.4),
+                                    vy: -0.6 - Math.random() * 1.2,
+                                    r: 2.5 + Math.random() * 2,
+                                    alpha: 0.7
+                                });
+                            }
+                        }
+                        break;
+                    }
+                }
             }
         } else {
             p.x += p.vx;
