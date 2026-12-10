@@ -164,30 +164,31 @@ const ACTION_DEFS = [
     { id: 'dash', name: 'Рывок' },
     { id: 'special', name: 'Способность' },
     { id: 'light', name: '???' }, // таинственное (кинжал света)
-    { id: 'stance', name: 'Смена стойки/оружия' }
+    { id: 'stance', name: 'Смена стойки/оружия' },
+    { id: 'carrot', name: '🥕 Праздничная морковь' }
 ];
 
 const DEFAULT_CONTROLS = {
     SCHEME_1: {
         left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
         jump: 'KeyZ', attack: 'KeyX', heal: 'KeyA', dash: 'KeyC', special: 'KeyF',
-        light: 'ShiftLeft', stance: 'KeyS'
+        light: 'ShiftLeft', stance: 'KeyS', carrot: 'KeyV'
     },
     SCHEME_2: {
         left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS',
         jump: 'Space', attack: 'MouseLeft', heal: 'KeyQ', dash: 'KeyE', special: 'MouseRight',
-        light: 'KeyT', stance: 'KeyR'
+        light: 'KeyT', stance: 'KeyR', carrot: 'KeyV'
     },
     DUO_KEYBOARD: {
         p1: {
             left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS',
             jump: 'Space', attack: 'KeyF', heal: 'KeyQ', dash: 'KeyC', special: 'KeyR',
-            light: 'KeyE', stance: 'KeyT'
+            light: 'KeyE', stance: 'KeyT', carrot: 'KeyV'
         },
         p2: {
             left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
             jump: 'Comma', attack: 'Period', heal: 'KeyK', dash: 'Slash', special: 'Quote',
-            light: 'KeyL', stance: 'Semicolon'
+            light: 'KeyL', stance: 'Semicolon', carrot: 'KeyM'
         }
     },
     GAMEPAD: {
@@ -201,7 +202,8 @@ const DEFAULT_CONTROLS = {
         dash: 'Кнопка 7 (ZR / RT)',
         special: 'Кнопка 5/4 (RB / R1)',
         light: 'Кнопка 11/10 (R3 / L3)',
-        stance: 'Кнопка 8/9 (L / LB)'
+        stance: 'Кнопка 8/9 (L / LB)',
+        carrot: 'Клавиша V (М) / Рюкзак'
     }
 };
 
@@ -225,6 +227,11 @@ function initControlsFromStorage() {
                 userControls.SCHEME_2.stance = 'KeyR';
                 if (userControls.SCHEME_2.light === 'KeyR') userControls.SCHEME_2.light = 'KeyT';
             }
+            if (userControls.SCHEME_1 && !userControls.SCHEME_1.carrot) userControls.SCHEME_1.carrot = 'KeyV';
+            if (userControls.SCHEME_2 && !userControls.SCHEME_2.carrot) userControls.SCHEME_2.carrot = 'KeyV';
+            if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p1 && !userControls.DUO_KEYBOARD.p1.carrot) userControls.DUO_KEYBOARD.p1.carrot = 'KeyV';
+            if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p2 && !userControls.DUO_KEYBOARD.p2.carrot) userControls.DUO_KEYBOARD.p2.carrot = 'KeyM';
+            if (userControls.GAMEPAD && !userControls.GAMEPAD.carrot) userControls.GAMEPAD.carrot = DEFAULT_CONTROLS.GAMEPAD.carrot;
         } else {
             userControls = JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
         }

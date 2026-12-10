@@ -2076,6 +2076,7 @@ function updateStoryTouchUIVisibility() {
     if (btnLight) btnLight.style.display = secretMode ? "flex" : "none";
     if (btnBackpack) btnBackpack.style.display = (storyState.activeBenchId >= 1 || (storyState.backpack && storyState.backpack.length > 0) || storyState.earthMet) ? "flex" : "none";
     if (btnHeroSelect) btnHeroSelect.style.display = (storyState.airMet || storyState.earthMet || storyState.step === 'BENCH_REST') ? "flex" : "none";
+    if (typeof window.updateMobileCarrotButtonVisibility === 'function') window.updateMobileCarrotButtonVisibility();
 }
 
 // Get player-friendly control hint depending on selected layout
@@ -2729,6 +2730,9 @@ function updateStoryMode() {
         }
 
         case 'BENCH_REST': {
+            if (storyState.stepTimer <= 2 && typeof window.onStoryBenchRestBirthday === 'function') {
+                window.onStoryBenchRestBirthday();
+            }
             let bId = storyState.activeBenchId || 1;
             let bx = (bId === 3) ? STORY_CONFIG.BENCH_3_X : ((bId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X);
             let by = (bId === 3) ? STORY_CONFIG.BENCH_3_Y : ((bId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR);
@@ -3305,6 +3309,17 @@ window.closeCampfireModal = closeCampfireModal;
 // --- [Tab] BACKPACK & 3-TIER MAP MODAL ---
 function openStoryBackpackModal() {
     if (!storyState.active) return;
+    // Auto-clean any legacy duplicate items (e.g. duplicate keys) by id!
+    if (Array.isArray(storyState.backpack) && storyState.backpack.length > 1) {
+        let seenIds = {};
+        storyState.backpack = storyState.backpack.filter(it => {
+            if (!it) return false;
+            if (!it.id) return true;
+            if (seenIds[it.id]) return false;
+            seenIds[it.id] = true;
+            return true;
+        });
+    }
     storyState.backpackOpen = true;
     let modal = document.getElementById('story-backpack-modal');
     if (!modal) return;
@@ -3417,6 +3432,22 @@ function openStoryBackpackModal() {
                             </button>
                         </div>
                     `;
+                } else if (item.id === 'festive_carrot') {
+                    let cQty = item.count || 1;
+                    slotsHtml += `
+                        <div style="background: linear-gradient(145deg, rgba(67, 20, 7, 0.94), rgba(124, 45, 18, 0.88)); border: 2px solid #f97316; box-shadow: 0 0 16px rgba(249, 115, 22, 0.35); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div style="font-weight: 900; color: #fed7aa; font-size: 13.5px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+                                    <span>🥕 ${item.name}</span>
+                                    <span style="background: rgba(249,115,22,0.35); border: 1px solid #fb923c; color: #fef08a; padding: 1px 7px; border-radius: 999px; font-size: 11px;">×${cQty}</span>
+                                </div>
+                                <div style="font-size: 11px; color: #ffedd5; line-height: 1.35;">${item.desc || 'Съешьте для +1 оранжевого доп. ХП и 2 фейерверков по бокам!'}</div>
+                            </div>
+                            <button onclick="eatFestiveCarrot(true)" style="margin-top: 10px; padding: 6px 10px; font-size: 11.5px; font-weight: 900; background: linear-gradient(90deg, rgba(234, 88, 12, 0.45), rgba(249, 115, 22, 0.55)); border: 1.5px solid #fb923c; border-radius: 8px; color: #fef3c7; cursor: pointer;">
+                                🥕 СЪЕСТЬ (+1 🧡 + 🎆×2)
+                            </button>
+                        </div>
+                    `;
                 } else if (item.id === 'dash_scroll') {
                     let trialsCleared = (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared);
                     let actionBtn = !trialsCleared
@@ -3514,7 +3545,11 @@ function closeStoryBackpackModal() {
 window.closeStoryBackpackModal = closeStoryBackpackModal;
 
 function addStoryBackpackItem(item) {
+    if (!item) return false;
     if (!storyState.backpack) storyState.backpack = [];
+    if (item.id && storyState.backpack.some(it => it && it.id === item.id)) {
+        return true; // Already in backpack — never duplicate!
+    }
     if (storyState.backpack.length >= (storyState.backpackSlots || 6)) {
         return false;
     }
@@ -4235,6 +4270,9 @@ function drawStoryMode() {
     if (typeof window.drawCustomWorldObjects === 'function') {
         window.drawCustomWorldObjects();
     }
+    if (typeof window.drawWorldSystemsWorld === 'function') {
+        window.drawWorldSystemsWorld(ctx);
+    }
     if (typeof window.drawCustomTransitions === 'function') {
         window.drawCustomTransitions(ctx);
     }
@@ -4246,6 +4284,15 @@ function drawStoryMode() {
     }
     if (typeof window.renderSilksongWorldDetails === 'function') {
         window.renderSilksongWorldDetails(ctx, camX, camY);
+    }
+    if (typeof window.updateAndDrawStoryCarrotBushes === 'function') {
+        window.updateAndDrawStoryCarrotBushes(ctx);
+    }
+    if (typeof window.updateAndDrawCarrotTrails === 'function') {
+        window.updateAndDrawCarrotTrails(ctx);
+    }
+    if (typeof window.updateAndDrawCarrotFireworks === 'function') {
+        window.updateAndDrawCarrotFireworks(ctx);
     }
     if (window.CPP_ENGINE && typeof window.CPP_ENGINE.stepAndDraw === 'function') {
         window.CPP_ENGINE.stepAndDraw(ctx, camX, camY);
@@ -4268,6 +4315,11 @@ function drawStoryMode() {
     // 12b. Dynamic Atmospheric Lighting (Silksong Two-Pass Lightmap)
     if (typeof renderDynamicLighting === 'function') {
         renderDynamicLighting('STORY');
+    }
+
+    // 12b-2. Weather overlay, Custom Boss HP Bar, Collected Keys HUD & Map Button
+    if (typeof window.drawWorldSystemsHUD === 'function') {
+        window.drawWorldSystemsHUD(ctx);
     }
 
     // 12c. Smooth Fade Overlay for Editor-Configured Transitions
@@ -6158,14 +6210,31 @@ function updateStoryGameplayEntities() {
         updateStoryRoomTransitionStep();
     }
 
+    // 9b. Auto-sync currentRoom by hero coordinates so Mire Boss (Room 5), Monolith (Room 4), and Stranger (Room 3) ALWAYS work!
+    if (p1 && !storyState.roomTransitioning) {
+        if (p1.y >= 4525 && p1.x >= 1380 && p1.x <= 2460) {
+            if (storyState.currentRoom !== 5) storyState.currentRoom = 5;
+        } else if (p1.x >= 3365 && p1.y >= 3200 && p1.y < 4520) {
+            if (storyState.currentRoom !== 4) storyState.currentRoom = 4;
+        } else if (p1.y >= 3340 && p1.y < 4520 && p1.x >= 1300 && p1.x < 3365) {
+            if (storyState.currentRoom !== 3) {
+                storyState.currentRoom = 3;
+                if (typeof triggerMireLocationTitle === 'function') triggerMireLocationTitle();
+            }
+        }
+    }
+
     // 10. Update Gloomy Mire Systems (Monolith Room 3, Room 4 & Room 5: Y >= 3200)
     if (storyState.currentRoom === 3 || storyState.currentRoom === 4 || storyState.currentRoom === 5 || (p1 && p1.y >= 3200)) {
         updateStoryMire();
     }
 
-    // 11. Update Map Editor Custom Pickups (Keys, HP, Masks) & Custom Enemies
+    // 11. Update Map Editor Custom Pickups (Keys, HP, Masks), Custom Enemies/Bosses, NPCs, Weather & Map Discovery
     if (typeof window.updateCustomWorldObjects === 'function') {
         window.updateCustomWorldObjects();
+    }
+    if (typeof window.updateWorldSystems === 'function') {
+        window.updateWorldSystems();
     }
 }
 
@@ -7091,11 +7160,18 @@ function updateStoryMire() {
     }
 
     // 4. Room 4 Castle Key Pickup (Monolith: 3570, 3485 on ledge 3400..3660, Y=3510)
-    if (!storyState.mireKeyCollected) {
+    // Skip duplicate hardcoded key if Timur already placed a custom key pickup on this ledge!
+    let hasCustomKeyAtR4Ledge = Array.isArray(window.STORY_PICKUPS) && window.STORY_PICKUPS.some(pk =>
+        pk && pk.kind === 'key' && Math.abs((pk.x || 0) - 3555) < 90 && Math.abs((pk.y || 0) - 3480) < 90
+    );
+    if (!storyState.mireKeyCollected && !hasCustomKeyAtR4Ledge) {
         let keyBox = { x: 3540, y: 3450, width: 60, height: 60 };
         for (let pl of players) {
             if (pl && rectIntersect(pl, keyBox)) {
                 storyState.mireKeyCollected = true;
+                if (!storyState.customKeys) storyState.customKeys = {};
+                storyState.customKeys['mire_key'] = true;
+                storyState.customKeys['key_qwah'] = true;
                 addStoryBackpackItem({
                     id: 'mire_key',
                     name: 'Ключ от Замка',
@@ -7299,10 +7375,10 @@ function updateStoryMire() {
         }
     }
 
-    // 9. Stranger Interaction under Canopy (Monolith: X = 3020, Y = 3590)
-    if (!storyState.mireBossDefeated) {
+    // 9. Stranger Interaction under Canopy (Monolith: X = 3020, Y = 3590) — ALWAYS present in Room 3!
+    {
         let pLeader = players[0];
-        if (pLeader && Math.abs(pLeader.x - 3020) < 110 && Math.abs(pLeader.y - (3590 - 45)) < 90 && !storyDialogue.active) {
+        if (pLeader && Math.abs(pLeader.x - 3020) < 130 && Math.abs(pLeader.y - (3590 - 45)) < 110 && !storyDialogue.active) {
             let talkPressed = keys['KeyE'] || keys['KeyX'] || keys['KeyF'] || keys['KeyZ'] || keys['Space'] || keys['Enter'] ||
                               keys['KeyC'] || keys['KeyV'] || keys['ArrowUp'] || keys['KeyW'] ||
                               keys['e'] || keys['E'] || keys['у'] || keys['У'] || keys['x'] || keys['X'] || keys['ч'] || keys['Ч'] ||
@@ -7317,16 +7393,21 @@ function updateStoryMire() {
                         { speaker: 'STRANGER', name: 'Незнакомец', text: 'Посмотри вокруг! Здесь повсюду вечный ливень, потоки и сырость. В этих топях твоя стихия ВЕЗДЕ. Это значит, что здесь у тебя есть особая сила, которой нет у других... а особенно у демонов' },
                         { speaker: 'STRANGER', name: 'Незнакомец', text: 'Кажется что ваше намерение — уничтожать демонов, не так ли?' },
                         { speaker: 'EARTH', name: 'Земля 🌿', text: 'Все верно' },
-                        { speaker: 'STRANGER', name: 'Незнакомец', text: 'Тогда вам надо найти замок и там будет один демон' }
+                        { speaker: 'STRANGER', name: 'Незнакомец', text: 'Тогда вам надо найти замок внизу под топью — там засел один демон. Ключ от него спрятан в Монолите справа.' }
                     ], () => {
                         storyState.spokeToStranger = true;
                         storyState.waterRainBuffActive = true;
                         if (typeof showStoryBanner === 'function') showStoryBanner("💧 Магия Воды усилена вечным ливнем Мрачной топи!");
                         autoSaveStoryProgress();
                     });
+                } else if (storyState.mireBossDefeated) {
+                    startStoryDialogue([
+                        { speaker: 'STRANGER', name: 'Незнакомец', text: 'Невероятно... ты и правда одолел Теневого Ловчего в глубине замка!' },
+                        { speaker: 'STRANGER', name: 'Незнакомец', text: 'Смотри — воды Топи очистились. Впереди вас ждут ещё более опасные земли. Удачи, путники.' }
+                    ]);
                 } else {
                     startStoryDialogue([
-                        { speaker: 'STRANGER', name: 'Незнакомец', text: 'За замком находится один демон и всем было бы лучше если его бы убили' }
+                        { speaker: 'STRANGER', name: 'Незнакомец', text: 'За замком внизу находится один демон — всем было бы лучше, если бы его одолели.' }
                     ]);
                 }
             }
@@ -7486,7 +7567,9 @@ function updateStoryMire() {
                 storyState.mireLockTimer = (storyState.mireLockTimer || 0) + 1;
                 let anyKey = confirmPressed || downPressed || leftPressed || rightPressed;
                 if (storyState.mireLockTimer > 12 && anyKey) {
-                    if (storyState.mireKeyCollected) {
+                    let hasAnyMireKey = !!storyState.mireKeyCollected ||
+                        (typeof window.hasStoryKey === 'function' && (window.hasStoryKey('mire_key') || window.hasStoryKey('key_qwah')));
+                    if (hasAnyMireKey) {
                         storyState.mireLockInspectState = 'CONFIRM_PROMPT';
                         storyState.mireLockChoice = 'YES';
                         storyState.mireLockTimer = 0;
@@ -7535,29 +7618,31 @@ function updateStoryMire() {
         }
     }
 
-    // 14. Room 5 Full-Screen Boss Arena: «Теневой Ловчий» (40 HP - Image 2)
-    // Boss spawns with a dramatic drop from the ceiling ONLY when player reaches the center of the arena!
+    // 14. Room 5 Full-Screen Boss Arena: «Теневой Ловчий» (40 HP, Demon Boss)
+    // Boss spawns reliably on the opposite side of the arena from the player so he NEVER drops on their head!
     if (storyState.currentRoom === 5 && !storyState.mireBossDefeated) {
         if (!storyState.mireBossTriggered && !storyState.mireBoss) {
             let pLead = players[0];
-            let inCenter = pLead && (pLead.x >= 1800 && pLead.x <= 2150);
-            if (inCenter) {
+            let inArena = pLead && (pLead.x >= 1450 && pLead.x <= 2380 && pLead.y >= 4600);
+            if (inArena) {
+                let spawnX = (pLead.x < 1920) ? 2190 : 1610;
                 storyState.mireBossTriggered = true;
                 storyState.mireBoss = {
                     name: "Теневой Ловчий",
+                    isDemon: true,
                     hp: 40,
                     maxHp: 40,
-                    x: 1920 - 24,
-                    y: 4510, // Drops from the celestial ceiling opening!
+                    x: spawnX,
+                    y: 4510, // Drops dramatically from the castle ceiling opposite the hero!
                     w: 48,
                     h: 64,
                     vx: 0,
-                    vy: 14,
-                    facingRight: false,
+                    vy: 13,
+                    facingRight: (pLead.x > spawnX),
                     phase: 1,
                     state: 'INTRO_DROP',
                     stateTimer: 60,
-                    invuln: 60,
+                    invuln: 55,
                     hitTimer: 0,
                     quills: []
                 };
@@ -7565,8 +7650,9 @@ function updateStoryMire() {
                     playSound('screech');
                     playSound('darkScythe');
                 }
+                if (typeof playMireBossMusic === 'function') playMireBossMusic();
                 if (typeof triggerShake === 'function') triggerShake(10, 25);
-                if (typeof showStoryBanner === 'function') showStoryBanner("⚠️ БОСС: ТЕНЕВОЙ ЛОВЧИЙ");
+                if (typeof showStoryBanner === 'function') showStoryBanner("⚠️ БОСС-ДЕМОН: ТЕНЕВОЙ ЛОВЧИЙ");
             }
         }
     }
@@ -7746,16 +7832,40 @@ function updateStoryMire() {
             }
         }
 
-        // Damage Boss from Players
+        // Damage Boss from Players (Real Sword Hitbox + Pogo Bounce + Demon-Slayer Damage!)
+        let bBox = { x: b.x, y: b.y, width: b.w, height: b.h };
         for (let pl of players) {
-            if (pl && pl.attackTimer > 0 && rectIntersect(pl, { x: b.x - 20, y: b.y - 10, width: b.w + 40, height: b.h + 20 }) && (!b.hitTimer || b.hitTimer <= 0)) {
-                b.hp -= (pl.dmgMulti || 1.0);
-                b.hitTimer = 15;
-                grantStoryTeamHealHit();
-                if (typeof playSound === 'function') playSound('hitBoss');
-                if (typeof triggerShake === 'function') triggerShake(4, 7);
-                if (typeof voidExplosions !== 'undefined') {
-                    voidExplosions.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, timer: 16, isWhite: true, r: 35 });
+            if (!pl || pl.hp <= 0 || pl.isDowned) continue;
+            if (pl.attackTimer > 0 && (!b.hitTimer || b.hitTimer <= 0)) {
+                let hw = pl.width || 30, hh = pl.height || 45;
+                let reach = pl.atkRange || 72;
+                let isDown = (pl.attackType === 'DOWN' || pl.attackType === 'DIVE' || pl.attackType === 'SUPER_POGO');
+                let atkBox = isDown
+                    ? { x: pl.x - 16, y: pl.y + hh * 0.4, width: hw + 32, height: hh + 44 }
+                    : { x: pl.facingRight ? pl.x + hw * 0.35 : pl.x - reach, y: pl.y - 10, width: reach + hw * 0.65, height: hh + 20 };
+                if (rectIntersect(atkBox, bBox)) {
+                    // Demon-Slayer Story Damage formula!
+                    let isBlue = !!storyState.bluePowerUnlocked;
+                    let dmg = 1.0;
+                    if (pl.type === 'EARTH') {
+                        let isSprint = (pl.attackType === 'EARTH_SPRINT_STRIKE');
+                        dmg = isBlue ? (isSprint ? 1.5 : 1.0) : (isSprint ? 0.75 : 0.6);
+                    } else if (pl.type === 'AIR') {
+                        dmg = isBlue ? 1.35 : 0.8;
+                    } else if (pl.type === 'WATER') {
+                        dmg = (isBlue ? 1.25 : 0.8) + (storyState.waterRainBuffActive ? 0.35 : 0);
+                    }
+                    b.hp -= dmg * (pl.dmgMulti || 1.0);
+                    b.hitTimer = 14;
+                    grantStoryTeamHealHit();
+                    if (isDown && typeof triggerPlayerPogoBounce === 'function') {
+                        triggerPlayerPogoBounce(pl, b.y, true);
+                    }
+                    if (typeof playSound === 'function') playSound('hitBoss');
+                    if (typeof triggerShake === 'function') triggerShake(4, 7);
+                    if (typeof voidExplosions !== 'undefined') {
+                        voidExplosions.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, timer: 16, isWhite: true, r: 35 });
+                    }
                 }
             }
         }
@@ -7769,6 +7879,7 @@ function updateStoryMire() {
             storyState.mireScrollHealX = 1920;
             storyState.mireScrollHealY = 4550;
             storyState.healRitualStage = 'PROMPT_ATTACK';
+            if (typeof stopMireBossMusic === 'function') stopMireBossMusic();
             if (typeof playSound === 'function') {
                 playSound('screech');
                 playSound('lightChime');
@@ -7776,12 +7887,19 @@ function updateStoryMire() {
             }
             if (typeof triggerShake === 'function') triggerShake(10, 20);
             flashAlpha = 0.8;
-            if (typeof showStoryBanner === 'function') showStoryBanner("✨ ТЕНЕВОЙ ЛОВЧИЙ ПОВЕРЖЕН! Древнее знание явлено!");
+            if (typeof showStoryBanner === 'function') showStoryBanner("✨ ТЕНЕВОЙ ЛОВЧИЙ ПОВЕРЖЕН! Свиток Исцеления спускается сверху!");
             autoSaveStoryProgress();
         }
     }
 
     // 15. Heal Scroll Descent & Ritual Interaction (Monolith Room 5 center platform at 1920, 4680)
+    // Auto-restore Heal Scroll if player defeated Mire Boss, reloaded, and hasn't unlocked Heal yet (fixes softlock!)
+    if (storyState.currentRoom === 5 && storyState.mireBossDefeated && !storyState.healUnlocked && !storyState.mireScrollHealDropped) {
+        storyState.mireScrollHealDropped = true;
+        storyState.mireScrollHealX = 1920;
+        storyState.mireScrollHealY = 4645;
+        storyState.healRitualStage = 'PROMPT_ATTACK';
+    }
     if (storyState.currentRoom === 5 && storyState.mireScrollHealDropped && !storyState.healUnlocked) {
         if (storyState.mireScrollHealY < 4645) {
             storyState.mireScrollHealY += 1.6;
@@ -7818,9 +7936,18 @@ function updateStoryMire() {
                     maxSharedHeals = 3;
                     sharedHitCount = 0;
                     storyState.healRitualStage = 'ANNOUNCEMENT';
+                    addStoryBackpackItem({
+                        id: 'scroll_heal',
+                        name: 'Свиток Исцеления',
+                        icon: '⚜️',
+                        desc: 'Древний свиток из Болотного Замка. Позволяет исцеляться клавишей [A] / [Q]!'
+                    });
                     if (typeof playSound === 'function') {
                         playSound('lightChime');
                         playSound('absorb');
+                    }
+                    if (typeof showStoryBanner === 'function') {
+                        showStoryBanner("⚜️ СВИТОК ИСЦЕЛЕНИЯ ПОЛУЧЕН! Выход наверх открыт ▲");
                     }
                     if (typeof triggerShake === 'function') triggerShake(8, 16);
                     autoSaveStoryProgress();
@@ -8315,8 +8442,11 @@ function drawStoryMireWorld() {
             }
         }
 
-        // Room 4 Castle Key on Ledge (Monolith: 3570, 3485)
-        if (!storyState.mireKeyCollected) {
+        // Room 4 Castle Key on Ledge (Monolith: 3570, 3485) — skip if custom key already placed here!
+        let hasCustomR4KeyDraw = Array.isArray(window.STORY_PICKUPS) && window.STORY_PICKUPS.some(pk =>
+            pk && pk.kind === 'key' && Math.abs((pk.x || 0) - 3555) < 90 && Math.abs((pk.y || 0) - 3480) < 90
+        );
+        if (!storyState.mireKeyCollected && !hasCustomR4KeyDraw) {
             let ky = 3485 + Math.sin(now / 200) * 4;
             ctx.save();
             ctx.shadowColor = "#facc15";
@@ -8394,42 +8524,112 @@ function drawStoryMireWorld() {
             drawStoryCampfireAndBench(STORY_CONFIG.BENCH_3_X, STORY_CONFIG.BENCH_3_Y);
         }
 
-        // Stranger NPC under Canopy (Monolith Room 3: X = 3020, Y = 3590)
-        if (!storyState.mireBossDefeated) {
+        // Glowing Staircase Signpost Lantern pointing up-right to the Stranger (X = 2810, Y = 3720)
+        {
+            ctx.save();
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(2808, 3682, 4, 38);
+            ctx.fillStyle = "#1e293b";
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(2798, 3688); ctx.lineTo(2824, 3688); ctx.lineTo(2832, 3695); ctx.lineTo(2824, 3702); ctx.lineTo(2798, 3702);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            let lg = ctx.createRadialGradient(2810, 3680, 2, 2810, 3680, 38);
+            lg.addColorStop(0, "rgba(250, 204, 21, 0.55)");
+            lg.addColorStop(1, "rgba(250, 204, 21, 0)");
+            ctx.fillStyle = lg;
+            ctx.beginPath(); ctx.arc(2810, 3680, 38, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath(); ctx.arc(2810, 3680, 3.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        // Stranger NPC under Canopy (Monolith Room 3: X = 3020, Y = 3590) — ALWAYS visible!
+        {
+            ctx.save();
+            let lanternGlow = ctx.createRadialGradient(3040, 3495, 8, 3040, 3530, 150);
+            lanternGlow.addColorStop(0, "rgba(250, 204, 21, 0.36)");
+            lanternGlow.addColorStop(0.5, "rgba(56, 189, 248, 0.14)");
+            lanternGlow.addColorStop(1, "rgba(15, 23, 42, 0)");
+            ctx.fillStyle = lanternGlow;
+            ctx.beginPath();
+            ctx.arc(3040, 3530, 150, 0, Math.PI * 2);
+            ctx.fill();
+
             ctx.fillStyle = "#334155";
             ctx.fillRect(2960, 3460, 160, 12);
-            ctx.strokeStyle = "#1e293b";
-            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#64748b";
+            ctx.lineWidth = 2;
             ctx.strokeRect(2960, 3460, 160, 12);
+            ctx.fillStyle = "#1e293b";
             ctx.fillRect(2975, 3472, 8, 118);
             ctx.fillRect(3105, 3472, 8, 118);
-            ctx.fillStyle = "#facc15";
-            ctx.beginPath();
-            ctx.arc(3040, 3485, 5, 0, Math.PI * 2);
-            ctx.fill();
+
+            let lSway = Math.sin(now / 420) * 2.5;
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(3040, 3472); ctx.lineTo(3040 + lSway, 3490); ctx.stroke();
+            ctx.shadowColor = "#facc15"; ctx.shadowBlur = 16;
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath(); ctx.arc(3040 + lSway, 3494, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0;
 
             let sx = 3020;
             let sy = 3590;
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(sx - 12, sy - 38, 24, 38);
+            let breathe = Math.sin(now / 360) * 1.2;
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(sx + 16, sy); ctx.lineTo(sx + 19, sy - 54); ctx.stroke();
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath(); ctx.arc(sx + 19, sy - 56, 3.5, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = "#1e3a5f";
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(sx - 15, sy);
+            ctx.lineTo(sx - 10, sy - 38 + breathe);
+            ctx.lineTo(sx + 10, sy - 38 + breathe);
+            ctx.lineTo(sx + 14, sy);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+
             ctx.fillStyle = "#0f172a";
             ctx.beginPath();
-            ctx.arc(sx, sy - 40, 10, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.arc(sx, sy - 42 + breathe, 11, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.shadowColor = "#00e5ff"; ctx.shadowBlur = 10;
             ctx.fillStyle = "#00e5ff";
-            ctx.fillRect(sx - 4, sy - 42, 6, 2);
+            ctx.beginPath();
+            ctx.arc(sx - 4, sy - 42 + breathe, 2.2, 0, Math.PI * 2);
+            ctx.arc(sx + 3, sy - 42 + breathe, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            if (!storyState.spokeToStranger) {
+                let qBob = Math.sin(now / 200) * 4;
+                ctx.fillStyle = "#facc15";
+                ctx.shadowColor = "#facc15"; ctx.shadowBlur = 12;
+                ctx.font = "900 18px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("❗", sx, sy - 64 + qBob);
+                ctx.shadowBlur = 0;
+            }
+            ctx.restore();
 
             let pLeader = players[0];
-            if (pLeader && Math.abs(pLeader.x - sx) < 110 && Math.abs(pLeader.y - sy) < 100 && !storyDialogue.active) {
+            if (pLeader && Math.abs(pLeader.x - sx) < 130 && Math.abs(pLeader.y - sy) < 110 && !storyDialogue.active) {
                 let bob = Math.sin(now / 200) * 3;
                 ctx.save();
-                ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+                ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
                 ctx.strokeStyle = "#38bdf8";
                 ctx.lineWidth = 1.5;
                 ctx.shadowColor = "#38bdf8";
                 ctx.shadowBlur = 8;
                 ctx.beginPath();
-                ctx.roundRect(sx - 65, sy - 64 + bob, 130, 24, 8);
+                ctx.roundRect(sx - 72, sy - 92 + bob, 144, 24, 8);
                 ctx.fill();
                 ctx.stroke();
 
@@ -8437,7 +8637,7 @@ function drawStoryMireWorld() {
                 ctx.fillStyle = "#ffffff";
                 ctx.font = "bold 11px sans-serif";
                 ctx.textAlign = "center";
-                ctx.fillText("[E / X / ↓] Говорить", sx, sy - 48 + bob);
+                ctx.fillText("[E / X / ↑] Незнакомец", sx, sy - 76 + bob);
                 ctx.restore();
             }
         }

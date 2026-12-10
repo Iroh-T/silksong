@@ -3583,6 +3583,30 @@ function drawMasks() {
             ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); 
             ctx.fillStyle = "#ffaa00"; ctx.fill(); ctx.strokeStyle = "yellow"; ctx.lineWidth = 2; ctx.stroke();
         }
+        if (p.carrotHp > 0) {
+            let baseExtraIdx = p.maxHp + (window.isStoryMode ? 0 : ((p.purpleHp || 0) + (p.orangeHp > 0 ? 1 : 0)));
+            let fullCount = Math.ceil(p.carrotHp);
+            for (let ci = 0; ci < fullCount; ci++) {
+                let cx = 30 + (baseExtraIdx + ci) * 30 + mShakeX; let cy = yOffset + mShakeY;
+                ctx.save();
+                ctx.shadowColor = '#f97316';
+                ctx.shadowBlur = 10;
+                ctx.beginPath(); ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#fb923c'; ctx.fill();
+                ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.2; ctx.stroke();
+                // Cute green carrot sprout on top of the orange extra HP orb
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - 10);
+                ctx.lineTo(cx - 4, cy - 16);
+                ctx.lineTo(cx, cy - 13);
+                ctx.lineTo(cx + 4, cy - 16);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        }
         if (p.type === 'STAMINA' && !window.isStoryMode) {
             for (let i = 0; i < p.maxStamina; i++) {
                 let cx = 30 + i * 16; let cy = yOffset + 18;
@@ -4692,6 +4716,8 @@ function draw() {
             for (let p of players) {
                 if (p) drawPlayer(p);
             }
+            if (typeof window.updateAndDrawCarrotTrails === 'function') window.updateAndDrawCarrotTrails(ctx);
+            if (typeof window.updateAndDrawCarrotFireworks === 'function') window.updateAndDrawCarrotFireworks(ctx);
 
             // Чёрное зеркало в L-режиме: отражение босса и героев в обсидиановом полу Бездны
             if (secretMode && typeof drawAbyssFloorMirror === 'function') {

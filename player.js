@@ -234,6 +234,7 @@ function takeDamage(p, amount, isBleed = false, isStaminaBleed = false, bypassIn
 
         if (p.glassDebuff && !isStaminaBleed && !(p.type === 'WATER' && p.stance === 'DEMON')) amount *= 2; 
         
+        if (p.carrotHp > 0 && !isBleed && !isStaminaBleed) { let absorb = Math.min(p.carrotHp, amount); p.carrotHp -= absorb; amount -= absorb; }
         if (p.orangeHp > 0 && !isBleed && !isStaminaBleed) { let absorb = Math.min(p.orangeHp, amount); p.orangeHp -= absorb; amount -= absorb; }
         if (p.purpleHp > 0 && !isBleed) { let absorb = Math.min(p.purpleHp, amount); p.purpleHp -= absorb; amount -= absorb; }
         let skipSharedHitLoss = Boolean(isBoulder || isFallGoo);
@@ -5653,6 +5654,9 @@ function drawPlayer(p) {
 
     // --- TRANSLUCENT SWORD SLASH ARCS & WEAPONS ---
     if (p.attackTimer > 0 && p.lightCharge === 0) {
+        if (typeof window.drawCarrotWeaponTrail === 'function') {
+            window.drawCarrotWeaponTrail(ctx, p);
+        }
         if (p.type === 'AIR') {
             // Air Hero throws wind traps, not sword slashes!
             let atkProgress = 1 - (p.attackTimer / 12);

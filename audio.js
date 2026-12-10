@@ -831,6 +831,32 @@ function stopFireBossMusic() {
 }
 window.stopFireBossMusic = stopFireBossMusic;
 
+// --- MIRE BOSS CUSTOM MUSIC TRACK (drop `mire_boss.mp3` into project root!) ---
+let mireBossAudioEl = null;
+function playMireBossMusic() {
+    try {
+        if (typeof stopMenuMusic === 'function') stopMenuMusic();
+        if (!mireBossAudioEl) {
+            mireBossAudioEl = new Audio('mire_boss.mp3');
+            mireBossAudioEl.loop = true;
+            mireBossAudioEl.volume = 0.65;
+        }
+        mireBossAudioEl.currentTime = 0;
+        let p = mireBossAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) {}
+}
+function stopMireBossMusic() {
+    try {
+        if (mireBossAudioEl) {
+            mireBossAudioEl.pause();
+            mireBossAudioEl.currentTime = 0;
+        }
+    } catch (e) {}
+}
+window.playMireBossMusic = playMireBossMusic;
+window.stopMireBossMusic = stopMireBossMusic;
+
 // Start menu music on first user click or keypress
 window.addEventListener('click', () => {
     if (gameState === "MENU") startMenuMusic();

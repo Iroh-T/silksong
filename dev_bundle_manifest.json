@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T22:09:35.117Z",
+  "generatedAt": "2026-12-10T16:21:55.011Z",
   "silksong": [
     {
       "path": ".gitattributes",
@@ -515,7 +515,7 @@
     },
     {
       "path": "audio.js",
-      "size": 31651
+      "size": 32499
     },
     {
       "path": "boss.js",
@@ -523,7 +523,7 @@
     },
     {
       "path": "constants.js",
-      "size": 195099
+      "size": 195977
     },
     {
       "path": "controls.js",
@@ -551,7 +551,7 @@
     },
     {
       "path": "editor.js",
-      "size": 257375
+      "size": 287916
     },
     {
       "path": "fullindex.html",
@@ -559,7 +559,7 @@
     },
     {
       "path": "game.js",
-      "size": 270866
+      "size": 272259
     },
     {
       "path": "gfx_vfx.js",
@@ -567,7 +567,7 @@
     },
     {
       "path": "index.html",
-      "size": 108519
+      "size": 108910
     },
     {
       "path": "lighting.js",
@@ -595,7 +595,7 @@
     },
     {
       "path": "player.js",
-      "size": 311299
+      "size": 311575
     },
     {
       "path": "pro_assets.js",
@@ -611,7 +611,7 @@
     },
     {
       "path": "story.js",
-      "size": 581398
+      "size": 593581
     },
     {
       "path": "style.css",
@@ -619,7 +619,15 @@
     },
     {
       "path": "world_custom.js",
-      "size": 63697
+      "size": 73445
+    },
+    {
+      "path": "world_systems.js",
+      "size": 38569
+    },
+    {
+      "path": "birthday_event.js",
+      "size": 45261
     }
   ],
   "models": [

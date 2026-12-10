@@ -45,33 +45,42 @@
         : DEFAULT_STORY_PICKUPS.map(p => Object.assign({}, p));
     window.STORY_CUSTOM_ENEMIES = window.STORY_CUSTOM_ENEMIES || [];
     window._ORIGINAL_STORY_ENEMIES = window._ORIGINAL_STORY_ENEMIES || [];
+    window.STORY_NPCS = window.STORY_NPCS || [];
+    window._ORIGINAL_STORY_NPCS = window._ORIGINAL_STORY_NPCS || [];
+    window.STORY_ZONES = window.STORY_ZONES || [];
+    window._ORIGINAL_STORY_ZONES = window._ORIGINAL_STORY_ZONES || [];
 
     // Built-in Enemy Presets + User-created templates
     const DEFAULT_ENEMY_TEMPLATES = [
         {
             tplId: 'tpl_crawler', name: 'Мховичок', ai: 'patrol', shape: 'crawler',
             hp: 3, dmg: 1, speed: 1.4, w: 36, h: 24, patrolRange: 180,
-            color: '#15803d', glowColor: '#4ade80', pogoable: true, shootInterval: 110, projSpeed: 4.5
+            color: '#15803d', glowColor: '#4ade80', pogoable: true, isDemon: false, isBoss: false, shootInterval: 110, projSpeed: 4.5
         },
         {
             tplId: 'tpl_fly', name: 'Шёлковая Мошка', ai: 'flyer', shape: 'fly',
             hp: 2, dmg: 1, speed: 1.3, w: 34, h: 26, patrolRange: 150,
-            color: '#334155', glowColor: '#38bdf8', pogoable: true, shootInterval: 120, projSpeed: 4.5
+            color: '#334155', glowColor: '#38bdf8', pogoable: true, isDemon: false, isBoss: false, shootInterval: 120, projSpeed: 4.5
         },
         {
             tplId: 'tpl_spitter', name: 'Споровый Плевун', ai: 'shooter', shape: 'slime',
             hp: 4, dmg: 1, speed: 0.7, w: 38, h: 28, patrolRange: 110,
-            color: '#6b21a8', glowColor: '#e879f9', pogoable: true, shootInterval: 105, projSpeed: 5.0
+            color: '#6b21a8', glowColor: '#e879f9', pogoable: true, isDemon: false, isBoss: false, shootInterval: 105, projSpeed: 5.0
         },
         {
             tplId: 'tpl_demon', name: 'Болотный Демон', ai: 'chaser', shape: 'demon',
             hp: 5, dmg: 1, speed: 2.3, w: 36, h: 32, patrolRange: 260,
-            color: '#1e1b4b', glowColor: '#f43f5e', pogoable: true, shootInterval: 95, projSpeed: 5.5
+            color: '#1e1b4b', glowColor: '#f43f5e', pogoable: true, isDemon: true, isBoss: false, shootInterval: 95, projSpeed: 5.5
         },
         {
             tplId: 'tpl_knight', name: 'Теневой Страж', ai: 'jumper', shape: 'knight',
             hp: 8, dmg: 1, speed: 2.1, w: 36, h: 48, patrolRange: 240,
-            color: '#0f172a', glowColor: '#00e5ff', pogoable: true, shootInterval: 100, projSpeed: 5.5
+            color: '#0f172a', glowColor: '#00e5ff', pogoable: true, isDemon: false, isBoss: false, shootInterval: 100, projSpeed: 5.5
+        },
+        {
+            tplId: 'tpl_boss_demon', name: 'Владыка Бездны (Босс)', ai: 'jumper', shape: 'demon',
+            hp: 35, dmg: 1.5, speed: 2.4, w: 66, h: 72, patrolRange: 420,
+            color: '#2e1065', glowColor: '#f43f5e', pogoable: true, isDemon: true, isBoss: true, shootInterval: 85, projSpeed: 6.0
         }
     ];
 
@@ -146,6 +155,12 @@
             customSprite: t.customSprite || null,
             customSprite2: t.customSprite2 || null,
             pogoable: t.pogoable !== false,
+            isDemon: !!t.isDemon,
+            isBoss: !!t.isBoss,
+            bossActive: false,
+            bossPhase: 1,
+            bossSkillTimer: 90,
+            tiedTimer: 0,
             shootInterval: Math.max(30, Number(t.shootInterval) || 105),
             projSpeed: Math.max(2, Number(t.projSpeed) || 5.0),
             vx: 0,
@@ -161,12 +176,16 @@
     }
     window.createEnemyFromTemplate = createEnemyFromTemplate;
 
-    // Safe key checker used by editor.js transitions/portals too
+    // Safe unified key checker used by editor.js transitions/portals & story.js locks!
     window.hasStoryKey = function(keyId) {
         if (!keyId) return true;
         if (typeof storyState === 'undefined' || !storyState) return false;
-        if (keyId === 'mire_key' && storyState.mireKeyCollected) return true;
-        return !!(storyState.customKeys && storyState.customKeys[keyId]);
+        let ck = storyState.customKeys || {};
+        if (ck[keyId]) return true;
+        if (keyId === 'mire_key' || keyId === 'key_qwah') {
+            return !!(storyState.mireKeyCollected || ck['mire_key'] || ck['key_qwah']);
+        }
+        return false;
     };
 
     // =========================================================================
@@ -732,11 +751,20 @@
                     break;
                 } else if (pk.kind === 'key') {
                     let kid = pk.keyId || pk.id || 'custom_key';
+                    if (typeof window.hasStoryKey === 'function' && window.hasStoryKey(kid)) {
+                        pk.collected = true;
+                        break;
+                    }
                     pk.collected = true;
                     if (typeof storyState !== 'undefined' && storyState) {
                         if (!storyState.customKeys) storyState.customKeys = {};
                         storyState.customKeys[kid] = true;
-                        if (kid === 'mire_key') storyState.mireKeyCollected = true;
+                        // Unify Castle Key (mire_key) & Golden Key (key_qwah) so Ancient Lock & Boss Portal always agree!
+                        if (kid === 'mire_key' || kid === 'key_qwah') {
+                            storyState.mireKeyCollected = true;
+                            storyState.customKeys['mire_key'] = true;
+                            storyState.customKeys['key_qwah'] = true;
+                        }
                     }
                     if (typeof addStoryBackpackItem === 'function') {
                         addStoryBackpackItem({
@@ -760,21 +788,63 @@
             }
         }
 
-        // --- B. CUSTOM ENEMIES ---
+        // --- B. CUSTOM ENEMIES & MULTI-PHASE CUSTOM BOSSES ---
         let enemies = window.STORY_CUSTOM_ENEMIES || [];
         let plats = (typeof platforms !== 'undefined' && platforms) ? platforms : [];
         let lead = players[0];
+        let activeCustomBoss = null;
+
+        function computeCustomEnemyDamage(attacker, en) {
+            let isBlue = (typeof storyState !== 'undefined' && storyState && storyState.bluePowerUnlocked);
+            let isDem = !!en.isDemon;
+            let mult = attacker.dmgMulti || 1.0;
+            let dmg = 1.0;
+            if (attacker.type === 'EARTH') {
+                let isSprint = (attacker.attackType === 'EARTH_SPRINT_STRIKE');
+                if (isDem) dmg = isBlue ? (isSprint ? 1.5 : 1.0) : (isSprint ? 0.75 : 0.5);
+                else dmg = isBlue ? (isSprint ? 1.25 : 0.75) : (isSprint ? 0.75 : 0.5);
+            } else if (attacker.type === 'AIR') {
+                dmg = isDem ? (isBlue ? 1.35 : 0.75) : (isBlue ? 1.0 : 0.75);
+            } else if (attacker.type === 'WATER') {
+                dmg = isDem ? (isBlue ? 1.25 : 0.75) : (isBlue ? 1.0 : 0.75);
+                if (isDem && typeof storyState !== 'undefined' && storyState && storyState.waterRainBuffActive) {
+                    dmg += 0.35;
+                }
+            }
+            return dmg * mult;
+        }
+
+        function onCustomEnemyDefeated(en, ew, eh) {
+            en.dead = true;
+            if (typeof playSound === 'function') playSound('lightChime');
+            if (typeof voidExplosions !== 'undefined') {
+                voidExplosions.push({ x: en.x + ew / 2, y: en.y + eh / 2, timer: en.isBoss ? 34 : 18, isWhite: !!en.isBoss, r: en.isBoss ? 72 : 34 });
+            }
+            if (en.isBoss) {
+                if (typeof playSound === 'function') { playSound('groundSlam'); playSound('parry'); }
+                if (typeof triggerShake === 'function') triggerShake(12, 24);
+                if (typeof storyState !== 'undefined' && storyState) {
+                    if (!storyState.defeatedCustomBosses) storyState.defeatedCustomBosses = {};
+                    storyState.defeatedCustomBosses[en.id] = true;
+                }
+                if (typeof showStoryBanner === 'function') {
+                    showStoryBanner(`✨ БОСС ПОВЕРЖЕН: ${en.name || 'Босс'}!`);
+                }
+                if (typeof autoSaveStoryProgress === 'function') autoSaveStoryProgress();
+            }
+        }
 
         for (let en of enemies) {
             if (!en || en.dead) continue;
             if (en.spawnX === undefined) en.spawnX = en.x;
             if (en.spawnY === undefined) en.spawnY = en.y;
             if (en.hitTimer > 0) en.hitTimer--;
+            if (en.tiedTimer > 0) en.tiedTimer--;
             en.phase = (en.phase || 0) + 0.06;
 
             let ew = en.w || 36;
             let eh = en.h || 28;
-            let spd = Number(en.speed) || 1.5;
+            let baseSpd = Number(en.speed) || 1.5;
             let range = Number(en.patrolRange) || 180;
             let ai = en.ai || 'patrol';
             let distToLead = lead ? Math.hypot((lead.x + 15) - (en.x + ew / 2), (lead.y + 22) - (en.y + eh / 2)) : 9999;
@@ -782,7 +852,38 @@
             // Only simulate within reasonable distance of player
             if (distToLead > 1600) continue;
 
-            if (ai === 'flyer') {
+            // BOSS ACTIVATION & PHASE 2 TRANSITION
+            if (en.isBoss) {
+                if (!en.bossActive && distToLead < Math.max(420, range + 80)) {
+                    en.bossActive = true;
+                    en.bossPhase = 1;
+                    en.bossSkillTimer = 70;
+                    if (typeof playSound === 'function') playSound('screech');
+                    if (typeof triggerShake === 'function') triggerShake(8, 18);
+                    if (typeof showStoryBanner === 'function') {
+                        showStoryBanner(`⚠️ БОСС: ${(en.name || 'Древний Страж').toUpperCase()}${en.isDemon ? ' [ДЕМОН]' : ''}`);
+                    }
+                }
+                if (en.bossActive && distToLead < 1050) {
+                    activeCustomBoss = en;
+                    if (en.bossPhase !== 2 && en.hp <= (en.maxHp || 20) * 0.5) {
+                        en.bossPhase = 2;
+                        if (typeof playSound === 'function') playSound('demonRoar');
+                        if (typeof triggerShake === 'function') triggerShake(10, 22);
+                        if (typeof spawnImpactParticles === 'function') {
+                            spawnImpactParticles(en.x + ew / 2, en.y + eh / 2, { count: 28, color: '#f43f5e', coreColor: '#ffffff', speed: 6, dirY: -2, kind: 'spark' });
+                        }
+                        if (typeof showStoryBanner === 'function') {
+                            showStoryBanner(`🔥 ФАЗА 2: ${en.name || 'Босс'} впадает в ярость!`);
+                        }
+                    }
+                }
+            }
+            let spd = (en.isBoss && en.bossPhase === 2) ? baseSpd * 1.32 : baseSpd;
+
+            if (en.tiedTimer > 0) {
+                en.vx *= 0.6;
+            } else if (ai === 'flyer') {
                 if (!en.vx) en.vx = spd * (en.dir || 1);
                 en.x += en.vx;
                 en.y = en.spawnY + Math.sin(en.phase) * 20;
@@ -906,8 +1007,79 @@
                 }
             }
 
-            // Player Attack vs Custom Enemy & Contact Damage
+            // Custom Boss Special Multi-Phase Skills (Radial Volley & Phase-2 Ground Shockwaves!)
+            if (en.isBoss && en.bossActive && lead && distToLead < 860 && en.tiedTimer <= 0) {
+                en.bossSkillTimer = (en.bossSkillTimer || 90) - 1;
+                if (en.bossSkillTimer <= 0) {
+                    if (!Array.isArray(en.projectiles)) en.projectiles = [];
+                    let pSpd = Number(en.projSpeed) || 5.8;
+                    let isP2 = (en.bossPhase === 2);
+                    let dx = (lead.x + 15) - (en.x + ew / 2);
+                    let dy = (lead.y + 20) - (en.y + eh / 2);
+                    let baseAng = Math.atan2(dy, dx);
+                    let count = isP2 ? 5 : 3;
+                    let spread = isP2 ? 0.24 : 0.28;
+                    for (let k = 0; k < count; k++) {
+                        let ang = baseAng + (k - (count - 1) / 2) * spread;
+                        en.projectiles.push({
+                            x: en.x + ew / 2,
+                            y: en.y + eh / 2,
+                            vx: Math.cos(ang) * pSpd,
+                            vy: Math.sin(ang) * pSpd,
+                            life: 160,
+                            color: isP2 ? '#f43f5e' : (en.glowColor || '#a855f7'),
+                            dmg: en.dmg || 1
+                        });
+                    }
+                    if (isP2) {
+                        en.projectiles.push({ x: en.x + ew / 2, y: en.y + eh - 8, vx: -pSpd * 1.15, vy: 0, life: 110, color: '#facc15', dmg: en.dmg || 1 });
+                        en.projectiles.push({ x: en.x + ew / 2, y: en.y + eh - 8, vx:  pSpd * 1.15, vy: 0, life: 110, color: '#facc15', dmg: en.dmg || 1 });
+                    }
+                    if (typeof playSound === 'function') playSound('darkScythe');
+                    en.bossSkillTimer = isP2 ? 85 : 130;
+                }
+            }
+
+            // Special Story Attacks vs Custom Demon Enemies (Water Slashes, Azure Wave, Air Traps!)
             let enBox = { x: en.x, y: en.y, w: ew, h: eh };
+            if (!en.dead && typeof storyState !== 'undefined' && storyState) {
+                if (Array.isArray(storyState.waterSlashes) && en.hitTimer <= 0) {
+                    for (let ws of storyState.waterSlashes) {
+                        let wsBox = { x: ws.x - 16, y: ws.y - 16, w: 32, h: 32 };
+                        if (rectHit(wsBox, enBox)) {
+                            en.hp -= (en.isDemon ? 2.5 : 1.5);
+                            en.hitTimer = 14;
+                            if (typeof playSound === 'function') playSound('waterSplash');
+                            if (en.hp <= 0) { onCustomEnemyDefeated(en, ew, eh); break; }
+                        }
+                    }
+                }
+                if (!en.dead && en.isDemon && storyState.azureWaveActive && en.hitTimer <= 0) {
+                    let distW = Math.hypot((en.x + ew / 2) - storyState.azureWaveX, (en.y + eh / 2) - storyState.azureWaveY);
+                    if (Math.abs(distW - storyState.azureWaveRadius) < 34) {
+                        en.hp -= 0.75;
+                        en.hitTimer = 16;
+                        if (en.hp <= 0) onCustomEnemyDefeated(en, ew, eh);
+                    }
+                }
+            }
+            if (!en.dead && en.isDemon && typeof airTraps !== 'undefined' && Array.isArray(airTraps)) {
+                for (let ti = airTraps.length - 1; ti >= 0; ti--) {
+                    let tr = airTraps[ti];
+                    let tBox = { x: tr.x - 16, y: tr.y - 16, w: 32, h: 32 };
+                    if (rectHit(tBox, enBox)) {
+                        en.tiedTimer = 75;
+                        en.hp -= 0.75;
+                        en.hitTimer = 12;
+                        airTraps.splice(ti, 1);
+                        if (typeof playSound === 'function') playSound('parry');
+                        if (en.hp <= 0) { onCustomEnemyDefeated(en, ew, eh); break; }
+                    }
+                }
+            }
+
+            // Player Attack vs Custom Enemy & Contact Damage
+            if (en.dead) continue;
             for (let h of players) {
                 if (!h || h.hp <= 0 || h.isDowned) continue;
                 let hw = h.width || 30, hh = h.height || 45;
@@ -920,23 +1092,19 @@
                         ? { x: h.x - 16, y: h.y + hh * 0.4, w: hw + 32, h: hh + 42 }
                         : { x: h.facingRight ? h.x + hw * 0.4 : h.x - r, y: h.y - 10, w: r + hw * 0.6, h: hh + 20 };
                     if (rectHit(atkBox, enBox)) {
-                        en.hp -= (h.dmgMulti || 1.0);
+                        en.hp -= computeCustomEnemyDamage(h, en);
                         en.hitTimer = 15;
                         if (typeof grantStoryTeamHealHit === 'function') grantStoryTeamHealHit();
                         if (isDown && en.pogoable !== false && typeof triggerPlayerPogoBounce === 'function') {
                             triggerPlayerPogoBounce(h, en.y, true);
                         }
                         if (typeof playSound === 'function') playSound('slash');
-                        if (typeof triggerShake === 'function') triggerShake(3, 6);
+                        if (typeof triggerShake === 'function') triggerShake(en.isBoss ? 5 : 3, 6);
                         if (typeof spawnImpactParticles === 'function') {
-                            spawnImpactParticles(en.x + ew / 2, en.y + eh / 2, { count: 10, color: en.glowColor || '#ffffff', coreColor: '#ffffff', speed: 4.5, dirY: -1.5, kind: 'spark' });
+                            spawnImpactParticles(en.x + ew / 2, en.y + eh / 2, { count: en.isDemon ? 14 : 10, color: en.isDemon ? '#c084fc' : (en.glowColor || '#ffffff'), coreColor: '#ffffff', speed: 4.5, dirY: -1.5, kind: 'spark' });
                         }
                         if (en.hp <= 0) {
-                            en.dead = true;
-                            if (typeof playSound === 'function') playSound('lightChime');
-                            if (typeof voidExplosions !== 'undefined') {
-                                voidExplosions.push({ x: en.x + ew / 2, y: en.y + eh / 2, timer: 18, isWhite: false, r: 34 });
-                            }
+                            onCustomEnemyDefeated(en, ew, eh);
                             break;
                         }
                     }
@@ -946,13 +1114,13 @@
                 if (!en.dead && h.waterDropActive && h.waterDrop && en.hitTimer <= 0) {
                     let wdBox = { x: h.waterDrop.x - 14, y: h.waterDrop.y - 14, w: 28, h: 28 };
                     if (rectHit(wdBox, enBox)) {
-                        en.hp -= 1.5;
+                        en.hp -= (en.isDemon ? 2.2 : 1.5);
                         en.hitTimer = 14;
                         h.waterDropActive = false;
                         h.waterDrop = null;
                         if (typeof grantStoryTeamHealHit === 'function') grantStoryTeamHealHit();
                         if (typeof playSound === 'function') playSound('waterSplash');
-                        if (en.hp <= 0) { en.dead = true; break; }
+                        if (en.hp <= 0) { onCustomEnemyDefeated(en, ew, eh); break; }
                     }
                 }
 
@@ -965,18 +1133,23 @@
                 }
             }
         }
+        window._ACTIVE_CUSTOM_BOSS = activeCustomBoss;
     }
     window.updateCustomWorldObjects = updateCustomWorldObjects;
 
-    // Respawn defeated custom enemies & bench-respawnable HP hearts when resting
+    // Respawn defeated custom enemies & bench-respawnable HP hearts when resting (permanently defeated Bosses stay defeated!)
     window.resetCustomWorldOnBench = function() {
         for (let en of (window.STORY_CUSTOM_ENEMIES || [])) {
             if (!en) continue;
+            if (en.isBoss && en.dead) continue;
             en.dead = false;
             en.hp = en.maxHp || 3;
             en.x = en.spawnX !== undefined ? en.spawnX : en.x;
             en.y = en.spawnY !== undefined ? en.spawnY : en.y;
             en.vx = 0; en.vy = 0;
+            en.bossActive = false;
+            en.bossPhase = 1;
+            en.tiedTimer = 0;
             en.projectiles = [];
         }
         for (let pk of (window.STORY_PICKUPS || [])) {

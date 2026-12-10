@@ -124,7 +124,10 @@
         { id: 'pk_key',       icon: '🔑', name: 'Ключ (Открывает двери)',  group: 'objects', isPickup: true, pickupKind: 'key',  color: '#facc15' },
         { id: 'pk_hp',        icon: '❤️', name: 'Сердце (+ХП)',            group: 'objects', isPickup: true, pickupKind: 'hp',   color: '#ef4444' },
         { id: 'pk_mask',      icon: '🎭', name: 'Маска (+Макс. ХП)',       group: 'objects', isPickup: true, pickupKind: 'mask', color: '#38bdf8' },
-        { id: 'enemy_place',  icon: '👾', name: 'Враг (Поставить)',        group: 'objects', isEnemy: true, color: '#4ade80' },
+        { id: 'enemy_place',  icon: '👾', name: 'Враг / Босс (Поставить)', group: 'objects', isEnemy: true, color: '#4ade80' },
+        { id: 'npc_place',    icon: '🧙', name: 'NPC (Персонаж + Диалог)', group: 'objects', isNpc: true, npcKind: 'npc', color: '#38bdf8' },
+        { id: 'tablet_place', icon: '🗿', name: 'Табличка (Лор / Текст)',  group: 'objects', isNpc: true, npcKind: 'tablet', color: '#94a3b8' },
+        { id: 'zone_place',   icon: '🌦️', name: 'Зона погоды / музыки',    group: 'objects', isZone: true, color: '#0ea5e9' },
         { id: 'bg_zone',      icon: '🖼️', name: 'Фон / Задний план',       group: 'objects', isBackground: true, color: '#6366f1' }
     ];
 
@@ -157,7 +160,7 @@
         camX: 0,
         camY: 0,
         // selectedItems entries:
-        // { kind: 'platform'|'spike'|'tr_a'|'tr_b'|'portal'|'portal_target'|'marker'|'hero', ref }
+        // { kind: 'platform'|'spike'|'tr_a'|'tr_b'|'portal'|'portal_target'|'marker'|'hero'|'bg'|'pickup'|'enemy'|'npc'|'zone', ref }
         selectedItems: [],
         pickContext: null,   // { mode: 'portal_target' | 'place_side_b', ref }
         dragMode: null,      // 'pan', 'move', 'resize', 'draw', 'marquee'
@@ -202,6 +205,10 @@
             let kid = tr.requireFlag.slice(4);
             if (typeof window.hasStoryKey === 'function') return window.hasStoryKey(kid);
             return !!(storyState.customKeys && storyState.customKeys[kid]);
+        }
+        if (tr.requireFlag.startsWith('boss:')) {
+            let bid = tr.requireFlag.slice(5);
+            return !!(storyState.defeatedCustomBosses && storyState.defeatedCustomBosses[bid]);
         }
         return true;
     }
@@ -352,9 +359,32 @@
                         (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.up);
 
         let list = window.STORY_TRANSITIONS || [];
+        let nowMs = Date.now();
         for (let i = 0; i < list.length; i++) {
             let item = list[i];
-            if (!item || !isLinkConditionMet(item)) continue;
+            if (!item) continue;
+            if (!isLinkConditionMet(item)) {
+                // Show clear feedback when touching a locked portal so keys never feel mysterious!
+                if (item.kindType !== 'transition' && (!item.room || item.room === curRoom)) {
+                    let ov = (px2 > item.x && px1 < item.x + item.w && py2 > item.y && py1 < item.y + item.h);
+                    if (ov && (!p1._lockHintTime || nowMs - p1._lockHintTime > 2600)) {
+                        p1._lockHintTime = nowMs;
+                        let req = item.requireFlag || '';
+                        let msg = '🔒 Проход заперт!';
+                        if (req.startsWith('key:')) {
+                            let kid = req.slice(4);
+                            let pk = (window.STORY_PICKUPS || []).find(p => p && p.kind === 'key' && (p.keyId === kid || p.id === kid));
+                            msg = `🔒 Нужен ключ: ${(pk && pk.name) || kid}!`;
+                        } else if (req.startsWith('boss:')) {
+                            msg = '🔒 Сначала победи стража-босса!';
+                        } else if (req === 'mireBossDefeated') {
+                            msg = '🔒 Откроется после победы над Теневым Ловчим!';
+                        }
+                        if (typeof showStoryBanner === 'function') showStoryBanner(msg);
+                    }
+                }
+                continue;
+            }
 
             if (item.kindType === 'transition') {
                 // --- TWO-WAY TRANSITION: Enter A -> Exit B | Enter B -> Exit A ---
@@ -574,6 +604,16 @@
         return window.STORY_CUSTOM_ENEMIES;
     }
 
+    function getLiveNpcs() {
+        if (!Array.isArray(window.STORY_NPCS)) window.STORY_NPCS = [];
+        return window.STORY_NPCS;
+    }
+
+    function getLiveZones() {
+        if (!Array.isArray(window.STORY_ZONES)) window.STORY_ZONES = [];
+        return window.STORY_ZONES;
+    }
+
     function serializeEnemy(en) {
         let c = Object.assign({}, en);
         delete c.projectiles;
@@ -591,7 +631,7 @@
                 });
             }
             localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                v: '92.1',
+                v: '96.0',
                 savedAt: Date.now(),
                 platforms: getLivePlatforms().map(p => Object.assign({}, p)),
                 spikes: getLiveSpikes().map(s => Object.assign({}, s)),
@@ -599,6 +639,8 @@
                 backgrounds: getLiveBackgrounds().map(b => Object.assign({}, b)),
                 pickups: getLivePickups().map(pk => Object.assign({}, pk)),
                 enemies: getLiveEnemies().map(serializeEnemy),
+                npcs: getLiveNpcs().map(n => Object.assign({}, n)),
+                zones: getLiveZones().map(z => Object.assign({}, z)),
                 config: cfg
             }));
             setStatus('💾 Сохранено в текущей карте игры', '#4ade80');
@@ -733,6 +775,22 @@
             });
         }
 
+        if (Array.isArray(data.npcs)) {
+            let liveN = getLiveNpcs();
+            liveN.length = 0;
+            data.npcs.forEach(n => {
+                let copy = Object.assign({}, n);
+                if (isFreshOfficial) copy.rewardGiven = false;
+                liveN.push(copy);
+            });
+        }
+
+        if (Array.isArray(data.zones)) {
+            let liveZ = getLiveZones();
+            liveZ.length = 0;
+            data.zones.forEach(z => liveZ.push(Object.assign({}, z)));
+        }
+
         if (data.config && window.STORY_CONFIG) {
             for (let k in data.config) {
                 if (typeof data.config[k] === 'number' && !isNaN(data.config[k])) {
@@ -801,7 +859,7 @@
         }
         let author = (typeof currentUser !== 'undefined' && currentUser) ? String(currentUser) : 'РЫБа';
         return {
-            version: '95.0',
+            version: '96.0',
             mode: 'story',
             approvedAt: Date.now(),
             approvedBy: author,
@@ -817,8 +875,12 @@
                 c.hp = c.maxHp || c.hp || 3;
                 c.dead = false;
                 c.hitTimer = 0;
+                c.bossActive = false;
+                c.bossPhase = 1;
                 return c;
             }),
+            npcs: getLiveNpcs().map(n => Object.assign({}, n, { rewardGiven: false })),
+            zones: getLiveZones().map(z => Object.assign({}, z)),
             config: cfg
         };
     }
@@ -991,6 +1053,8 @@
             backgrounds: getLiveBackgrounds().map(b => Object.assign({}, b)),
             pickups: getLivePickups().map(pk => Object.assign({}, pk)),
             enemies: getLiveEnemies().map(serializeEnemy),
+            npcs: getLiveNpcs().map(n => Object.assign({}, n)),
+            zones: getLiveZones().map(z => Object.assign({}, z)),
             config: cfg
         };
     }
@@ -1014,6 +1078,12 @@
 
         let liveEn = getLiveEnemies(); liveEn.length = 0;
         (snap.enemies || []).forEach(en => liveEn.push(Object.assign({ projectiles: [] }, en)));
+
+        let liveN = getLiveNpcs(); liveN.length = 0;
+        (snap.npcs || []).forEach(n => liveN.push(Object.assign({}, n)));
+
+        let liveZ = getLiveZones(); liveZ.length = 0;
+        (snap.zones || []).forEach(z => liveZ.push(Object.assign({}, z)));
 
         if (snap.config && window.STORY_CONFIG) {
             for (let k in snap.config) window.STORY_CONFIG[k] = snap.config[k];
@@ -1108,7 +1178,7 @@
         if (!item || !item.ref) return null;
         if (item.kind === 'tr_a') return { x: item.ref.ax, y: item.ref.ay, w: item.ref.aw, h: item.ref.ah };
         if (item.kind === 'tr_b') return { x: item.ref.bx, y: item.ref.by, w: item.ref.bw, h: item.ref.bh };
-        if (item.kind === 'platform' || item.kind === 'spike' || item.kind === 'portal' || item.kind === 'background') {
+        if (item.kind === 'platform' || item.kind === 'spike' || item.kind === 'portal' || item.kind === 'background' || item.kind === 'zone') {
             return { x: item.ref.x, y: item.ref.y, w: item.ref.w, h: item.ref.h || 24 };
         }
         return null;
@@ -1170,13 +1240,20 @@
             }
         }
 
-        // 2B. Custom Pickups (Keys, HP, Masks) & Custom Enemies (top priority for easy clicking)
+        // 2B. Custom Pickups (Keys, HP, Masks), Custom NPCs/Tablets & Custom Enemies (top priority)
         if (ed.mode === 'story') {
             let pkR = Math.max(20, 18 / ed.zoom);
             let pks = getLivePickups();
             for (let i = pks.length - 1; i >= 0; i--) {
                 let pk = pks[i];
                 if (Math.hypot(wx - pk.x, wy - pk.y) <= pkR) return { kind: 'pickup', ref: pk };
+            }
+            let npcs = getLiveNpcs();
+            for (let i = npcs.length - 1; i >= 0; i--) {
+                let n = npcs[i];
+                if (wx >= n.x - 8 && wx <= n.x + (n.w || 34) + 8 && wy >= n.y - 8 && wy <= n.y + (n.h || 48) + 8) {
+                    return { kind: 'npc', ref: n };
+                }
             }
             let ens = getLiveEnemies();
             for (let i = ens.length - 1; i >= 0; i--) {
@@ -1237,6 +1314,17 @@
             }
         }
 
+        // 6B. Weather & Music Zones
+        if (ed.mode === 'story') {
+            let zones = getLiveZones();
+            for (let i = zones.length - 1; i >= 0; i--) {
+                let z = zones[i];
+                if (wx >= z.x && wx <= z.x + z.w && wy >= z.y && wy <= z.y + z.h) {
+                    return { kind: 'zone', ref: z };
+                }
+            }
+        }
+
         // 7. Custom Background Zones (lowest priority so objects on top are always clickable first!)
         if (ed.mode === 'story') {
             let bgs = getLiveBackgrounds();
@@ -1274,7 +1362,7 @@
             <!-- TOP TOOLBAR -->
             <div style="background: #0f172a; border-bottom: 2px solid #38bdf8; padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 15px; font-weight: 900; color: #38bdf8; letter-spacing: 0.5px;">🛠 РЕДАКТОР КАРТЫ [v95.0]</span>
+                    <span style="font-size: 15px; font-weight: 900; color: #38bdf8; letter-spacing: 0.5px;">🛠 РЕДАКТОР КАРТЫ [v96.1]</span>
                     <span id="ed-mode-badge" style="font-size: 11px; font-weight: 800; background: #1e3a8a; color: #bae6fd; padding: 3px 8px; border-radius: 5px;">СЮЖЕТНЫЙ МИР</span>
                     <span id="ed-status" style="font-size: 11.5px; color: #94a3b8;">Готов</span>
                 </div>
@@ -1306,6 +1394,7 @@
             <!-- ZONE TELEPORT BAR -->
             <div id="ed-zone-bar" style="background: #0b1120; border-bottom: 1px solid #1e293b; padding: 5px 12px; display: flex; align-items: center; gap: 6px; overflow-x: auto;">
                 <button id="ed-btn-focus-hero" class="ed-ctrl-btn" style="border-color: #22d3ee; color: #67e8f9; font-weight: 700; white-space: nowrap;">🎯 К герою</button>
+                <button id="ed-btn-reset-mire-boss" class="ed-ctrl-btn" style="border-color: #f43f5e; color: #fda4af; font-weight: 700; white-space: nowrap;" title="Вернуть Теневого Ловчего, Свиток Хила и Незнакомца для повторного прохождения">🔁 Сбросить Босса Топи</button>
                 <div style="width: 1px; height: 18px; background: #334155; margin: 0 2px;"></div>
                 <div id="ed-zone-buttons" style="display: flex; gap: 5px;"></div>
             </div>
@@ -1377,26 +1466,26 @@
             </div>
 
             <!-- ENEMY CREATOR & SPRITE PAINTER STUDIO MODAL -->
-            <div id="ed-modal-enemy-creator" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 100001; align-items: center; justify-content: center; padding: 14px;">
-                <div style="background: #0f172a; border: 2px solid #4ade80; border-radius: 14px; max-width: 820px; width: 100%; padding: 16px; box-shadow: 0 0 40px rgba(74,222,128,0.32); display: flex; flex-direction: column; gap: 10px; max-height: 94vh; overflow-y: auto;">
+            <div id="ed-modal-enemy-creator" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 100001; align-items: center; justify-content: center; padding: 10px;">
+                <div style="background: #0f172a; border: 2px solid #4ade80; border-radius: 14px; max-width: 780px; width: 100%; padding: 14px; box-shadow: 0 0 40px rgba(74,222,128,0.32); display: flex; flex-direction: column; gap: 8px; max-height: 94vh; overflow-y: auto; overflow-x: hidden; box-sizing: border-box;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span id="ec-modal-title" style="font-size: 15px; font-weight: 900; color: #4ade80;">🎨 СТУДИЯ РИСОВАНИЯ И СОЗДАНИЯ ВРАГОВ</span>
+                        <span id="ec-modal-title" style="font-size: 14.5px; font-weight: 900; color: #4ade80;">🎨 СТУДИЯ РИСОВАНИЯ И СОЗДАНИЯ ВРАГОВ</span>
                         <button class="ed-ctrl-btn" onclick="document.getElementById('ed-modal-enemy-creator').style.display='none'">✕</button>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 310px 1fr; gap: 14px; align-items: start;">
+                    <div style="display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 12px; align-items: start;">
                         <!-- LEFT: INTERACTIVE 64x64 SPRITE PAINTER -->
-                        <div style="background: #070c17; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                        <div style="background: #070c17; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0;">
                             <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
                                 <div style="display: flex; gap: 4px;">
-                                    <button id="ec-frame-1" class="ed-ctrl-btn" style="padding: 3px 8px; font-size: 11px; background: #14532d; border-color: #4ade80; color: #fff; font-weight: 800;">Кадр 1</button>
-                                    <button id="ec-frame-2" class="ed-ctrl-btn" style="padding: 3px 8px; font-size: 11px;">Кадр 2 (Аним.)</button>
+                                    <button id="ec-frame-1" class="ed-ctrl-btn" style="padding: 3px 7px; font-size: 10.5px; background: #14532d; border-color: #4ade80; color: #fff; font-weight: 800;">Кадр 1</button>
+                                    <button id="ec-frame-2" class="ed-ctrl-btn" style="padding: 3px 7px; font-size: 10.5px;">Кадр 2</button>
                                 </div>
-                                <button id="ec-copy-f1-f2" class="ed-ctrl-btn" style="padding: 3px 7px; font-size: 10.5px;" title="Скопировать Кадр 1 в Кадр 2 для лёгкой анимации">📋 1→2</button>
+                                <button id="ec-copy-f1-f2" class="ed-ctrl-btn" style="padding: 3px 6px; font-size: 10.5px;" title="Скопировать Кадр 1 в Кадр 2 для лёгкой анимации">📋 1→2</button>
                             </div>
 
-                            <div style="position: relative; width: 256px; height: 256px; margin: 0 auto; border-radius: 8px; overflow: hidden; border: 2px solid #334155; background-image: linear-gradient(45deg, #111827 25%, transparent 25%), linear-gradient(-45deg, #111827 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #111827 75%), linear-gradient(-45deg, transparent 75%, #111827 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; background-color: #0b1120;">
-                                <canvas id="ec-paint-canvas" width="64" height="64" style="width: 256px; height: 256px; display: block; image-rendering: pixelated; cursor: crosshair; touch-action: none; aspect-ratio: auto !important;"></canvas>
+                            <div style="position: relative; width: 224px; height: 224px; margin: 0 auto; border-radius: 8px; overflow: hidden; border: 2px solid #334155; background-image: linear-gradient(45deg, #111827 25%, transparent 25%), linear-gradient(-45deg, #111827 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #111827 75%), linear-gradient(-45deg, transparent 75%, #111827 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; background-color: #0b1120;">
+                                <canvas id="ec-paint-canvas" width="64" height="64" style="width: 224px; height: 224px; display: block; image-rendering: pixelated; cursor: crosshair; touch-action: none; aspect-ratio: auto !important;"></canvas>
                                 <div id="ec-sym-guide" style="display: none; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(56, 189, 248, 0.65); pointer-events: none;"></div>
                             </div>
 
@@ -1477,10 +1566,18 @@
                                 <label>📏 Радиус <input id="ec-range" type="number" value="180" min="40" max="900" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
                             </div>
 
-                            <div style="display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 8px 10px; border-radius: 6px; font-size: 11.5px; gap: 10px; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 8px 10px; border-radius: 6px; font-size: 11.5px; gap: 8px; flex-wrap: wrap;">
                                 <label style="display:flex; align-items:center; gap:5px;">Цвет тела: <input id="ec-color" type="color" value="#1e1b4b" style="width:30px; height:22px; border:none; background:transparent;"></label>
                                 <label style="display:flex; align-items:center; gap:5px;">Аура/Свет: <input id="ec-glow" type="color" value="#4ade80" style="width:30px; height:22px; border:none; background:transparent;"></label>
                                 <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input id="ec-pogo" type="checkbox" checked> Можно пого</label>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px;">
+                                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; background:#2e1065; border:1px solid #a855f7; color:#e9d5ff; padding:6px 8px; border-radius:6px; font-weight:700;">
+                                    <input id="ec-demon" type="checkbox"> 😈 Это Демон
+                                </label>
+                                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; background:#450a0a; border:1px solid #f43f5e; color:#fecdd3; padding:6px 8px; border-radius:6px; font-weight:700;">
+                                    <input id="ec-boss" type="checkbox"> 👑 Босс (2 фазы)
+                                </label>
                             </div>
 
                             <div style="font-size: 11px; color: #94a3b8; background: #070c17; border: 1px solid #1e293b; border-radius: 6px; padding: 8px; line-height: 1.45;">
@@ -1663,6 +1760,21 @@
                 seen.add(kid);
                 let val = 'key:' + kid;
                 html += `<option value="${val}" ${cur === val ? 'selected' : ''}>🔑 Нужен ключ: ${pk.name || kid}</option>`;
+            }
+        });
+        getLiveNpcs().forEach(n => {
+            if (n && n.rewardType === 'key' && n.rewardKeyId) {
+                let kid = n.rewardKeyId.trim();
+                if (!kid || seen.has(kid)) return;
+                seen.add(kid);
+                let val = 'key:' + kid;
+                html += `<option value="${val}" ${cur === val ? 'selected' : ''}>🔑 Ключ от NPC: ${n.rewardKeyName || kid}</option>`;
+            }
+        });
+        getLiveEnemies().forEach(en => {
+            if (en && en.isBoss && en.id) {
+                let val = 'boss:' + en.id;
+                html += `<option value="${val}" ${cur === val ? 'selected' : ''}>👑 После босса: ${en.name || en.id}</option>`;
             }
         });
         if (cur.startsWith('key:') && !seen.has(cur.slice(4))) {
@@ -2426,9 +2538,17 @@
                     <label style="display:flex; align-items:center; gap:4px;">Тело <input id="en-col" type="color" value="${en.color || '#15803d'}" style="width:26px; height:20px; border:none; background:transparent;"></label>
                     <label style="display:flex; align-items:center; gap:4px;">Свет <input id="en-glow" type="color" value="${en.glowColor || '#4ade80'}" style="width:26px; height:20px; border:none; background:transparent;"></label>
                 </div>
-                <label style="display:flex; align-items:center; gap:6px; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11.5px; cursor:pointer;">
+                <label style="display:flex; align-items:center; gap:6px; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:6px; font-size:11.5px; cursor:pointer;">
                     <input type="checkbox" id="en-pogo" ${en.pogoable !== false ? 'checked' : ''}> Можно отталкиваться пого
                 </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px; font-size:11px;">
+                    <label style="display:flex; align-items:center; gap:5px; background:#2e1065; border:1px solid #a855f7; color:#e9d5ff; padding:5px 7px; border-radius:6px; cursor:pointer; font-weight:700;">
+                        <input type="checkbox" id="en-demon" ${en.isDemon ? 'checked' : ''}> 😈 Демон
+                    </label>
+                    <label style="display:flex; align-items:center; gap:5px; background:#450a0a; border:1px solid #f43f5e; color:#fecdd3; padding:5px 7px; border-radius:6px; cursor:pointer; font-weight:700;">
+                        <input type="checkbox" id="en-boss" ${en.isBoss ? 'checked' : ''}> 👑 Босс
+                    </label>
+                </div>
                 <button id="en-save-tpl" class="ed-ctrl-btn" style="width:100%; margin-bottom:8px; background:#14532d; border-color:#4ade80; color:#bbf7d0; font-weight:700;">💾 Сохранить как свой шаблон</button>
                 <div style="display:flex; gap:6px;">
                     <button id="ins-dup" class="ed-ctrl-btn" style="flex:1;">📋 Дубль</button>
@@ -2455,6 +2575,8 @@
             document.getElementById('en-col').onchange = e => { pushUndo(); en.color = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('en-glow').onchange = e => { pushUndo(); en.glowColor = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('en-pogo').onchange = e => { pushUndo(); en.pogoable = e.target.checked; saveWorldOverrides(); };
+            document.getElementById('en-demon').onchange = e => { pushUndo(); en.isDemon = e.target.checked; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('en-boss').onchange = e => { pushUndo(); en.isBoss = e.target.checked; saveWorldOverrides(); renderEditor(); };
             document.getElementById('en-save-tpl').onclick = () => {
                 if (typeof window.saveUserEnemyTemplate === 'function') {
                     let saved = window.saveUserEnemyTemplate({
@@ -2463,6 +2585,7 @@
                         ai: en.ai, shape: en.shape, hp: en.maxHp, dmg: en.dmg,
                         speed: en.speed, w: en.w, h: en.h, patrolRange: en.patrolRange,
                         color: en.color, glowColor: en.glowColor, pogoable: en.pogoable,
+                        isDemon: !!en.isDemon, isBoss: !!en.isBoss,
                         customSprite: en.customSprite || null,
                         customSprite2: en.customSprite2 || null
                     });
@@ -2471,6 +2594,127 @@
                     setStatus(`⭐ Шаблон «${saved.name}» сохранён!`, '#4ade80');
                 }
             };
+            document.getElementById('ins-dup').onclick = duplicateSelected;
+            document.getElementById('ins-del').onclick = deleteSelected;
+            return;
+        }
+
+        // F) CUSTOM NPC & LORE TABLET INSPECTOR
+        if (sel.kind === 'npc') {
+            let n = sel.ref;
+            let rw = n.rewardType || 'none';
+            box.innerHTML = `
+                <div style="font-weight:900; color:${n.glowColor || '#38bdf8'}; margin-bottom:6px; font-size:13px;">${n.kind === 'tablet' ? '🗿 ТАБЛИЧКА' : '🧙 NPC'}: ${(n.name || '').replace(/</g, '&lt;')}</div>
+                <label style="font-size:11px; color:#94a3b8;">Имя / Заголовок:
+                    <input id="npc-name" type="text" value="${(n.name || '').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px 7px; border-radius:5px; box-sizing:border-box; margin:2px 0 8px 0; font-size:11.5px;">
+                </label>
+                <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:8px;">Тип объекта:
+                    <select id="npc-kind" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:5px; margin-top:2px; font-size:11.5px;">
+                        <option value="npc"    ${n.kind !== 'tablet' ? 'selected' : ''}>🧙 Дружелюбный NPC (Путник)</option>
+                        <option value="tablet" ${n.kind === 'tablet' ? 'selected' : ''}>🗿 Каменная Табличка (Лор)</option>
+                    </select>
+                </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
+                    <label style="font-size:10.5px;">X <input id="ins-x" type="number" value="${Math.round(n.x)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">Y <input id="ins-y" type="number" value="${Math.round(n.y)}" class="ed-num-inp"></label>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; padding:6px 8px; border-radius:6px; margin-bottom:8px; font-size:11px;">
+                    <label style="display:flex; align-items:center; gap:4px;">Цвет <input id="npc-col" type="color" value="${n.color || '#1e3a5f'}" style="width:26px; height:20px; border:none; background:transparent;"></label>
+                    <label style="display:flex; align-items:center; gap:4px;">Свет/Руны <input id="npc-glow" type="color" value="${n.glowColor || '#facc15'}" style="width:26px; height:20px; border:none; background:transparent;"></label>
+                </div>
+                <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:8px;">Текст диалога (каждая строка = новая реплика):
+                    <textarea id="npc-dlg" rows="5" style="width:100%; background:#0b1120; border:1px solid #475569; color:#f8fafc; padding:6px; border-radius:6px; box-sizing:border-box; margin-top:3px; font-size:11.5px; resize:vertical;">${(n.dialogue || '').replace(/</g, '&lt;')}</textarea>
+                </label>
+                <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:6px;">🎁 Награда после разговора:
+                    <select id="npc-reward" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:5px; margin-top:2px; font-size:11.5px;">
+                        <option value="none" ${rw === 'none' ? 'selected' : ''}>Нет награды</option>
+                        <option value="heal" ${rw === 'heal' ? 'selected' : ''}>❤️ Полное лечение</option>
+                        <option value="mask" ${rw === 'mask' ? 'selected' : ''}>🎭 +1 Макс. ОЗ (Маска)</option>
+                        <option value="key"  ${rw === 'key'  ? 'selected' : ''}>🔑 Подарить Ключ</option>
+                    </select>
+                </label>
+                ${rw === 'key' ? `
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
+                        <label style="font-size:10.5px;">Имя ключа <input id="npc-kname" type="text" value="${(n.rewardKeyName || 'Тайный Ключ').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                        <label style="font-size:10.5px;">ID ключа <input id="npc-kid" type="text" value="${(n.rewardKeyId || 'key_npc_1').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:4px; border-radius:4px; box-sizing:border-box;"></label>
+                    </div>
+                ` : ''}
+                <div style="display:flex; gap:6px; margin-top:6px;">
+                    <button id="ins-dup" class="ed-ctrl-btn" style="flex:1;">📋 Дубль</button>
+                    <button id="ins-del" class="ed-ctrl-btn" style="flex:1; border-color:#ef4444; color:#fca5a5;">🗑️ Удалить</button>
+                </div>
+            `;
+            styleNumInputs();
+            document.getElementById('npc-name').onchange = e => { pushUndo(); n.name = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('npc-kind').onchange = e => { pushUndo(); n.kind = e.target.value; saveWorldOverrides(); updateInspectorUI(); renderEditor(); };
+            bindNumberInput('ins-x', v => { pushUndo(); n.x = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-y', v => { pushUndo(); n.y = v; saveWorldOverrides(); renderEditor(); });
+            document.getElementById('npc-col').onchange = e => { pushUndo(); n.color = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('npc-glow').onchange = e => { pushUndo(); n.glowColor = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('npc-dlg').onchange = e => { pushUndo(); n.dialogue = e.target.value; saveWorldOverrides(); };
+            document.getElementById('npc-reward').onchange = e => { pushUndo(); n.rewardType = e.target.value; n.rewardGiven = false; if (n.rewardType === 'key' && !n.rewardKeyId) n.rewardKeyId = 'key_' + Date.now().toString(36).slice(-4); saveWorldOverrides(); updateInspectorUI(); renderEditor(); };
+            let kn = document.getElementById('npc-kname');
+            if (kn) kn.onchange = e => { pushUndo(); n.rewardKeyName = e.target.value; saveWorldOverrides(); };
+            let ki = document.getElementById('npc-kid');
+            if (ki) ki.onchange = e => { pushUndo(); n.rewardKeyId = e.target.value.trim() || 'key_npc'; saveWorldOverrides(); };
+            document.getElementById('ins-dup').onclick = duplicateSelected;
+            document.getElementById('ins-del').onclick = deleteSelected;
+            return;
+        }
+
+        // G) WEATHER & MUSIC ATMOSPHERE ZONE INSPECTOR
+        if (sel.kind === 'zone') {
+            let z = sel.ref;
+            let wt = z.weather || 'rain';
+            let ms = z.music || 'none';
+            box.innerHTML = `
+                <div style="font-weight:900; color:#38bdf8; margin-bottom:6px; font-size:13px;">🌦️ ЗОНА ПОГОДЫ И МУЗЫКИ</div>
+                <label style="font-size:11px; color:#94a3b8;">Название локации (баннер при входе):
+                    <input id="zn-title" type="text" placeholder="Например: Мшистый Грот" value="${(z.title || '').replace(/"/g, '&quot;')}" style="width:100%; background:#1e293b; border:1px solid #475569; color:#fff; padding:5px 7px; border-radius:5px; box-sizing:border-box; margin:2px 0 8px 0; font-size:11.5px;">
+                </label>
+                <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:8px;">Погода в этой зоне:
+                    <select id="zn-weather" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:5px; margin-top:2px; font-size:11.5px;">
+                        <option value="none"   ${wt === 'none'   ? 'selected' : ''}>Без погоды</option>
+                        <option value="rain"   ${wt === 'rain'   ? 'selected' : ''}>🌧️ Дождь</option>
+                        <option value="snow"   ${wt === 'snow'   ? 'selected' : ''}>❄️ Снег</option>
+                        <option value="ash"    ${wt === 'ash'    ? 'selected' : ''}>🔥 Пепел и искры</option>
+                        <option value="leaves" ${wt === 'leaves' ? 'selected' : ''}>🍃 Падающие листья</option>
+                        <option value="spores" ${wt === 'spores' ? 'selected' : ''}>✨ Светящиеся споры</option>
+                        <option value="fog"    ${wt === 'fog'    ? 'selected' : ''}>🌫️ Густой туман</option>
+                    </select>
+                </label>
+                <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:8px;">Интенсивность: <b id="zn-int-v" style="color:#38bdf8;">${Math.round((z.intensity || 1) * 100)}%</b>
+                    <input id="zn-int" type="range" min="0.2" max="1.5" step="0.1" value="${z.intensity || 1}" style="width:100%; margin-top:3px;">
+                </label>
+                <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:8px;">🎵 Музыка / Атмосфера:
+                    <select id="zn-music" style="width:100%; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:5px; margin-top:2px; font-size:11.5px;">
+                        <option value="none"    ${ms === 'none'    ? 'selected' : ''}>Не менять музыку</option>
+                        <option value="story"   ${ms === 'story'   ? 'selected' : ''}>🌲 Спокойный лес / Убежище</option>
+                        <option value="boss"    ${ms === 'boss'    ? 'selected' : ''}>⚔️ Боевая / Босс</option>
+                        <option value="silence" ${ms === 'silence' ? 'selected' : ''}>🔇 Тишина (только эмбиент)</option>
+                    </select>
+                </label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
+                    <label style="font-size:10.5px;">X <input id="ins-x" type="number" value="${Math.round(z.x)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">Y <input id="ins-y" type="number" value="${Math.round(z.y)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">Ширина <input id="ins-w" type="number" value="${Math.round(z.w)}" class="ed-num-inp"></label>
+                    <label style="font-size:10.5px;">Высота <input id="ins-h" type="number" value="${Math.round(z.h)}" class="ed-num-inp"></label>
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <button id="ins-dup" class="ed-ctrl-btn" style="flex:1;">📋 Дубль</button>
+                    <button id="ins-del" class="ed-ctrl-btn" style="flex:1; border-color:#ef4444; color:#fca5a5;">🗑️ Удалить</button>
+                </div>
+            `;
+            styleNumInputs();
+            document.getElementById('zn-title').onchange = e => { pushUndo(); z.title = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('zn-weather').onchange = e => { pushUndo(); z.weather = e.target.value; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('zn-int').oninput = e => { z.intensity = parseFloat(e.target.value) || 1; document.getElementById('zn-int-v').textContent = Math.round(z.intensity * 100) + '%'; };
+            document.getElementById('zn-int').onchange = e => { pushUndo(); z.intensity = parseFloat(e.target.value) || 1; saveWorldOverrides(); };
+            document.getElementById('zn-music').onchange = e => { pushUndo(); z.music = e.target.value; saveWorldOverrides(); renderEditor(); };
+            bindNumberInput('ins-x', v => { pushUndo(); z.x = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-y', v => { pushUndo(); z.y = v; saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-w', v => { pushUndo(); z.w = Math.max(40, v); saveWorldOverrides(); renderEditor(); });
+            bindNumberInput('ins-h', v => { pushUndo(); z.h = Math.max(40, v); saveWorldOverrides(); renderEditor(); });
             document.getElementById('ins-dup').onclick = duplicateSelected;
             document.getElementById('ins-del').onclick = deleteSelected;
             return;
@@ -2491,7 +2735,7 @@
 
     function shiftSelectedGroup(dx, dy) {
         ed.selectedItems.forEach(it => {
-            if (it.kind === 'platform' || it.kind === 'spike' || it.kind === 'portal' || it.kind === 'background' || it.kind === 'pickup') {
+            if (it.kind === 'platform' || it.kind === 'spike' || it.kind === 'portal' || it.kind === 'background' || it.kind === 'pickup' || it.kind === 'npc' || it.kind === 'zone') {
                 it.ref.x += dx; it.ref.y += dy;
             } else if (it.kind === 'enemy') {
                 it.ref.x += dx; it.ref.y += dy;
@@ -2521,6 +2765,8 @@
         let bgs = getLiveBackgrounds();
         let pks = getLivePickups();
         let ens = getLiveEnemies();
+        let npcs = getLiveNpcs();
+        let zones = getLiveZones();
         let dupedTrRefs = new Set();
 
         ed.selectedItems.forEach(it => {
@@ -2536,6 +2782,14 @@
                 let copy = Object.assign({}, it.ref, { id: 'bg_' + Date.now() + '_' + Math.floor(Math.random() * 999), x: it.ref.x + 40, y: it.ref.y + 40 });
                 bgs.push(copy);
                 newSel.push({ kind: 'background', ref: copy });
+            } else if (it.kind === 'zone') {
+                let copy = Object.assign({}, it.ref, { id: 'zn_' + Date.now() + '_' + Math.floor(Math.random() * 999), x: it.ref.x + 40, y: it.ref.y + 40 });
+                zones.push(copy);
+                newSel.push({ kind: 'zone', ref: copy });
+            } else if (it.kind === 'npc') {
+                let copy = Object.assign({}, it.ref, { id: 'npc_' + Date.now() + '_' + Math.floor(Math.random() * 999), x: it.ref.x + 40, y: it.ref.y, rewardGiven: false });
+                npcs.push(copy);
+                newSel.push({ kind: 'npc', ref: copy });
             } else if (it.kind === 'pickup') {
                 let copy = Object.assign({}, it.ref, { id: 'pk_' + Date.now() + '_' + Math.floor(Math.random() * 999), x: it.ref.x + 36, y: it.ref.y, collected: false });
                 pks.push(copy);
@@ -2579,7 +2833,7 @@
 
     function deleteSelected() {
         if (ed.selectedItems.length === 0) return;
-        let deletables = ed.selectedItems.filter(it => ['platform', 'spike', 'tr_a', 'tr_b', 'portal', 'background', 'pickup', 'enemy'].includes(it.kind));
+        let deletables = ed.selectedItems.filter(it => ['platform', 'spike', 'tr_a', 'tr_b', 'portal', 'background', 'pickup', 'enemy', 'npc', 'zone'].includes(it.kind));
         if (deletables.length === 0) return;
 
         pushUndo();
@@ -2589,6 +2843,8 @@
         let bgs = getLiveBackgrounds();
         let pks = getLivePickups();
         let ens = getLiveEnemies();
+        let npcs = getLiveNpcs();
+        let zones = getLiveZones();
 
         deletables.forEach(it => {
             if (it.kind === 'platform') { let idx = plats.indexOf(it.ref); if (idx >= 0) plats.splice(idx, 1); }
@@ -2596,6 +2852,8 @@
             else if (it.kind === 'background') { let idx = bgs.indexOf(it.ref); if (idx >= 0) bgs.splice(idx, 1); }
             else if (it.kind === 'pickup') { let idx = pks.indexOf(it.ref); if (idx >= 0) pks.splice(idx, 1); }
             else if (it.kind === 'enemy') { let idx = ens.indexOf(it.ref); if (idx >= 0) ens.splice(idx, 1); }
+            else if (it.kind === 'npc') { let idx = npcs.indexOf(it.ref); if (idx >= 0) npcs.splice(idx, 1); }
+            else if (it.kind === 'zone') { let idx = zones.indexOf(it.ref); if (idx >= 0) zones.splice(idx, 1); }
             else { let idx = trs.indexOf(it.ref); if (idx >= 0) trs.splice(idx, 1); }
         });
 
@@ -2637,6 +2895,38 @@
         document.getElementById('ed-btn-test').onclick = launchLivePlaytest;
         document.getElementById('ed-btn-close').onclick = closeMapEditor;
         document.getElementById('ed-btn-focus-hero').onclick = focusOnHero;
+        let resetMireBtn = document.getElementById('ed-btn-reset-mire-boss');
+        if (resetMireBtn) {
+            resetMireBtn.onclick = () => {
+                if (!window.storyState) {
+                    setStatus('⚠️ Запустите Сюжетный режим, чтобы сбросить Босса Топи', '#f59e0b');
+                    return;
+                }
+                if (!confirm('Сбросить Босса Топи (Теневой Ловчий), Незнакомца и Свиток Хила, чтобы переиграть этот участок сюжета? (Остальной прогресс и карта сохранятся!)')) return;
+                let ss = window.storyState;
+                ss.mireBossDefeated = false;
+                ss.mireBossTriggered = false;
+                ss.mireBoss = null;
+                ss.mirePurified = false;
+                ss.mireScrollHealDropped = false;
+                ss.healUnlocked = false;
+                ss.healRitualStage = 'IDLE';
+                ss.healRitualTimer = 0;
+                ss.spokeToStranger = false;
+                ss.mireLockUnlocked = false;
+                if (Array.isArray(ss.backpack)) {
+                    ss.backpack = ss.backpack.filter(it => it && it.id !== 'scroll_heal');
+                }
+                if (Array.isArray(window.storyPlatforms)) {
+                    for (let pf of window.storyPlatforms) {
+                        if (pf && pf.isMireHoleBlock) pf.solid = true;
+                    }
+                }
+                if (typeof window.stopMireBossMusic === 'function') window.stopMireBossMusic();
+                if (typeof window.autoSaveStoryProgress === 'function') window.autoSaveStoryProgress();
+                setStatus('🔁 Босс Топи, Незнакомец и Свиток Хила сброшены — можно переиграть!', '#fb7185');
+            };
+        }
 
         document.getElementById('ed-snap-select').onchange = e => { ed.snap = parseInt(e.target.value, 10) || 1; };
         document.getElementById('ed-draw-color-picker').onchange = e => { ed.customDrawColor = e.target.value; };
@@ -3111,6 +3401,10 @@
                 document.getElementById('ec-color').value = existingEnemy.color || '#1e1b4b';
                 document.getElementById('ec-glow').value = existingEnemy.glowColor || '#4ade80';
                 document.getElementById('ec-pogo').checked = existingEnemy.pogoable !== false;
+                let ecDem = document.getElementById('ec-demon');
+                if (ecDem) ecDem.checked = !!existingEnemy.isDemon;
+                let ecBos = document.getElementById('ec-boss');
+                if (ecBos) ecBos.checked = !!existingEnemy.isBoss;
                 loadDataUrlIntoFrame(0, existingEnemy.customSprite || null, () => {
                     loadDataUrlIntoFrame(1, existingEnemy.customSprite2 || null, () => {
                         switchPainterFrame(0);
@@ -3121,6 +3415,10 @@
                 if (titleEl) titleEl.textContent = '🎨 СТУДИЯ РИСОВАНИЯ И СОЗДАНИЯ ВРАГОВ';
                 if (saveBtn) saveBtn.textContent = '✅ Сохранить и поставить на карту';
                 document.getElementById('ec-shape').value = 'custom';
+                let ecDem = document.getElementById('ec-demon');
+                if (ecDem) ecDem.checked = false;
+                let ecBos = document.getElementById('ec-boss');
+                if (ecBos) ecBos.checked = false;
                 if (paintCtx && !painter.frames[0]) {
                     paintCtx.clearRect(0, 0, 64, 64);
                     painter.frames[0] = paintCtx.getImageData(0, 0, 64, 64);
@@ -3147,6 +3445,8 @@
                 alert('🎨 Нарисуй что-нибудь на холсте слева (или выбери готовую форму в списке «Форма / Вид»)!');
                 return;
             }
+            let ecDemEl = document.getElementById('ec-demon');
+            let ecBosEl = document.getElementById('ec-boss');
             let payload = {
                 name: (document.getElementById('ec-name').value || 'Мой Монстр').trim(),
                 shape: sprite1 ? chosenShape : (chosenShape === 'custom' ? 'crawler' : chosenShape),
@@ -3160,6 +3460,8 @@
                 color: document.getElementById('ec-color').value,
                 glowColor: document.getElementById('ec-glow').value,
                 pogoable: document.getElementById('ec-pogo').checked,
+                isDemon: !!(ecDemEl && ecDemEl.checked),
+                isBoss: !!(ecBosEl && ecBosEl.checked),
                 customSprite: (chosenShape === 'custom' && sprite1) ? sprite1 : null,
                 customSprite2: (chosenShape === 'custom' && sprite1 && sprite2) ? sprite2 : null
             };
@@ -3182,6 +3484,8 @@
                 en.color = payload.color;
                 en.glowColor = payload.glowColor;
                 en.pogoable = payload.pogoable;
+                en.isDemon = payload.isDemon;
+                en.isBoss = payload.isBoss;
                 en.customSprite = payload.customSprite;
                 en.customSprite2 = payload.customSprite2;
                 saveWorldOverrides();
@@ -3316,9 +3620,36 @@
                     return;
                 }
 
+                if (preset.isNpc) {
+                    pushUndo();
+                    let isTab = (preset.npcKind === 'tablet');
+                    let npc = {
+                        id: 'npc_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 999),
+                        kind: isTab ? 'tablet' : 'npc',
+                        name: isTab ? 'Древняя Скрижаль' : 'Загадочный Путник',
+                        x: Math.round(sx - 17),
+                        y: Math.round(sy - 48),
+                        w: 34, h: 48,
+                        color: isTab ? '#334155' : '#1e3a5f',
+                        glowColor: isTab ? '#38bdf8' : '#facc15',
+                        dialogue: isTab
+                            ? 'Древние руны гласят: свет Синей Силы сокрушает демонов Бездны...'
+                            : 'Привет, путник!\nБудь осторожен — впереди таится опасность.',
+                        rewardType: 'none',
+                        rewardGiven: false
+                    };
+                    getLiveNpcs().push(npc);
+                    ed.selectedItems = [{ kind: 'npc', ref: npc }];
+                    saveWorldOverrides();
+                    updateInspectorUI();
+                    renderEditor();
+                    setStatus(`${preset.icon} Поставлено: ${npc.name} — настрой диалог и награду справа!`, preset.color);
+                    return;
+                }
+
                 ed.dragMode = 'draw';
                 ed.dragStartWorld = { x: sx, y: sy };
-                ed.drawPreview = { x: sx, y: sy, w: preset.isBackground ? 240 : 60, h: preset.isBackground ? 160 : 40 };
+                ed.drawPreview = { x: sx, y: sy, w: (preset.isBackground || preset.isZone) ? 240 : 60, h: (preset.isBackground || preset.isZone) ? 160 : 40 };
                 renderEditor();
                 return;
             }
@@ -3508,6 +3839,16 @@
                                 ed.selectedItems.push({ kind: 'enemy', ref: en });
                             }
                         });
+                        getLiveNpcs().forEach(n => {
+                            if (rectsOverlap(m.x, m.y, m.w, m.h, n.x, n.y, n.w || 34, n.h || 48) && !isSelected('npc', n)) {
+                                ed.selectedItems.push({ kind: 'npc', ref: n });
+                            }
+                        });
+                        getLiveZones().forEach(z => {
+                            if (rectsOverlap(m.x, m.y, m.w, m.h, z.x, z.y, z.w, z.h) && !isSelected('zone', z)) {
+                                ed.selectedItems.push({ kind: 'zone', ref: z });
+                            }
+                        });
                         getLiveTransitions().forEach(tr => {
                             if (tr.kindType === 'transition') {
                                 if (rectsOverlap(m.x, m.y, m.w, m.h, tr.ax, tr.ay, tr.aw, tr.ah) && !isSelected('tr_a', tr)) ed.selectedItems.push({ kind: 'tr_a', ref: tr });
@@ -3542,7 +3883,24 @@
                 let preset = DRAW_PRESETS.find(p => p.id === ed.drawPreset) || DRAW_PRESETS[0];
                 pushUndo();
 
-                if (preset.isBackground) {
+                if (preset.isZone) {
+                    let isQuickClick = (box.w < 35 && box.h < 35);
+                    let zw = isQuickClick ? 520 : Math.max(80, box.w);
+                    let zh = isQuickClick ? 300 : Math.max(80, box.h);
+                    let zx = isQuickClick ? Math.round(box.x - zw / 2) : box.x;
+                    let zy = isQuickClick ? Math.round(box.y - zh / 2) : box.y;
+                    let zone = {
+                        id: 'zn_' + Date.now().toString(36),
+                        title: '',
+                        x: zx, y: zy, w: zw, h: zh,
+                        weather: 'rain',
+                        intensity: 1.0,
+                        music: 'none'
+                    };
+                    getLiveZones().push(zone);
+                    ed.selectedItems = [{ kind: 'zone', ref: zone }];
+                    setStatus('🌦️ Зона погоды/музыки создана! Выбери дождь, снег, пепел или музыку справа.', '#38bdf8');
+                } else if (preset.isBackground) {
                     let isQuickClick = (box.w < 35 && box.h < 35);
                     let bw = isQuickClick ? 960 : Math.max(100, box.w);
                     let bh = isQuickClick ? 520 : Math.max(80, box.h);
@@ -4041,13 +4399,57 @@
                     ctx.fillStyle = en.color || '#15803d';
                     ctx.fillRect(en.x, en.y, ew, eh);
                 }
-                ctx.strokeStyle = sel ? '#ffffff' : (en.glowColor || '#4ade80');
-                ctx.lineWidth = (sel ? 2.5 : 1.2) / ed.zoom;
+                ctx.strokeStyle = sel ? '#ffffff' : (en.isBoss ? '#f43f5e' : (en.isDemon ? '#c084fc' : (en.glowColor || '#4ade80')));
+                ctx.lineWidth = (sel ? 2.5 : (en.isBoss ? 2.0 : 1.2)) / ed.zoom;
                 ctx.strokeRect(en.x - 2, en.y - 2, ew + 4, eh + 4);
-                ctx.fillStyle = en.glowColor || '#4ade80';
+                ctx.fillStyle = en.isBoss ? '#fda4af' : (en.isDemon ? '#e9d5ff' : (en.glowColor || '#4ade80'));
                 ctx.font = `bold ${Math.round(10 / Math.max(0.5, ed.zoom))}px sans-serif`;
                 ctx.textAlign = 'center';
-                ctx.fillText(`${en.name || 'Враг'} (${en.maxHp || 3}❤️)`, en.x + ew / 2, en.y - 8 / ed.zoom);
+                let badges = (en.isBoss ? '👑 ' : '') + (en.isDemon ? '😈 ' : '');
+                ctx.fillText(`${badges}${en.name || 'Враг'} (${en.maxHp || 3}❤️)`, en.x + ew / 2, en.y - 8 / ed.zoom);
+                ctx.restore();
+            }
+
+            // 5D. Custom NPCs & Stone Lore Tablets
+            for (let n of getLiveNpcs()) {
+                if (!n || n.x + (n.w || 34) < viewL - 100 || n.x > viewR + 100 || n.y + (n.h || 48) < viewT - 100 || n.y > viewB + 100) continue;
+                let sel = isSelected('npc', n);
+                let nw = n.w || 34, nh = n.h || 48;
+                ctx.save();
+                if (typeof window.drawSingleCustomNpc === 'function') {
+                    window.drawSingleCustomNpc(ctx, n, nowMs);
+                } else {
+                    ctx.fillStyle = n.color || '#1e3a5f';
+                    ctx.fillRect(n.x, n.y, nw, nh);
+                }
+                ctx.strokeStyle = sel ? '#ffffff' : (n.glowColor || '#38bdf8');
+                ctx.lineWidth = (sel ? 2.5 : 1.3) / ed.zoom;
+                ctx.strokeRect(n.x - 3, n.y - 3, nw + 6, nh + 6);
+                ctx.fillStyle = n.glowColor || '#38bdf8';
+                ctx.font = `bold ${Math.round(10 / Math.max(0.5, ed.zoom))}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(`${n.kind === 'tablet' ? '🗿' : '🧙'} ${n.name || 'NPC'}`, n.x + nw / 2, n.y - 9 / ed.zoom);
+                ctx.restore();
+            }
+
+            // 5E. Weather & Music Atmosphere Zones
+            const weatherIcons = { rain: '🌧️ Дождь', snow: '❄️ Снег', ash: '🔥 Пепел', leaves: '🍃 Листья', spores: '✨ Споры', fog: '🌫️ Туман', none: '🎵 Музыка' };
+            for (let z of getLiveZones()) {
+                if (!z || z.x + z.w < viewL - 100 || z.x > viewR + 100 || z.y + z.h < viewT - 100 || z.y > viewB + 100) continue;
+                let sel = isSelected('zone', z);
+                ctx.save();
+                ctx.fillStyle = sel ? 'rgba(56, 189, 248, 0.18)' : 'rgba(14, 165, 233, 0.08)';
+                ctx.fillRect(z.x, z.y, z.w, z.h);
+                ctx.strokeStyle = sel ? '#ffffff' : '#38bdf8';
+                ctx.lineWidth = (sel ? 2.5 : 1.6) / ed.zoom;
+                ctx.setLineDash([8 / ed.zoom, 5 / ed.zoom]);
+                ctx.strokeRect(z.x, z.y, z.w, z.h);
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#bae6fd';
+                ctx.font = `bold ${Math.round(11 / Math.max(0.5, ed.zoom))}px sans-serif`;
+                ctx.textAlign = 'left';
+                let zLabel = (weatherIcons[z.weather || 'none'] || '🌦️ Зона') + (z.title ? ` • ${z.title}` : '') + (z.music && z.music !== 'none' ? ` [🎵 ${z.music}]` : '');
+                ctx.fillText(zLabel, z.x + 8 / ed.zoom, z.y + 16 / ed.zoom);
                 ctx.restore();
             }
         }
@@ -4163,7 +4565,7 @@
         let out = document.getElementById('ed-json-output');
         modal.style.display = 'flex';
         out.value = JSON.stringify({
-            version: '92.1',
+            version: '96.0',
             mode: ed.mode,
             platforms: getLivePlatforms(),
             spikes: getLiveSpikes(),
@@ -4171,6 +4573,8 @@
             backgrounds: getLiveBackgrounds(),
             pickups: getLivePickups(),
             enemies: getLiveEnemies().map(serializeEnemy),
+            npcs: getLiveNpcs(),
+            zones: getLiveZones(),
             config: window.STORY_CONFIG || {}
         }, null, 2);
     }
