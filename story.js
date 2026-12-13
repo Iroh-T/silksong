@@ -1481,6 +1481,13 @@ function spawnStoryCompanionHero(heroType, spawnX, spawnY) {
 }
 
 // Rebuild party order and control assignments when changed on Bench via [Space]
+function getStoryMaxHp() {
+    let extraMasks = (storyState && storyState.collectedMasks && typeof storyState.collectedMasks === 'object')
+        ? Object.keys(storyState.collectedMasks).length : 0;
+    return (storyState && storyState.mireHpShardCollected ? 6 : 5) + extraMasks;
+}
+window.getStoryMaxHp = getStoryMaxHp;
+
 function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
     let unlocked = ['WATER'];
     if (storyState.airMet) unlocked.push('AIR');
@@ -1510,8 +1517,9 @@ function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
 
         let pl = createPlayer(spawnedCount + 1, hType, keysObj, inType, anchorX - 18 + spawnedCount * 22);
         pl.isAi = !(isP1 || isP2);
-        pl.maxHp = 5;
-        pl.hp = 5;
+        let storyMaxHp = (typeof getStoryMaxHp === 'function') ? getStoryMaxHp() : 5;
+        pl.maxHp = storyMaxHp;
+        pl.hp = storyMaxHp;
         pl.purpleHp = 0;
         pl.stance = (hType === 'WATER') ? (oldStances.WATER || 'LIGHT') : 'LIGHT';
         pl.abilities = { top: 'shuriken', mid: 'shuriken', bot: 'shuriken' };
@@ -1922,6 +1930,8 @@ function initStoryPrologue(slotData) {
     if (slotData) {
         storyState.mireArenaCleared = !!slotData.mireArenaCleared;
         storyState.mireKeyCollected = !!slotData.mireKeyCollected;
+        storyState.mireLockUnlocked = !!slotData.mireLockUnlocked;
+        storyState.mireTitleFirstVisitDone = !!(slotData.mireTitleFirstVisitDone || isSavedAtBench3);
         storyState.mireHpSecretWallBroken = !!slotData.mireHpSecretWallBroken;
         storyState.mireHpShardCollected = !!slotData.mireHpShardCollected;
         storyState.mireSecretWallBroken = !!slotData.mireSecretWallBroken;
@@ -1934,10 +1944,45 @@ function initStoryPrologue(slotData) {
         storyState.healUnlocked = !!slotData.healUnlocked;
         storyState.healMaster = slotData.healMaster || null;
         storyState.unlockedCustomWalls = (slotData.unlockedCustomWalls && typeof slotData.unlockedCustomWalls === 'object') ? Object.assign({}, slotData.unlockedCustomWalls) : {};
+        storyState.collectedMasks = (slotData.collectedMasks && typeof slotData.collectedMasks === 'object') ? Object.assign({}, slotData.collectedMasks) : {};
+        storyState.customKeys = (slotData.customKeys && typeof slotData.customKeys === 'object') ? Object.assign({}, slotData.customKeys) : {};
+        storyState.collectedPickups = (slotData.collectedPickups && typeof slotData.collectedPickups === 'object') ? Object.assign({}, slotData.collectedPickups) : {};
+        if (storyState.mireLockUnlocked) {
+            let pHole = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms.find(p => p && p.isMireHoleBlock) : null;
+            if (pHole) pHole.solid = false;
+        }
         if (storyState.healUnlocked) {
             sharedHeals = 3;
             maxSharedHeals = 3;
             sharedHitCount = 0;
+        }
+    } else {
+        storyState.mireLockUnlocked = false;
+        storyState.mireTitleFirstVisitDone = false;
+        storyState.collectedMasks = {};
+        storyState.customKeys = {};
+        storyState.collectedPickups = {};
+    }
+
+    // Sync STORY_PICKUPS so collected masks/keys never respawn in this save
+    if (Array.isArray(window.STORY_PICKUPS)) {
+        for (let pk of window.STORY_PICKUPS) {
+            if (!pk) continue;
+            if (!slotData) {
+                pk.collected = false;
+                continue;
+            }
+            let kid = pk.keyId || pk.id || '';
+            let alreadyPicked = !!(storyState.collectedPickups && storyState.collectedPickups[pk.id]);
+            if (pk.kind === 'mask' && storyState.collectedMasks && storyState.collectedMasks[pk.id]) {
+                alreadyPicked = true;
+            } else if (pk.kind === 'key') {
+                if (storyState.customKeys && storyState.customKeys[kid]) alreadyPicked = true;
+                if ((kid === 'key_qwah' || kid === 'mire_key') && (storyState.mireKeyCollected || storyState.mireLockUnlocked)) {
+                    alreadyPicked = true;
+                }
+            }
+            pk.collected = alreadyPicked;
         }
     }
 
@@ -1969,7 +2014,7 @@ function initStoryPrologue(slotData) {
         storyState.waterDropBonusDmg = 0.5;
         storyState.airMet = !!(slotData.airMet || isSavedAtBench2 || isSavedAtBench3);
         storyState.earthMet = !!(slotData.earthMet || isSavedAtBench2 || isSavedAtBench3);
-        let maxPartyHp = storyState.mireHpShardCollected ? 6 : 5;
+        let maxPartyHp = getStoryMaxHp();
         storyState.checkpoint = { x: bx - 10, y: by, stance: slotData.currentStance || 'LIGHT', hp: maxPartyHp, benchId: bId };
 
         rebuildStoryPartyFromAssignments(bx, by);
@@ -3139,7 +3184,7 @@ function respawnPlayerAtStoryCheckpoint() {
         let bx = (bId === 3) ? STORY_CONFIG.BENCH_3_X : ((bId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X);
         let by = (bId === 3) ? STORY_CONFIG.BENCH_3_Y : ((bId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR);
         storyState.checkpoint = { x: bx, y: by, benchId: bId, stance: 'LIGHT' };
-        let maxPartyHp = storyState.mireHpShardCollected ? 6 : 5;
+        let maxPartyHp = getStoryMaxHp();
         for (let idx = 0; idx < players.length; idx++) {
             let pl = players[idx];
             if (!pl) continue;
@@ -3257,11 +3302,11 @@ function autoSaveStoryProgress() {
 
     let slotData = {
         slot: storyState.slotNum || 1,
-        location: (bId === 3) ? "Мрачная топь (Костер на Арене)" : ((bId === 2) ? "Подземелье (Костер у Врат Испытаний)" : "Лес (Костер у опушки)"),
+        location: (bId === 3) ? "Мрачная топь (Костер на Арене)" : ((bId === 2) ? "Лес (Костер у Врат Испытаний)" : "Лес (Костер у опушки)"),
         locationSub: (bId === 3) ? "Мрачные топи и древний замок" : ((bId === 2) ? "Отряд в сборе: Вода 💧, Воздух 💨, Земля 🌿" : "Отдых у теплого огня"),
         hero: p.type || "WATER",
-        maxHp: storyState.mireHpShardCollected ? 6 : 5,
-        currentHp: storyState.mireHpShardCollected ? 6 : 5,
+        maxHp: getStoryMaxHp(),
+        currentHp: getStoryMaxHp(),
         demonUnlocked: true,
         stealthUnlocked: true,
         waterDropBonusDmg: storyState.waterDropBonusDmg || 0.5,
@@ -3284,6 +3329,8 @@ function autoSaveStoryProgress() {
         room2OneWayBroken: !!storyState.room2OneWayBroken,
         mireArenaCleared: !!storyState.mireArenaCleared,
         mireKeyCollected: !!storyState.mireKeyCollected,
+        mireLockUnlocked: !!storyState.mireLockUnlocked,
+        mireTitleFirstVisitDone: !!storyState.mireTitleFirstVisitDone,
         mireHpSecretWallBroken: !!storyState.mireHpSecretWallBroken,
         mireHpShardCollected: !!storyState.mireHpShardCollected,
         mireSecretWallBroken: !!storyState.mireSecretWallBroken,
@@ -3296,6 +3343,9 @@ function autoSaveStoryProgress() {
         healUnlocked: !!storyState.healUnlocked,
         healMaster: storyState.healMaster || null,
         unlockedCustomWalls: Object.assign({}, storyState.unlockedCustomWalls || {}),
+        collectedMasks: Object.assign({}, storyState.collectedMasks || {}),
+        customKeys: Object.assign({}, storyState.customKeys || {}),
+        collectedPickups: Object.assign({}, storyState.collectedPickups || {}),
         updatedAt: Date.now(),
         version: GAME_VERSION
     };
@@ -6167,6 +6217,7 @@ function updateStoryGameplayEntities() {
 
     // 9b. Auto-sync currentRoom by hero coordinates so Mire Boss (Room 5), Monolith (Room 4), and Stranger (Room 3) ALWAYS work!
     if (p1 && !storyState.roomTransitioning) {
+        let prevRm = storyState.currentRoom;
         if (p1.y >= 4525 && p1.x >= 1380 && p1.x <= 2460) {
             if (storyState.currentRoom !== 5) storyState.currentRoom = 5;
         } else if (p1.x >= 3365 && p1.y >= 3200 && p1.y < 4520) {
@@ -6174,7 +6225,9 @@ function updateStoryGameplayEntities() {
         } else if (p1.y >= 3340 && p1.y < 4520 && p1.x >= 1300 && p1.x < 3365) {
             if (storyState.currentRoom !== 3) {
                 storyState.currentRoom = 3;
-                if (typeof triggerMireLocationTitle === 'function') triggerMireLocationTitle();
+                if (prevRm !== 3 && prevRm !== 4 && prevRm !== 5) {
+                    if (typeof triggerMireLocationTitle === 'function') triggerMireLocationTitle();
+                }
             }
         }
     }
@@ -6381,7 +6434,9 @@ function updateStoryRoomTransitionStep() {
                 camX = 2300 - GAME_WIDTH / 2;
                 camY = 3610 - GAME_HEIGHT / 2;
             }
-            triggerMireLocationTitle();
+            if (fromRoom !== 3 && fromRoom !== 4 && fromRoom !== 5) {
+                triggerMireLocationTitle();
+            }
             if (typeof playSound === 'function') playSound('step');
         } else if (storyState.targetRoom === 4) {
             // Mire Rail Parkour (Room 4 - Monolith)
@@ -6400,7 +6455,6 @@ function updateStoryRoomTransitionStep() {
             }
             camX = 3460 - GAME_WIDTH / 2;
             camY = 3840 - GAME_HEIGHT / 2;
-            triggerMireLocationTitle();
             if (typeof playSound === 'function') playSound('step');
         } else if (storyState.targetRoom === 5) {
             // Room 5: Full-screen Boss Arena (1000x400 Monolith: X: 1420..2420, Y: 4530..4930)
@@ -6421,7 +6475,6 @@ function updateStoryRoomTransitionStep() {
             camY = 4530;
             storyState.mireBossTriggered = false;
             storyState.mireBoss = null;
-            triggerMireLocationTitle();
             if (typeof playSound === 'function') playSound('groundSlam');
         } else if (storyState.targetRoom === 2) {
             storyState.currentRoom = 2;
@@ -7315,11 +7368,9 @@ function updateStoryMire() {
     {
         let pLeader = players[0];
         if (pLeader && Math.abs(pLeader.x - 3020) < 130 && Math.abs(pLeader.y - (3590 - 45)) < 110 && !storyDialogue.active) {
-            let talkPressed = keys['KeyE'] || keys['KeyX'] || keys['KeyF'] || keys['KeyZ'] || keys['Space'] || keys['Enter'] ||
-                              keys['KeyC'] || keys['KeyV'] || keys['ArrowUp'] || keys['KeyW'] ||
-                              keys['e'] || keys['E'] || keys['у'] || keys['У'] || keys['x'] || keys['X'] || keys['ч'] || keys['Ч'] ||
-                              (pLeader.keys && (checkKeyInput(pLeader.keys, 'attack') || checkKeyInput(pLeader.keys, 'jump'))) ||
-                              (typeof touchInputs !== 'undefined' && touchInputs && (touchInputs.atk || touchInputs.jump));
+            let talkPressed = keys['ArrowDown'] || keys['KeyS'] || keys['s'] || keys['S'] || keys['ы'] || keys['Ы'] ||
+                              (pLeader.keys && checkKeyInput(pLeader.keys, 'down')) ||
+                              (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.down);
             if (talkPressed) {
                 if (!storyState.spokeToStranger) {
                     startStoryDialogue([
@@ -7532,6 +7583,13 @@ function updateStoryMire() {
                     if (storyState.mireLockChoice === 'YES') {
                         storyState.mireLockUnlocked = true;
                         storyState.mireLockInspectState = 'NONE';
+                        if (Array.isArray(storyState.backpack)) {
+                            storyState.backpack = storyState.backpack.filter(it => it && it.id !== 'key_qwah' && it.id !== 'mire_key');
+                        }
+                        if (storyState.customKeys) {
+                            delete storyState.customKeys['key_qwah'];
+                            delete storyState.customKeys['mire_key'];
+                        }
                         let pHole = platforms.find(p => p.isMireHoleBlock);
                         if (pHole) pHole.solid = false;
                         if (typeof playSound === 'function') {
@@ -8792,7 +8850,7 @@ function drawStoryMireWorld() {
             if (pLeader && Math.abs(pLeader.x - sx) < 115 && Math.abs(pLeader.y - sy) < 95 && !storyDialogue.active) {
                 storyState._strangerNearTick = (storyState._strangerNearTick || 0) + 1;
                 window._PENDING_SILKSONG_PROMPT = {
-                    actionId: 'up',
+                    actionId: 'down',
                     word: 'говорить',
                     elapsed: storyState._strangerNearTick,
                     delay: 35
@@ -9821,7 +9879,10 @@ function drawStoryLocationTitle() {
     if (!storyState.mireTitleFirstVisitDone) {
         if (storyState.mireTitleTimer > 170) alpha = (220 - storyState.mireTitleTimer) / 50;
         else if (storyState.mireTitleTimer < 50) alpha = storyState.mireTitleTimer / 50;
-        if (storyState.mireTitleTimer === 1) storyState.mireTitleFirstVisitDone = true;
+        if (storyState.mireTitleTimer === 1) {
+            storyState.mireTitleFirstVisitDone = true;
+            if (typeof autoSaveStoryProgress === 'function') autoSaveStoryProgress();
+        }
 
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         let cx = canvas.width / 2;

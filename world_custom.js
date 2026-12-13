@@ -735,6 +735,8 @@
                     if (typeof storyState !== 'undefined' && storyState) {
                         if (!storyState.collectedMasks) storyState.collectedMasks = {};
                         storyState.collectedMasks[pk.id] = true;
+                        if (!storyState.collectedPickups) storyState.collectedPickups = {};
+                        storyState.collectedPickups[pk.id] = true;
                     }
                     if (typeof playSound === 'function') {
                         playSound('lightChime');
@@ -751,7 +753,8 @@
                     break;
                 } else if (pk.kind === 'key') {
                     let kid = pk.keyId || pk.id || 'custom_key';
-                    if (typeof window.hasStoryKey === 'function' && window.hasStoryKey(kid)) {
+                    if ((typeof window.hasStoryKey === 'function' && window.hasStoryKey(kid)) ||
+                        ((kid === 'mire_key' || kid === 'key_qwah') && typeof storyState !== 'undefined' && storyState && storyState.mireLockUnlocked)) {
                         pk.collected = true;
                         break;
                     }
@@ -759,6 +762,8 @@
                     if (typeof storyState !== 'undefined' && storyState) {
                         if (!storyState.customKeys) storyState.customKeys = {};
                         storyState.customKeys[kid] = true;
+                        if (!storyState.collectedPickups) storyState.collectedPickups = {};
+                        storyState.collectedPickups[pk.id] = true;
                         // Unify Castle Key (mire_key) & Golden Key (key_qwah) so Ancient Lock & Boss Portal always agree!
                         if (kid === 'mire_key' || kid === 'key_qwah') {
                             storyState.mireKeyCollected = true;

@@ -18,9 +18,8 @@
 
     function isTalkKeyDown() {
         if (typeof keys === 'undefined' || !keys) return false;
-        return !!(keys['KeyE'] || keys['ArrowUp'] || keys['KeyW'] || keys['KeyF'] ||
-            keys['e'] || keys['E'] || keys['у'] || keys['У'] ||
-            (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.up));
+        return !!(keys['ArrowDown'] || keys['KeyS'] || keys['s'] || keys['S'] || keys['ы'] || keys['Ы'] ||
+            (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.down));
     }
 
     function updateCustomNpcs() {
@@ -195,7 +194,7 @@
             if (dist < 78 && !(typeof storyDialogue !== 'undefined' && storyDialogue && storyDialogue.active)) {
                 n._nearFrames = (n._nearFrames || 0) + 1;
                 window._PENDING_SILKSONG_PROMPT = {
-                    actionId: 'up',
+                    actionId: 'down',
                     word: (n.kind === 'tablet' ? 'читать' : 'говорить'),
                     elapsed: n._nearFrames,
                     delay: 35
@@ -624,14 +623,8 @@
     };
 
     const MAP_REGIONS = [
-        { name: '🌲 Лес / Убежище', x: 1600, y: 120, color: '#4ade80' },
-        { name: '💧 Священный Пруд', x: 4120, y: 200, color: '#38bdf8' },
-        { name: '⚔️ Зал Испытаний', x: 5800, y: 560, color: '#c084fc' },
-        { name: '🕳️ Мшистый Грот', x: 1740, y: 1350, color: '#34d399' },
-        { name: '📜 Пещера Свитка', x: 1850, y: 2700, color: '#86efac' },
-        { name: '🌧️ Мрачная Топь', x: 2250, y: 3920, color: '#60a5fa' },
-        { name: '🔑 Монолит', x: 4150, y: 3580, color: '#facc15' },
-        { name: '😈 Арена Ловчего', x: 1920, y: 4720, color: '#f43f5e' }
+        { name: '🌲 Лес', x: 1600, y: 120, color: '#4ade80' },
+        { name: '🌧️ Мрачная Топь', x: 2250, y: 3920, color: '#60a5fa' }
     ];
 
     function ensureWorldMapUI() {
@@ -770,8 +763,7 @@
                 !isCellExplored(p.x + (p.w || 40), p.y)) continue;
 
             if (p.proStyle === 'moss' || p.mossy) c.fillStyle = '#22c55e';
-            else if (p.isRoom5) c.fillStyle = '#f43f5e';
-            else if (p.isRoom3 || p.isRoom4) c.fillStyle = '#60a5fa';
+            else if (p.isRoom3 || p.isRoom4 || p.isRoom5) c.fillStyle = '#60a5fa';
             else c.fillStyle = '#94a3b8';
 
             c.fillRect(p.x, p.y, Math.max(12, p.w || 40), Math.max(12, p.h || 20));

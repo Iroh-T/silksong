@@ -206,6 +206,7 @@
         if (tr.requireFlag === 'mireBossDefeated') return !!storyState.mireBossDefeated;
         if (tr.requireFlag.startsWith('key:')) {
             let kid = tr.requireFlag.slice(4);
+            if ((kid === 'key_qwah' || kid === 'mire_key') && storyState.mireLockUnlocked) return true;
             if (typeof window.hasStoryKey === 'function') return window.hasStoryKey(kid);
             return !!(storyState.customKeys && storyState.customKeys[kid]);
         }
