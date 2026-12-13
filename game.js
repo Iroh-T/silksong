@@ -3616,7 +3616,94 @@ function drawMasks() {
             }
         }
         
-        let brewX = 30 + (p.maxHp + (p.purpleHp > 0 ? p.purpleHp : 0)) * 30 + (p.orangeHp > 0 ? 30 : 0) + 10;
+        let brewX = 30 + (p.maxHp + (window.isStoryMode ? 0 : (p.purpleHp > 0 ? p.purpleHp : 0))) * 30 + (!window.isStoryMode && p.orangeHp > 0 ? 30 : 0) + (p.carrotHp > 0 ? Math.ceil(p.carrotHp) * 30 : 0) + 10;
+
+        // Story Mode: Per-Hero Energy Bar directly to the right of HP Masks (no percentage numbers!)
+        if (window.isStoryMode && typeof isStoryEnergyActive === 'function' && isStoryEnergyActive()) {
+            let eBarX = brewX - 2;
+            let eBarY = yOffset - 4.5 + mShakeY;
+            let eBarW = 114;
+            let eBarH = 9;
+            let maxE = p.maxEnergy || 100;
+            let curE = Math.max(0, Math.min(maxE, (p.energy !== undefined ? p.energy : 100)));
+            let ratio = curE / maxE;
+
+            ctx.save();
+            // Sleek dark glass capsule track
+            ctx.fillStyle = "rgba(8, 12, 24, 0.80)";
+            ctx.beginPath();
+            ctx.roundRect(eBarX, eBarY, eBarW, eBarH, 4.5);
+            ctx.fill();
+
+            if (ratio > 0.002) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.roundRect(eBarX, eBarY, eBarW, eBarH, 4.5);
+                ctx.clip();
+
+                if (p.type === 'WATER') {
+                    // Water: 0..33% is Purple/Violet (Demon threshold!), 33..100% is Luminous Azure-Cyan
+                    let w33 = eBarW * 0.33;
+                    let fillW = eBarW * ratio;
+                    let purpleW = Math.min(fillW, w33);
+
+                    let pGrad = ctx.createLinearGradient(eBarX, 0, eBarX + w33, 0);
+                    pGrad.addColorStop(0, "#6b21a8");
+                    pGrad.addColorStop(1, "#c084fc");
+                    ctx.fillStyle = pGrad;
+                    if (ratio < 0.33) {
+                        ctx.shadowColor = "#d946ef";
+                        ctx.shadowBlur = 10;
+                    }
+                    ctx.fillRect(eBarX, eBarY, purpleW, eBarH);
+
+                    if (fillW > w33) {
+                        ctx.shadowBlur = 0;
+                        let bGrad = ctx.createLinearGradient(eBarX + w33, 0, eBarX + eBarW, 0);
+                        bGrad.addColorStop(0, "#0284c7");
+                        bGrad.addColorStop(1, "#7dd3fc");
+                        ctx.fillStyle = bGrad;
+                        ctx.fillRect(eBarX + w33, eBarY, fillW - w33, eBarH);
+                    }
+                } else {
+                    let cStart = (p.type === 'AIR') ? '#eab308' : ((p.type === 'EARTH') ? '#16a34a' : '#0284c7');
+                    let cEnd   = (p.type === 'AIR') ? '#fef08a' : ((p.type === 'EARTH') ? '#86efac' : '#7dd3fc');
+                    let eGrad = ctx.createLinearGradient(eBarX, 0, eBarX + eBarW, 0);
+                    eGrad.addColorStop(0, cStart);
+                    eGrad.addColorStop(1, cEnd);
+                    ctx.fillStyle = eGrad;
+                    ctx.fillRect(eBarX, eBarY, eBarW * ratio, eBarH);
+                }
+
+                // Bright leading-edge light glint (stronger while solid-light weapon is materialized!)
+                ctx.fillStyle = p.lightWeaponActive ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 255, 255, 0.55)";
+                ctx.fillRect(Math.max(eBarX, eBarX + eBarW * ratio - 2.2), eBarY, 2.2, eBarH);
+                ctx.restore();
+            }
+
+            // 33% Demon Threshold notch on Water's Energy Bar
+            if (p.type === 'WATER') {
+                let tickX = eBarX + eBarW * 0.33;
+                ctx.strokeStyle = (curE < 33) ? "rgba(240, 171, 252, 0.95)" : "rgba(216, 180, 254, 0.65)";
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.moveTo(tickX, eBarY - 1.5);
+                ctx.lineTo(tickX, eBarY + eBarH + 1.5);
+                ctx.stroke();
+            }
+
+            // Subtle frame outline (pulses gently when weapon is draining or Water is in Demon zone)
+            ctx.strokeStyle = (p.type === 'WATER' && curE < 33)
+                ? "rgba(192, 132, 252, 0.85)"
+                : (p.lightWeaponActive ? "rgba(186, 230, 253, 0.72)" : "rgba(255, 255, 255, 0.28)");
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.roundRect(eBarX, eBarY, eBarW, eBarH, 4.5);
+            ctx.stroke();
+            ctx.restore();
+
+            brewX = eBarX + eBarW + 12;
+        }
         let pAbList = (p.abilities && typeof p.abilities === 'object') ? Object.values(p.abilities) : [];
         if (!window.isStoryMode && (p.chillBrews > 0 || pAbList.includes('chill'))) {
             for (let i = 0; i < p.chillBrews; i++) {
@@ -3850,13 +3937,13 @@ function drawMasks() {
         ctx.font = "11px Arial";
         ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
         ctx.fillText("Хил: 8 | F: 4 | Огонь A+Вверх: 12", 20, barY + segH + 15);
-    } else if (!window.isStoryMode) {
+    } else if (!window.isStoryMode || (typeof storyState !== 'undefined' && storyState && storyState.healUnlocked)) {
         let healY = 25 + (players.length * 35) + 15;
         ctx.fillStyle = "lime"; ctx.font = "14px Arial"; ctx.fillText("Заряды исцеления:", 20, healY);
         let hasGen = typeof players !== 'undefined' && players.some(p => p.badges && p.badges.includes('generator'));
         
         // Резерв хила (Синие деления в самом начале)
-        let reservePlayers = (typeof players !== 'undefined' && players) ? players.filter(p => p.badges && p.badges.includes('heal_reserve')) : [];
+        let reservePlayers = (!window.isStoryMode && typeof players !== 'undefined' && players) ? players.filter(p => p.badges && p.badges.includes('heal_reserve')) : [];
         let startX = 155;
         for (let r = 0; r < reservePlayers.length; r++) {
             let rp = reservePlayers[r];
@@ -3881,46 +3968,71 @@ function drawMasks() {
         }
 
         let greenStartX = startX + reservePlayers.length * 16;
-        let genTargetIdx = Math.floor(sharedHeals);
-        for (let j = 0; j < maxSharedHeals; j++) {
-            let hx = greenStartX + j * 15; let hy = healY - 5;
-            if (j < Math.floor(sharedHeals)) { 
-                ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
-                ctx.fillStyle = "lime"; ctx.fill(); 
-            } else if (j < sharedHeals) { 
-                ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
-                ctx.fillStyle = "lime"; ctx.fill(); 
-                ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
-                ctx.strokeStyle = "rgba(0, 255, 0, 0.5)"; ctx.stroke(); 
-            } else { 
-                ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
-                ctx.strokeStyle = "rgba(0, 255, 0, 0.3)"; ctx.stroke(); 
-            }
-
-            // Generator Badge: Charging Energy Animation on the next diamond in queue!
-            if (hasGen && j === genTargetIdx && j < maxSharedHeals) {
-                ctx.save();
-                let gPulse = 0.35 + 0.35 * Math.sin(Date.now() / 130);
-                ctx.fillStyle = `rgba(50, 255, 120, ${gPulse * 0.75})`;
-                ctx.shadowColor = "#00ff66";
-                ctx.shadowBlur = 8;
+        if (window.isStoryMode) {
+            let maxPts = (typeof getStoryMaxHealPoints === 'function') ? getStoryMaxHealPoints() : 12;
+            let fullSlots = Math.floor(maxPts / 8);
+            let hasHalfCap = (maxPts % 8) >= 4;
+            let curWhole = Math.floor(sharedHeals);
+            for (let j = 0; j < fullSlots; j++) {
+                let hx = greenStartX + j * 15; let hy = healY - 5;
                 ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath();
-                ctx.fill();
-
-                // Spark streaming inwards towards diamond
-                let sparkAng = (Date.now() / 150) % (Math.PI * 2);
-                for (let s = 0; s < 3; s++) {
-                    let a = sparkAng + (s * Math.PI * 2 / 3);
-                    let dist = 8 + 3 * Math.sin(Date.now() / 90 + s);
-                    let sx = hx + Math.cos(a) * dist;
-                    let sy = hy + Math.sin(a) * dist;
-                    ctx.fillStyle = "#aaffcc";
-                    ctx.shadowBlur = 4;
-                    ctx.beginPath();
-                    ctx.arc(sx, sy, 1.4, 0, Math.PI * 2);
-                    ctx.fill();
+                if (j < curWhole) {
+                    ctx.fillStyle = "lime"; ctx.fill();
+                } else {
+                    ctx.strokeStyle = "rgba(0, 255, 0, 0.32)"; ctx.stroke();
                 }
-                ctx.restore();
+            }
+            if (hasHalfCap) {
+                let hx = greenStartX + fullSlots * 15; let hy = healY - 5;
+                if (curWhole >= fullSlots && (sharedHitCount || 0) >= 4) {
+                    ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath();
+                    ctx.fillStyle = "lime"; ctx.fill();
+                }
+                ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath();
+                ctx.strokeStyle = (curWhole >= fullSlots && (sharedHitCount || 0) >= 4) ? "rgba(0, 255, 0, 0.7)" : "rgba(0, 255, 0, 0.32)";
+                ctx.stroke();
+            }
+        } else {
+            let genTargetIdx = Math.floor(sharedHeals);
+            for (let j = 0; j < maxSharedHeals; j++) {
+                let hx = greenStartX + j * 15; let hy = healY - 5;
+                if (j < Math.floor(sharedHeals)) { 
+                    ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
+                    ctx.fillStyle = "lime"; ctx.fill(); 
+                } else if (j < sharedHeals) { 
+                    ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
+                    ctx.fillStyle = "lime"; ctx.fill(); 
+                    ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
+                    ctx.strokeStyle = "rgba(0, 255, 0, 0.5)"; ctx.stroke(); 
+                } else { 
+                    ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath(); 
+                    ctx.strokeStyle = "rgba(0, 255, 0, 0.3)"; ctx.stroke(); 
+                }
+
+                // Generator Badge: Charging Energy Animation on the next diamond in queue!
+                if (hasGen && j === genTargetIdx && j < maxSharedHeals) {
+                    ctx.save();
+                    let gPulse = 0.35 + 0.35 * Math.sin(Date.now() / 130);
+                    ctx.fillStyle = `rgba(50, 255, 120, ${gPulse * 0.75})`;
+                    ctx.shadowColor = "#00ff66";
+                    ctx.shadowBlur = 8;
+                    ctx.beginPath(); ctx.moveTo(hx, hy - 6); ctx.lineTo(hx + 6, hy); ctx.lineTo(hx, hy + 6); ctx.lineTo(hx - 6, hy); ctx.closePath();
+                    ctx.fill();
+
+                    let sparkAng = (Date.now() / 150) % (Math.PI * 2);
+                    for (let s = 0; s < 3; s++) {
+                        let a = sparkAng + (s * Math.PI * 2 / 3);
+                        let dist = 8 + 3 * Math.sin(Date.now() / 90 + s);
+                        let sx = hx + Math.cos(a) * dist;
+                        let sy = hy + Math.sin(a) * dist;
+                        ctx.fillStyle = "#aaffcc";
+                        ctx.shadowBlur = 4;
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 1.4, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
             }
         }
         

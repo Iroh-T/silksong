@@ -1512,10 +1512,16 @@ async function renderStorySlotsUI(forceCloudSync = false) {
         let slotData = saves ? saves[`slot${slotNum}`] : null;
 
         if (slotData && slotData.location) {
-            let locName = slotData.location || "Лес";
+            let locName = (slotData.location || "Лес").replace(/^Подземелье\b/, "Лес");
             let locSub = slotData.locationSub || "Пролог: пробуждение силы";
+            let locIcon = locName.toLowerCase().includes("топь") ? "🌧️" : "🌲";
             let heroName = slotData.hero === 'WATER' ? "Вода 💧" : (slotData.hero === 'EARTH' ? "Земля 🌿" : "Воздух 💨");
-            let hpText = `${slotData.currentHp || 5} / ${slotData.maxHp || 5} ❤️`;
+            let masksObj = (slotData.collectedMasks && typeof slotData.collectedMasks === 'object') ? slotData.collectedMasks : {};
+            let extraMasks = Object.keys(masksObj).length;
+            let shardBonus = (slotData.mireHpShardCollected && !masksObj['pk_mxbtpdes_974']) ? 1 : 0;
+            let displayMaxHp = 5 + shardBonus + extraMasks;
+            let displayCurHp = Math.min(displayMaxHp, slotData.currentHp || displayMaxHp);
+            let hpText = `${displayCurHp} / ${displayMaxHp} ❤️`;
             let dateStr = "";
             if (slotData.updatedAt) {
                 let d = new Date(slotData.updatedAt);
@@ -1539,7 +1545,7 @@ async function renderStorySlotsUI(forceCloudSync = false) {
 
                 <div class="story-location-banner">
                     <div class="story-slot-icon-box">
-                        🌲
+                        ${locIcon}
                     </div>
                     <div style="flex: 1; text-align: left; overflow: hidden;">
                         <div style="font-size: 16px; font-weight: bold; color: #f0f9ff; margin-bottom: 2px; text-shadow: 0 0 10px rgba(56,189,248,0.3);">

@@ -803,6 +803,7 @@
         let activeCustomBoss = null;
 
         function computeCustomEnemyDamage(attacker, en) {
+            if (attacker && attacker.isUnarmedStrike) return 0.33;
             let isBlue = (typeof storyState !== 'undefined' && storyState && storyState.bluePowerUnlocked);
             let isDem = !!en.isDemon;
             let mult = attacker.dmgMulti || 1.0;
@@ -1094,10 +1095,10 @@
 
                 // Melee attack hit
                 if (h.attackTimer > 0 && en.hitTimer <= 0) {
-                    let r = h.atkRange || 70;
+                    let r = h.isUnarmedStrike ? 28 : ((h.type === 'WATER' && h.stance === 'DEMON') ? 55 : (h.atkRange || 70));
                     let isDown = (h.attackType === 'DOWN' || h.attackType === 'DIVE' || h.attackType === 'SUPER_POGO');
                     let atkBox = isDown
-                        ? { x: h.x - 16, y: h.y + hh * 0.4, w: hw + 32, h: hh + 42 }
+                        ? { x: h.x - 14, y: h.y + hh * 0.4, w: hw + 28, h: hh + (h.isUnarmedStrike ? 22 : 42) }
                         : { x: h.facingRight ? h.x + hw * 0.4 : h.x - r, y: h.y - 10, w: r + hw * 0.6, h: hh + 20 };
                     if (rectHit(atkBox, enBox)) {
                         en.hp -= computeCustomEnemyDamage(h, en);

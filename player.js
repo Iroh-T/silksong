@@ -71,7 +71,12 @@ function createPlayer(id, type, keysObj, inputType, startX) {
         airAttackTimer: 0, fireBlastTimer: 0, fireBadgeSlot: null,
         earthFlipTimer: 0, earthFlipDir: 0, holdingBossRope: false, ropeHarpoon: null,
         // v75 Fire Boss Duel fields
-        burnGauge: 0, burnTimer: 0
+        burnGauge: 0, burnTimer: 0,
+        // v98 Story Energy & Solid-Light Weapon fields
+        energy: 100, maxEnergy: 100,
+        lightWeaponActive: false, weaponSummonTimer: 0, weaponDissolveTimer: 0, _justDespawnedWeapon: false,
+        isUnarmedStrike: false,
+        demonCalmed: false, demonCalmIdleTimer: 0, demonRelapseDashes: 0, demonRelapseDrops: 0
     };
     let isL = (typeof secretMode !== 'undefined' && !!secretMode) || (typeof window !== 'undefined' && !!window.secretMode);
     let isFireDuel = (typeof isFireBossMode !== 'undefined' && !!isFireBossMode) || (typeof window !== 'undefined' && !!window.isFireBossMode);
@@ -85,6 +90,93 @@ function createPlayer(id, type, keysObj, inputType, startX) {
     else if (type === 'WATER_ROPE') { let rHp = (typeof activeChallenges !== 'undefined' && activeChallenges && activeChallenges.hp3) ? 3 : (isL ? 6 : 4); Object.assign(p, { width: 22, height: 38, speed: 5.4, hp: rHp, maxHp: rHp, color: "#00e5ff", atkCdBase: 21, atkRange: 58, jumpPowerBase: -11.8, type: 'WATER_ROPE', dmgMulti: 0.75, concentrateTimer: 0, concentrateReady: false, ropeA: null, ropeB: null, ropeActive: false, ropeDrainTimer: 0, ropeSlideTimer: 0, isRopeSliding: false, ropeT: 0, ropeUltAttempts: 3 }); }
     return p;
 }
+
+// =============================================================================
+// STORY MODE ENERGY, SOLID-LIGHT WEAPONS & WATER DEMON THRESHOLD HELPERS
+// =============================================================================
+function isStoryEnergyActive() {
+    return !!(typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState && storyState.stanceUnlocked);
+}
+window.isStoryEnergyActive = isStoryEnergyActive;
+
+function usesSolidLightWeapon(p) {
+    if (!p) return false;
+    if (p.type === 'WATER') return p.stance !== 'DEMON';
+    if (p.type === 'AIR' || p.type === 'EARTH' || p.type === 'WATER_ROPE' || p.type === 'FIRE_HALBERD') return true;
+    if (p.type === 'STAMINA') return p.weaponMode === 'BLUE'; // 4th hero: metal sword in mode 1, solid-light daggers in mode 2
+    return false; // FIRE uses metal rapier
+}
+window.usesSolidLightWeapon = usesSolidLightWeapon;
+
+function hasStoryActiveWeapon(p) {
+    if (!p) return false;
+    if (!isStoryEnergyActive()) return true;
+    if (p.type === 'WATER' && p.stance === 'DEMON') return true; // Uses Demonic Dagger
+    if (!usesSolidLightWeapon(p)) return true; // Metal weapon is always physical
+    return !!p.lightWeaponActive;
+}
+window.hasStoryActiveWeapon = hasStoryActiveWeapon;
+
+function getStoryMaxHealPoints() {
+    let n = (typeof players !== 'undefined' && Array.isArray(players)) ? players.filter(Boolean).length : 1;
+    n = Math.max(1, n);
+    // 1 player -> 1.5 charges (12 pts: 1 full + 4/8)
+    // 2 players -> 2.0 charges (16 pts: 2 full)
+    // 3 players -> 2.5 charges (20 pts: 2 full + 4/8)
+    // +0.5 charge (+4 pts) per each additional player
+    return 8 + n * 4;
+}
+window.getStoryMaxHealPoints = getStoryMaxHealPoints;
+
+function triggerWaterStoryDemonManifest(p) {
+    if (!p || p.type !== 'WATER') return;
+    p.demonCalmed = false;
+    p.demonCalmIdleTimer = 0;
+    p.demonRelapseDashes = 0;
+    p.demonRelapseDrops = 0;
+    p.lightWeaponActive = false;
+    p.weaponSummonTimer = 0;
+    if (p.stance !== 'DEMON') {
+        p.stance = 'DEMON';
+        if (typeof playSound === 'function') playSound('demonRoar');
+        if (typeof triggerShake === 'function') triggerShake(4, 10);
+    }
+}
+window.triggerWaterStoryDemonManifest = triggerWaterStoryDemonManifest;
+
+function spendStoryEnergy(p, amount) {
+    if (!p || !isStoryEnergyActive() || amount <= 0) return true;
+    if (p.energy === undefined) p.energy = 100;
+    p.energy = Math.max(0, p.energy - amount);
+    if (p.energy <= 0 && p.lightWeaponActive && usesSolidLightWeapon(p)) {
+        p.lightWeaponActive = false;
+        p.weaponDissolveTimer = 18;
+        p.weaponSummonTimer = 0;
+    }
+    if (p.type === 'WATER' && p.energy < 33 && !p.demonCalmed && p.stance !== 'DEMON') {
+        triggerWaterStoryDemonManifest(p);
+    }
+    return true;
+}
+window.spendStoryEnergy = spendStoryEnergy;
+
+function restoreStoryEnergy(p, amount) {
+    if (!p) return;
+    let maxE = p.maxEnergy || 100;
+    if (p.energy === undefined) p.energy = maxE;
+    p.energy = Math.min(maxE, p.energy + amount);
+    if (p.type === 'WATER' && p.energy >= 33) {
+        if (p.stance === 'DEMON') {
+            p.stance = 'LIGHT';
+            if (typeof playSound === 'function') playSound('lightChime');
+        }
+        p.demonCalmed = false;
+        p.demonCalmIdleTimer = 0;
+        p.demonRelapseDashes = 0;
+        p.demonRelapseDrops = 0;
+    }
+}
+window.restoreStoryEnergy = restoreStoryEnergy;
 
 function addPlayerBurnGauge(p, amount) {
     if (!p) return;
@@ -1254,14 +1346,22 @@ function updatePlayers() {
 
                 let canDoComboQ = (p.type === 'WATER_ROPE') || (p.type === 'STAMINA' && p.weaponMode === 'PINK');
                 let isStoryDropletUnlocked = (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && (storyState.guardianDefeated || storyState.bluePowerUnlocked));
-                let canDoComboW = (p.type === 'WATER' && (p.stance === 'LIGHT' || window.isStoryMode)) || isStoryDropletUnlocked;
+                let canDoWaterDrop = (p.type === 'WATER' && (p.stance === 'LIGHT' || window.isStoryMode)) || isStoryDropletUnlocked;
 
-                // Прямые шорткаты Q/W работают только когда не включен режим DUO_KEYBOARD (где у P2 на W прыжок/вверх, а на Q хилка)
+                // Прямые одноклавишные шорткаты:
+                // - В сюжетке: Капелька воды на одну кнопку F (kSpec / KeyF)
+                // - В обычной игре: Капелька воды на одну кнопку W (KeyW), без необходимости жать 2 кнопки!
                 let directQ = !isDuoKeyboard && isKeyPressed(['KeyQ', 'KeyЙ']);
-                let directW = !isDuoKeyboard && isKeyPressed(['KeyW', 'KeyЦ']);
+                let directW = !isDuoKeyboard && isKeyPressed(['KeyW', 'KeyЦ', 'w', 'W', 'ц', 'Ц']);
+                let directStoryF = !!(typeof window !== 'undefined' && window.isStoryMode) &&
+                    (kSpec || isKeyPressed(['KeyF', 'KeyА', 'f', 'F', 'а', 'А']));
 
                 let wantComboQ = canDoComboQ && (directQ || (kAttack && kStance) || (p.comboBufferAtkTimer > 0 && kStance) || (p.comboBufferStanceTimer > 0 && kAttack));
-                let wantComboW = canDoComboW && !isCFSimultaneous && (directW || (kAttack && kSpec) || (p.comboBufferAtkTimer > 0 && kSpec) || (p.comboBufferSpecTimer > 0 && kAttack));
+                let wantWaterDrop = canDoWaterDrop && !isCFSimultaneous && (
+                    (typeof window !== 'undefined' && window.isStoryMode)
+                        ? (directStoryF || directW)
+                        : (directW || (kAttack && kSpec) || (p.comboBufferAtkTimer > 0 && kSpec) || (p.comboBufferSpecTimer > 0 && kAttack))
+                );
 
                 if (wantComboQ) {
                     kUlt = true;
@@ -1272,15 +1372,17 @@ function updatePlayers() {
                     p.prevAttackKey = true;
                     p.prevStanceKey = true;
                     p.attackTimer = 0;
-                } else if (wantComboW) {
+                } else if (wantWaterDrop) {
                     kWaterDrop = true;
-                    kAttack = false;
+                    if (!directStoryF && !directW) {
+                        kAttack = false;
+                        p.prevAttackKey = true;
+                        p.attackTimer = 0;
+                    }
                     kSpec = false;
                     p.comboBufferAtkTimer = 0;
                     p.comboBufferSpecTimer = 0;
-                    p.prevAttackKey = true;
                     p.prevDaggerKey = true;
-                    p.attackTimer = 0;
                 }
             }
         }
@@ -1304,8 +1406,138 @@ function updatePlayers() {
             }
         }
 
-        // Stance / Weapon mode switching & S-Abilities (Key S)
-        if (kStance && !p.prevStanceKey && !boss.state.startsWith("CINEMATIC")) {
+        // =========================================================================
+        // STORY MODE: SOLID-LIGHT WEAPON [S] (Tap = Despawn, Hold = Gather Clots -> Create)
+        // + 1%/sec Passive Upkeep + Water <33% Purple Energy Demon & 4s Stillness Calm
+        // =========================================================================
+        if (p.weaponDissolveTimer > 0) p.weaponDissolveTimer--;
+
+        if (isStoryEnergyActive()) {
+            let inBenchOrCutscene = (typeof storyState !== 'undefined' && storyState &&
+                (storyState.step === 'BENCH_REST' || storyState.step === 'SCROLL_RITUAL' || storyState.step === 'DEATH_FADE_OUT'));
+
+            if (!inBenchOrCutscene) {
+                // 1. AI Companion smart weapon conservation
+                if ((p.isAi || p.inputType === 'AI') && usesSolidLightWeapon(p)) {
+                    let enemyNear = false;
+                    let checkList = []
+                        .concat((typeof storyState !== 'undefined' && storyState.mossCrawlers) || [])
+                        .concat((typeof storyState !== 'undefined' && storyState.silkFlies) || [])
+                        .concat((typeof storyState !== 'undefined' && storyState.sporeSpitters) || [])
+                        .concat((typeof storyState !== 'undefined' && storyState.mireArenaEnemies) || [])
+                        .concat((typeof window !== 'undefined' && window.STORY_CUSTOM_ENEMIES) || []);
+                    for (let en of checkList) {
+                        if (en && !en.dead && (en.hp === undefined || en.hp > 0) && Math.hypot((en.x || 0) - p.x, (en.y || 0) - p.y) < 260) {
+                            enemyNear = true;
+                            break;
+                        }
+                    }
+                    if (!enemyNear && typeof storyState !== 'undefined' && storyState.mireBoss && Math.hypot(storyState.mireBoss.x - p.x, storyState.mireBoss.y - p.y) < 420) {
+                        enemyNear = true;
+                    }
+                    if (enemyNear && !p.lightWeaponActive && (p.energy ?? 100) >= 18) {
+                        spendStoryEnergy(p, 2.0);
+                        p.lightWeaponActive = true;
+                    } else if (!enemyNear && p.lightWeaponActive) {
+                        p._aiIdleWeaponTick = (p._aiIdleWeaponTick || 0) + 1;
+                        if (p._aiIdleWeaponTick >= 90 || (p.energy ?? 100) < 12) {
+                            p.lightWeaponActive = false;
+                            p.weaponDissolveTimer = 14;
+                            p._aiIdleWeaponTick = 0;
+                        }
+                    } else {
+                        p._aiIdleWeaponTick = 0;
+                    }
+                } else if (usesSolidLightWeapon(p) && !p.isHealing) {
+                    // 2. Human Player [S] Key: Tap S -> Despawn weapon | Hold S -> Materialize from light clots (2% energy)
+                    if (!kStance) {
+                        p._justDespawnedWeapon = false;
+                        p.weaponSummonTimer = 0;
+                    } else if (p.lightWeaponActive) {
+                        if (!p.prevStanceKey && !p._justDespawnedWeapon) {
+                            p.lightWeaponActive = false;
+                            p.weaponDissolveTimer = 18;
+                            p.weaponSummonTimer = 0;
+                            p._justDespawnedWeapon = true;
+                            if (typeof playSound === 'function') playSound('lightChime');
+                        }
+                    } else if (!p._justDespawnedWeapon) {
+                        if ((p.energy ?? 100) >= 2.0) {
+                            p.weaponSummonTimer = (p.weaponSummonTimer || 0) + 1;
+                            if (p.weaponSummonTimer >= 22) {
+                                p.weaponSummonTimer = 0;
+                                p._justDespawnedWeapon = true;
+                                spendStoryEnergy(p, 2.0);
+                                p.lightWeaponActive = true;
+                                if (typeof playSound === 'function') {
+                                    playSound('lightChime');
+                                    playSound('slash');
+                                }
+                                // Water relapse rule: spawning solid-light weapon while <33% energy brings Demon back!
+                                if (p.type === 'WATER' && (p.energy ?? 100) < 33) {
+                                    triggerWaterStoryDemonManifest(p);
+                                }
+                            }
+                        } else {
+                            p.weaponSummonTimer = 0;
+                        }
+                    }
+                } else {
+                    p.weaponSummonTimer = 0;
+                }
+
+                // 3. Passive 1% per second Energy Drain while Solid-Light Weapon exists
+                if (p.lightWeaponActive && usesSolidLightWeapon(p)) {
+                    spendStoryEnergy(p, 1.0 / 60);
+                }
+
+                // 4. Water <33% Purple Energy Demon Manifestation & 4-Second Stillness Calm Rule
+                if (p.type === 'WATER') {
+                    let curE = (p.energy !== undefined) ? p.energy : 100;
+                    if (curE >= 33) {
+                        if (p.stance === 'DEMON') {
+                            p.stance = 'LIGHT';
+                            if (typeof playSound === 'function') playSound('lightChime');
+                        }
+                        p.demonCalmed = false;
+                        p.demonCalmIdleTimer = 0;
+                        p.demonRelapseDashes = 0;
+                        p.demonRelapseDrops = 0;
+                    } else {
+                        if (p.stance !== 'DEMON' && !p.demonCalmed) {
+                            triggerWaterStoryDemonManifest(p);
+                        }
+                        if (p.stance === 'DEMON') {
+                            p.lightWeaponActive = false; // Uses Demonic Dagger instead of Solid-Light Sword
+                            p.weaponSummonTimer = 0;
+                            let doingNothing = !kLeft && !kRight && !kJump && !kAttack && !kDash &&
+                                !kWaterDrop && !kHeal && !kStance &&
+                                Math.abs(p.vx) < 0.35 && Math.abs(p.vy) < 1.2 &&
+                                p.attackTimer <= 0 && !p.waterDropActive && !p.isHealing && !p.lightWeaponActive;
+                            if (doingNothing) {
+                                p.demonCalmIdleTimer = (p.demonCalmIdleTimer || 0) + 1;
+                                if (p.demonCalmIdleTimer >= 240) { // 4.0 seconds standing still without solid-light weapon
+                                    p.stance = 'LIGHT';
+                                    p.demonCalmed = true;
+                                    p.demonCalmIdleTimer = 0;
+                                    p.demonRelapseDashes = 0;
+                                    p.demonRelapseDrops = 0;
+                                    if (typeof playSound === 'function') playSound('lightChime');
+                                }
+                            } else {
+                                p.demonCalmIdleTimer = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            if (p.type === 'STAMINA' && kStance && !p.prevStanceKey && !p.lightWeaponActive) {
+                p.weaponMode = (p.weaponMode === 'BLUE') ? 'PINK' : 'BLUE';
+                p.comboHits = 0;
+                p.comboTimer = 0;
+                playSound(p.weaponMode === 'PINK' ? 'slash' : 'bladeSpin');
+            }
+        } else if (kStance && !p.prevStanceKey && !boss.state.startsWith("CINEMATIC")) {
             let isStory = (typeof window !== 'undefined' && window.isStoryMode);
             let cost = isStory ? 0 : ((p.type === 'FIRE') ? 2 : ((p.type === 'FIRE_HALBERD') ? 6 : ((p.type === 'AIR') ? 3 : 1)));
             let isLimited = (typeof activeChallenges !== 'undefined' && activeChallenges && activeChallenges.limitedHeal);
@@ -1634,6 +1866,10 @@ function updatePlayers() {
                 let canRangedRevive = (p.type === 'WATER' || p.type === 'WATER_ROPE');
                 let hasDownedAlly = canRangedRevive && players.some(pl => pl.isDowned);
                 if (isAoE) needsHeal = players.some(pl => pl.hp < pl.maxHp) || hasDownedAlly;
+                // Story Mode: player can ALWAYS heal regardless of anything (e.g. to replenish Energy!)
+                if (typeof window !== 'undefined' && window.isStoryMode) {
+                    needsHeal = (p.isAi || p.inputType === 'AI') ? (p.hp < p.maxHp || (p.energy ?? 100) < 35) : true;
+                }
                 if (needsHeal || (p.type === 'STAMINA' && p.stamina < p.maxStamina) || hasDownedAlly) {
                     p.isHealing = true; 
                     p.healingWithReserve = usingReserve;
@@ -1902,9 +2138,20 @@ function updatePlayers() {
                 if (p.waterDropActive && !p.waterDrop) p.waterDropActive = false;
                 if (kWaterDrop && !p.prevWaterDropKey && !p.waterDropActive && (p.waterDropCooldown || 0) <= 0 && !p.isHealing) {
                     let cost = window.isStoryMode ? 0 : 3;
-                    let canAfford = window.isStoryMode ? true : (isLimited ? (sharedHealPoints >= cost) : ((sharedHeals * 8 + sharedHitCount) >= cost));
+                    let canAfford = window.isStoryMode
+                        ? (!isStoryEnergyActive() || (p.energy ?? 100) >= 10.0)
+                        : (isLimited ? (sharedHealPoints >= cost) : ((sharedHeals * 8 + sharedHitCount) >= cost));
                     if (canAfford) {
-                        if (!window.isStoryMode) {
+                        if (window.isStoryMode && isStoryEnergyActive()) {
+                            let wasCalmed = !!(p.type === 'WATER' && p.demonCalmed && (p.energy ?? 100) < 33);
+                            spendStoryEnergy(p, 10.0);
+                            if (wasCalmed) {
+                                p.demonRelapseDrops = (p.demonRelapseDrops || 0) + 1;
+                                if (p.demonRelapseDrops >= 2) {
+                                    triggerWaterStoryDemonManifest(p);
+                                }
+                            }
+                        } else if (!window.isStoryMode) {
                             if (isLimited) {
                                 sharedHealPoints -= cost;
                                 sharedHitCount = sharedHealPoints % 8;
@@ -2245,7 +2492,8 @@ function updatePlayers() {
             }
 
             // Dash burst trigger on Key C press
-            if (kDash && !p.prevDashKey && !p.tied) {
+            let canStoryDash = !isStoryEnergyActive() || (p.energy ?? 100) >= 2.0;
+            if (kDash && !p.prevDashKey && !p.tied && canStoryDash) {
                 let canBurst = false;
                 if (onFloor || onPlatform || onWall) {
                     canBurst = true;
@@ -2257,6 +2505,16 @@ function updatePlayers() {
                 }
 
                 if (canBurst) {
+                    if (isStoryEnergyActive()) {
+                        let wasCalmed = !!(p.type === 'WATER' && p.demonCalmed && (p.energy ?? 100) < 33);
+                        spendStoryEnergy(p, 2.0);
+                        if (wasCalmed) {
+                            p.demonRelapseDashes = (p.demonRelapseDashes || 0) + 1;
+                            if (p.demonRelapseDashes >= 3) {
+                                triggerWaterStoryDemonManifest(p);
+                            }
+                        }
+                    }
                     let burstFrames = (p.type === 'WATER_ROPE') ? 14 : 10;
                     let isDashMaster = (typeof storyState !== 'undefined' && storyState.dashMaster === p.type);
                     if (isDashMaster) burstFrames = Math.round(burstFrames * 1.2);
@@ -2305,9 +2563,14 @@ function updatePlayers() {
                 sprintSpd *= 1.2;
             }
 
-            let isSprinting = kDash && (onFloor || onPlatform) && p.dashBurstTimer <= 0;
+            let hasSprintEnergy = !isStoryEnergyActive() || (p.energy ?? 100) > 0;
+            if (!hasSprintEnergy && p.dashBurstTimer > 0) p.dashBurstTimer = 0;
+            let isSprinting = kDash && hasSprintEnergy && (onFloor || onPlatform) && p.dashBurstTimer <= 0;
             p.speed = (isSprinting ? sprintSpd : baseSpd) * p.speedMod;
             p.isDashing = isSprinting || (p.dashBurstTimer > 0);
+            if (p.isDashing && isStoryEnergyActive()) {
+                spendStoryEnergy(p, 1.5 / 60); // 1.5% energy per second of dashing/sprinting
+            }
 
             // Dash Strike Badge: Dashing through boss inflicts 1.5 damage
             if (p.isDashing && p.badges && p.badges.includes('dash_strike')) {
@@ -2454,6 +2717,10 @@ function updatePlayers() {
 
                 let isLimited = (typeof activeChallenges !== 'undefined' && activeChallenges && activeChallenges.limitedHeal);
                 let consumeCompletedHeal = () => {
+                    if (typeof window !== 'undefined' && window.isStoryMode) {
+                        let isMaster = !!(typeof storyState !== 'undefined' && storyState && storyState.healMaster === p.type);
+                        restoreStoryEnergy(p, isMaster ? 40 : 33);
+                    }
                     if (p.healingWithReserve) {
                         p.healReserveUsed = true;
                         p.healingWithReserve = false;
@@ -2461,7 +2728,11 @@ function updatePlayers() {
                         return;
                     }
                     let hitsPerCharge = (typeof getHitsPerHeal === 'function') ? getHitsPerHeal() : 8;
-                    if (isLimited) {
+                    if (typeof window !== 'undefined' && window.isStoryMode) {
+                        let curTotal = Math.max(0, Math.floor(sharedHeals) * 8 + (sharedHitCount || 0) - 8);
+                        sharedHeals = Math.floor(curTotal / 8);
+                        sharedHitCount = curTotal % 8;
+                    } else if (isLimited) {
                         sharedHealPoints = Math.max(0, sharedHealPoints - hitsPerCharge);
                         sharedHitCount = sharedHealPoints % hitsPerCharge;
                         sharedHeals = Math.floor(sharedHealPoints / hitsPerCharge);
@@ -2551,7 +2822,7 @@ function updatePlayers() {
                         }
                         let revivingHp = p.hp;
                         if (typeof healsUsedInBattle !== 'undefined') healsUsedInBattle++;
-                        if (p.type === 'WATER' && p.stance === 'DEMON') {
+                        if (p.type === 'WATER' && p.stance === 'DEMON' && !window.isStoryMode) {
                             p.hp = Math.min(p.maxHp, p.hp + 1);
                             p.purpleHp = Math.min(6, p.purpleHp + 1);
                             p.demonRageTimer = 300; // 5 seconds +25% damage!
@@ -3182,7 +3453,43 @@ function updatePlayers() {
 
                 let canAttackNow = kAttack && !p.prevAttackKey && p.attackCooldown <= 0 && p.lightCharge === 0 && !p.isRopeSliding && !nearRopeForAttack && !p.holdingBossRope;
                 if (canAttackNow) {
-                    if (p.type === 'AIR') {
+                    let doUnarmedPunch = false;
+                    if (isStoryEnergyActive()) {
+                        let isDemonDagger = (p.type === 'WATER' && p.stance === 'DEMON');
+                        let canUseWeapon = isDemonDagger || (hasStoryActiveWeapon(p) && (p.energy ?? 100) >= 1.5);
+                        if (!isDemonDagger && p.lightWeaponActive && (p.energy ?? 100) < 1.5) {
+                            p.lightWeaponActive = false;
+                            p.weaponDissolveTimer = 14;
+                        }
+                        if (canUseWeapon) {
+                            p.isUnarmedStrike = false;
+                            spendStoryEnergy(p, 1.5); // 1.5% energy per X attack
+                        } else {
+                            p.isUnarmedStrike = true;
+                            doUnarmedPunch = true;
+                        }
+                    } else {
+                        p.isUnarmedStrike = false;
+                    }
+
+                    if (doUnarmedPunch) {
+                        // Bare-handed close-quarters punch (0% energy, 0.33 dmg, +1 heal point!)
+                        p.attackTimer = 9;
+                        p.attackCooldown = 16;
+                        playSound('step');
+                        triggerVibration('attack');
+                        let isUpAtk = kUp && !kDown;
+                        if (isUpAtk) {
+                            p.attackType = "UP";
+                            swordHitbox = { x: p.x - 6, y: p.y - 26, width: p.width + 12, height: 30 };
+                        } else if (kDown && !onFloor) {
+                            p.attackType = "DOWN";
+                            swordHitbox = { x: p.x - 8, y: p.y + p.height - 6, width: p.width + 16, height: 32 };
+                        } else {
+                            p.attackType = "NORMAL";
+                            swordHitbox = { x: p.facingRight ? p.x + p.width - 4 : p.x - 28, y: p.y + 8, width: 32, height: 22 };
+                        }
+                    } else if (p.type === 'AIR') {
                         p.attackTimer = 12;
                         p.attackCooldown = 70; 
                         playSound('throw'); 
@@ -5676,12 +5983,29 @@ function drawPlayer(p) {
         ctx.restore();
     }
 
-    // --- TRANSLUCENT SWORD SLASH ARCS & WEAPONS ---
+    // --- TRANSLUCENT SWORD SLASH ARCS, UNARMED PUNCHES & WEAPONS ---
     if (p.attackTimer > 0 && p.lightCharge === 0) {
-        if (typeof window.drawCarrotWeaponTrail === 'function') {
+        if (!p.isUnarmedStrike && typeof window.drawCarrotWeaponTrail === 'function') {
             window.drawCarrotWeaponTrail(ctx, p);
         }
-        if (p.type === 'AIR') {
+        if (p.isUnarmedStrike) {
+            // Close-quarters hand-to-hand punch flash (0.33 dmg, point-blank!)
+            let atkProg = 1 - Math.min(1, p.attackTimer / 9);
+            let flip = p.facingRight ? 1 : -1;
+            let fx = p.x + (p.width || 30) * 0.5 + flip * (10 + atkProg * 14);
+            let fy = p.y + 20;
+            if (p.attackType === 'UP') { fx = p.x + (p.width || 30) * 0.5; fy = p.y - 6 - atkProg * 12; }
+            else if (p.attackType === 'DOWN') { fx = p.x + (p.width || 30) * 0.5; fy = p.y + (p.height || 45) + 4 + atkProg * 12; }
+            ctx.save();
+            ctx.strokeStyle = `rgba(241, 245, 249, ${0.9 - atkProg * 0.65})`;
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.75 - atkProg * 0.6})`;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(fx, fy, 5 + atkProg * 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        } else if (p.type === 'AIR') {
             // Air Hero throws wind traps, not sword slashes!
             let atkProgress = 1 - (p.attackTimer / 12);
             let flip = p.facingRight ? 1 : -1;
@@ -6188,6 +6512,130 @@ function drawPlayer(p) {
         ctx.arc(cx, cy, 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
         ctx.stroke();
         ctx.restore();
+    }
+
+    // =========================================================================
+    // SOLID-LIGHT WEAPON MATERIALIZATION CLOTS, HELD WEAPON & DEMONIC DAGGER
+    // =========================================================================
+    if (isStoryEnergyActive() && !p.holdingScrollWeapon && p.hp > 0 && !p.isDowned) {
+        let nowMs = Date.now();
+        let dir = p.facingRight ? 1 : -1;
+        let handX = p.x + (p.width || 30) * 0.5 + dir * 11;
+        let handY = p.y + 24;
+        let wCol = (p.type === 'WATER') ? '#38bdf8'
+            : (p.type === 'AIR') ? '#fde047'
+            : (p.type === 'EARTH') ? '#4ade80'
+            : (p.type === 'STAMINA') ? '#22d3ee'
+            : '#7dd3fc';
+
+        // 1. Holding [S]: Clots of solid light ('сгустки света') swirl into hand and condense into weapon!
+        if (p.weaponSummonTimer > 0) {
+            let prog = Math.min(1, p.weaponSummonTimer / 22);
+            ctx.save();
+            ctx.shadowColor = wCol;
+            ctx.shadowBlur = 12 + prog * 10;
+            for (let ci = 0; ci < 6; ci++) {
+                let ang = nowMs * 0.016 + (ci * Math.PI * 2) / 6;
+                let dist = (1 - prog) * 24 + 2;
+                let cx = handX + Math.cos(ang) * dist;
+                let cy = handY + Math.sin(ang) * dist * 0.85 - prog * (ci * 2.2);
+                let r = 2.2 + (ci % 2) * 1.1 + prog * 0.8;
+                ctx.fillStyle = (ci % 2 === 0) ? '#ffffff' : wCol;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // Emerging blade core forming out of the clots
+            if (prog > 0.3) {
+                let bProg = (prog - 0.3) / 0.7;
+                ctx.strokeStyle = wCol;
+                ctx.lineWidth = 3.2 * bProg;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(handX, handY);
+                ctx.lineTo(handX + dir * (16 * bProg), handY - 18 * bProg);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // 2. Despawning [S]: Dissolving light motes drifting away from hand
+        if (p.weaponDissolveTimer > 0) {
+            let dProg = 1 - (p.weaponDissolveTimer / 18);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - dProg);
+            ctx.fillStyle = wCol;
+            ctx.shadowColor = wCol;
+            ctx.shadowBlur = 10;
+            for (let di = 0; di < 5; di++) {
+                let ang = di * 1.25 + 0.4;
+                let mx = handX + Math.cos(ang) * (4 + dProg * 18);
+                let my = handY + Math.sin(ang) * (4 + dProg * 14) - dProg * 10;
+                ctx.beginPath();
+                ctx.arc(mx, my, 2.2 * (1 - dProg * 0.5), 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // 3. Materialized Solid-Light Weapon gleaming in hero's hand (1%/sec passive upkeep)
+        if (p.lightWeaponActive && usesSolidLightWeapon(p) && p.attackTimer === 0) {
+            let shimmer = 0.75 + 0.25 * Math.sin(nowMs * 0.008);
+            ctx.save();
+            ctx.shadowColor = wCol;
+            ctx.shadowBlur = 10 * shimmer;
+            ctx.lineCap = 'round';
+
+            let tipX = handX + dir * (p.type === 'EARTH' ? 13 : 18);
+            let tipY = handY - (p.type === 'EARTH' ? 14 : 20);
+            ctx.strokeStyle = wCol;
+            ctx.lineWidth = 3.4;
+            ctx.beginPath();
+            ctx.moveTo(handX - dir * 3, handY + 3);
+            ctx.lineTo(tipX, tipY);
+            ctx.stroke();
+
+            // Faceted white crystal core (3D solid-light gleam)
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(handX, handY);
+            ctx.lineTo(tipX, tipY);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 4. Water in Demon Form (<33% purple energy): Demonic Dagger in hand + 4s stillness calm ring
+        if (p.type === 'WATER' && p.stance === 'DEMON') {
+            if (p.attackTimer === 0) {
+                ctx.save();
+                ctx.shadowColor = '#d946ef';
+                ctx.shadowBlur = 12;
+                ctx.strokeStyle = '#c084fc';
+                ctx.lineWidth = 3.0;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(handX - dir * 2, handY + 2);
+                ctx.quadraticCurveTo(handX + dir * 8, handY - 3, handX + dir * 13, handY - 11);
+                ctx.stroke();
+                ctx.strokeStyle = '#fae8ff';
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+                ctx.restore();
+            }
+            if ((p.demonCalmIdleTimer || 0) > 15) {
+                let cRatio = Math.min(1, p.demonCalmIdleTimer / 240);
+                let cx = p.x + (p.width || 30) * 0.5;
+                let cy = p.y + (p.height || 45) - 2;
+                ctx.save();
+                ctx.strokeStyle = `rgba(192, 132, 252, ${0.35 + cRatio * 0.55})`;
+                ctx.lineWidth = 2.0;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, 16 * (1 - cRatio * 0.35), 4.5, 0, 0, Math.PI * 2 * cRatio);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
     }
 
     if (hasSquash) {

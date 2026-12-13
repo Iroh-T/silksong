@@ -1482,11 +1482,38 @@ function spawnStoryCompanionHero(heroType, spawnX, spawnY) {
 
 // Rebuild party order and control assignments when changed on Bench via [Space]
 function getStoryMaxHp() {
-    let extraMasks = (storyState && storyState.collectedMasks && typeof storyState.collectedMasks === 'object')
-        ? Object.keys(storyState.collectedMasks).length : 0;
-    return (storyState && storyState.mireHpShardCollected ? 6 : 5) + extraMasks;
+    let masksObj = (storyState && storyState.collectedMasks && typeof storyState.collectedMasks === 'object') ? storyState.collectedMasks : {};
+    let extraMasks = Object.keys(masksObj).length;
+    // pk_mxbtpdes_974 is the custom mask in the exact same Room 4 secret alcove as mireHpShardCollected — don't double-count!
+    let shardBonus = (storyState && storyState.mireHpShardCollected && !masksObj['pk_mxbtpdes_974']) ? 1 : 0;
+    return 5 + shardBonus + extraMasks;
 }
 window.getStoryMaxHp = getStoryMaxHp;
+
+function isStoryBenchWithFire(benchId) {
+    // Bench 1 (Forest Campfire) & Bench 2 (Underground Campfire) have blazing fires -> instant 100% restore!
+    // Bench 3 (Gloomy Mire in the rain) has NO fire -> recovers 1% Energy every 0.05s!
+    return benchId === 1 || benchId === 2;
+}
+window.isStoryBenchWithFire = isStoryBenchWithFire;
+
+function syncStoryHealCapToPartySize(fillFullCharges = false) {
+    if (typeof storyState === 'undefined' || !storyState) return;
+    if (!storyState.healUnlocked) return;
+    let maxPts = (typeof getStoryMaxHealPoints === 'function')
+        ? getStoryMaxHealPoints()
+        : (8 + Math.max(1, (players ? players.filter(Boolean).length : 1)) * 4);
+    let curTotal = Math.floor(sharedHeals || 0) * 8 + (sharedHitCount || 0);
+    if (fillFullCharges) {
+        let fullChargesPts = Math.floor(maxPts / 8) * 8;
+        curTotal = Math.max(curTotal, fullChargesPts);
+    }
+    curTotal = Math.min(maxPts, curTotal);
+    sharedHeals = Math.floor(curTotal / 8);
+    sharedHitCount = curTotal % 8;
+    maxSharedHeals = Math.ceil(maxPts / 8);
+}
+window.syncStoryHealCapToPartySize = syncStoryHealCapToPartySize;
 
 function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
     let unlocked = ['WATER'];
@@ -1501,9 +1528,13 @@ function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
     }
 
     let oldStances = {};
+    let oldEnergies = Object.assign({}, storyState.savedHeroEnergies || {});
     for (let pl of players) {
+        if (!pl) continue;
         oldStances[pl.type] = pl.stance || 'LIGHT';
+        if (pl.energy !== undefined) oldEnergies[pl.type] = pl.energy;
     }
+    storyState.savedHeroEnergies = oldEnergies;
 
     players = [];
     let spawnedCount = 0;
@@ -1521,7 +1552,10 @@ function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
         pl.maxHp = storyMaxHp;
         pl.hp = storyMaxHp;
         pl.purpleHp = 0;
-        pl.stance = (hType === 'WATER') ? (oldStances.WATER || 'LIGHT') : 'LIGHT';
+        pl.maxEnergy = 100;
+        pl.energy = (oldEnergies[hType] !== undefined) ? oldEnergies[hType] : 100;
+        pl.lightWeaponActive = false;
+        pl.stance = (hType === 'WATER') ? ((pl.energy < 33) ? (oldStances.WATER || 'DEMON') : 'LIGHT') : 'LIGHT';
         pl.abilities = { top: 'shuriken', mid: 'shuriken', bot: 'shuriken' };
         pl.x = anchorX - 18 + spawnedCount * 22;
         pl.y = anchorFloorY - 24;
@@ -1534,6 +1568,7 @@ function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
         players.push(pl);
         spawnedCount++;
     });
+    syncStoryHealCapToPartySize(false);
 }
 
 // Initialize decorative elements for Forest
@@ -1951,10 +1986,11 @@ function initStoryPrologue(slotData) {
             let pHole = (typeof platforms !== 'undefined' && Array.isArray(platforms)) ? platforms.find(p => p && p.isMireHoleBlock) : null;
             if (pHole) pHole.solid = false;
         }
+        storyState.savedHeroEnergies = (slotData.savedHeroEnergies && typeof slotData.savedHeroEnergies === 'object') ? Object.assign({}, slotData.savedHeroEnergies) : {};
         if (storyState.healUnlocked) {
-            sharedHeals = 3;
+            sharedHeals = (slotData.sharedHeals !== undefined) ? slotData.sharedHeals : 2;
+            sharedHitCount = (slotData.sharedHitCount !== undefined) ? slotData.sharedHitCount : 0;
             maxSharedHeals = 3;
-            sharedHitCount = 0;
         }
     } else {
         storyState.mireLockUnlocked = false;
@@ -1962,6 +1998,7 @@ function initStoryPrologue(slotData) {
         storyState.collectedMasks = {};
         storyState.customKeys = {};
         storyState.collectedPickups = {};
+        storyState.savedHeroEnergies = {};
     }
 
     // Sync STORY_PICKUPS so collected masks/keys never respawn in this save
@@ -2543,46 +2580,57 @@ function updateStoryMode() {
             break;
 
         case 'GO_TO_BENCH': {
-            // 0. DEMON SECRECY RULE: Water MUST hide the Demon from everyone!
-            // Timur: "вода должен скрывать демона от всех, а сейчас мы спокойно можем проходить игру на демоне, так не должно быть"
-            let waterPl = players.find(pl => pl && pl.type === 'WATER');
+            // 0. DEMON WITNESS RULE:
+            // - If Water is ALONE and nobody except Demons sees him, he CAN enter Demon form!
+            // - If ANY non-demon (party companion, NPC, or non-demon creature) sees Demon Water -> counts as DEATH!
+            let waterPl = players.find(pl => pl && pl.type === 'WATER' && pl.hp > 0);
+            storyState.demonAuraTimer = 0;
             if (waterPl && waterPl.stance === 'DEMON') {
-                let nearAirNpc = (!storyState.airMet && waterPl.y < 60 && Math.abs(waterPl.x - STORY_CONFIG.AIR_NPC_X) < 420);
-                let nearEarthNpc = (!storyState.earthMet && waterPl.y > 550 && Math.abs(waterPl.x - STORY_CONFIG.EARTH_NPC_X) < 420);
-                let alliesPresent = (storyState.airMet || storyState.earthMet || nearAirNpc || nearEarthNpc);
+                let witnessReason = "";
+                let witnessQuote = "";
 
-                if (alliesPresent) {
-                    // Instant exposure in front of Air or Earth!
+                // 1) Active party companions walking with Water
+                let activeCompanions = players.filter(ally => ally && ally.id !== waterPl.id && ally.hp > 0);
+                let nearAirNpc = (!storyState.airMet && waterPl.y < 80 && Math.abs(waterPl.x - STORY_CONFIG.AIR_NPC_X) < 380);
+                let nearEarthNpc = (!storyState.earthMet && waterPl.y > 550 && waterPl.y < 1000 && Math.abs(waterPl.x - STORY_CONFIG.EARTH_NPC_X) < 380);
+                let nearTetya = (storyState.inTrials || (Math.abs(waterPl.x - 6890) < 420 && Math.abs(waterPl.y - 790) < 250));
+                let nearStranger = (storyState.currentRoom === 3 && Math.abs(waterPl.x - 3100) < 340 && Math.abs(waterPl.y - 3670) < 210);
+                let nearCustomNpc = Array.isArray(window.STORY_NPCS) && window.STORY_NPCS.some(n =>
+                    n && n.kind !== 'tablet' && !n.isDemon && Math.abs(waterPl.x - n.x) < 340 && Math.abs(waterPl.y - n.y) < 190
+                );
+
+                if (activeCompanions.length > 0 || nearAirNpc || nearEarthNpc) {
+                    witnessReason = "Союзники увидели ваш облик Демона!";
+                    if (activeCompanions.some(a => a.type === 'EARTH') || nearEarthNpc) {
+                        witnessQuote = "🌿 «Стой... Ты что, ДЕМОН?!»";
+                    } else {
+                        witnessQuote = "💨 «Подожди... Ты же ДЕМОН?!»";
+                    }
+                } else if (nearTetya || nearStranger || nearCustomNpc) {
+                    witnessReason = "Жители мира заметили ваш облик Демона!";
+                } else {
+                    // 2) Non-demon creatures within line of sight (Demons do NOT count!)
+                    const inSight = (ex, ey) => Math.abs(waterPl.x - ex) < 330 && Math.abs(waterPl.y - ey) < 170;
+                    let seenByCreature =
+                        ((storyState.mossCrawlers || []).some(e => e && e.hp > 0 && inSight(e.x, e.y))) ||
+                        ((storyState.silkFlies || []).some(e => e && e.hp > 0 && inSight(e.x, e.y))) ||
+                        ((storyState.sporeSpitters || []).some(e => e && e.hp > 0 && inSight(e.x, e.y))) ||
+                        ((storyState.mireArenaEnemies || []).some(e => e && e.hp > 0 && e.type !== 'DEMON' && inSight(e.x, e.y))) ||
+                        ((window.STORY_CUSTOM_ENEMIES || []).some(e => e && !e.dead && !e.isDemon && inSight(e.x, e.y)));
+                    if (seenByCreature) {
+                        witnessReason = "Обитатели мира заметили облик Демона!";
+                    }
+                }
+
+                if (witnessReason) {
                     storyState.step = 'DEMON_EXPOSED';
                     storyState.stepTimer = 0;
-                    storyState.exposedReason = "Союзники увидели ваш облик Демона! Скрывайте эту силу от всех!";
-                    if (storyState.earthMet || nearEarthNpc) {
-                        storyState.earthDialogueTimer = 140;
-                        storyState.exposedQuote = "🌿 «Стой... Ты что, ДЕМОН?!»";
-                    } else {
-                        storyState.airDialogueTimer = 140;
-                        storyState.exposedQuote = "💨 «Подожди... Ты же ДЕМОН?!»";
-                    }
+                    storyState.exposedReason = witnessReason;
+                    storyState.exposedQuote = witnessQuote;
                     if (typeof screenShake !== 'undefined') { screenShake.timer = 35; screenShake.mag = 16; }
                     if (typeof playSound === 'function') playSound('parry');
                     break;
-                } else {
-                    // Alone in the forest: cannot walk around in Demon form or cross past the Campfire (x > 3500)
-                    storyState.demonAuraTimer = (storyState.demonAuraTimer || 0) + 1;
-                    if (storyState.demonAuraTimer >= 150 || waterPl.x > 3520) {
-                        storyState.step = 'DEMON_EXPOSED';
-                        storyState.stepTimer = 0;
-                        storyState.demonAuraTimer = 0;
-                        storyState.exposedReason = "Стражи Леса почувствовали незакрытую ауру Демона! Всегда скрывайте её клавишей [S]!";
-                        storyState.exposedQuote = "";
-                        storyState.lightningTimer = 45;
-                        if (typeof screenShake !== 'undefined') { screenShake.timer = 40; screenShake.mag = 20; }
-                        if (typeof playSound === 'function') playSound('parry');
-                        break;
-                    }
                 }
-            } else {
-                storyState.demonAuraTimer = 0;
             }
 
             // 1. Check if ANY player in the party sits on Bench 1 (3600, 350) or Bench 2 (1450, 850)
@@ -2763,14 +2811,14 @@ function updateStoryMode() {
             for (let pl of players) {
                 if (pl) { pl.vx = 0; pl.vy = 0; }
             }
-            if (storyState.stepTimer >= 70) {
+            if (storyState.stepTimer >= 55) {
+                // Counts as true DEATH! Fade out and respawn at the last checkpoint bench
                 storyState.demonAuraTimer = 0;
                 storyState.exposedQuote = "";
-                for (let pl of players) {
-                    if (pl && pl.type === 'WATER') pl.stance = 'LIGHT';
-                }
-                storyState.step = 'GO_TO_BENCH';
-                storyState.stepTimer = 0;
+                storyState.step = 'DEATH_FADE_OUT';
+                storyState.deathTimer = 0;
+                storyState.deathFadeAlpha = 0.08;
+                if (typeof playSound === 'function') playSound('defeat');
             }
             break;
         }
@@ -2785,6 +2833,8 @@ function updateStoryMode() {
             if (bId === 3) storyState.currentRoom = 3;
 
             // Keep all party members seated peacefully on the bench
+            // On a bench WITH fire: 100% instant restore; on a bench WITHOUT fire: +1% Energy every 0.05s (+1/3 per frame at 60 FPS)!
+            let hasFire = isStoryBenchWithFire(bId);
             for (let idx = 0; idx < players.length; idx++) {
                 let pl = players[idx];
                 if (!pl) continue;
@@ -2792,6 +2842,13 @@ function updateStoryMode() {
                 pl.vy = 0;
                 pl.x = bx - 22 + idx * 20;
                 pl.y = by - 24;
+                pl.lightWeaponActive = false;
+                pl.weaponSummonTimer = 0;
+                if (hasFire) {
+                    if (typeof restoreStoryEnergy === 'function') restoreStoryEnergy(pl, 100);
+                } else {
+                    if (typeof restoreStoryEnergy === 'function') restoreStoryEnergy(pl, 1.0 / 3.0);
+                }
             }
 
             // If dying fade-out was active, gradually clear the blackness on the bench
@@ -3199,10 +3256,18 @@ function respawnPlayerAtStoryCheckpoint() {
             pl.invuln = 60;
             pl.waterDropActive = false;
             pl.waterDrop = null;
+            pl.lightWeaponActive = false;
+            pl.weaponSummonTimer = 0;
             pl.abyssShieldReady = true;
+            if (typeof restoreStoryEnergy === 'function') restoreStoryEnergy(pl, 100);
+            else pl.energy = pl.maxEnergy || 100;
             if (pl.type === 'WATER') {
                 pl.stance = 'LIGHT';
             }
+        }
+        storyState.savedHeroEnergies = { WATER: 100, AIR: 100, EARTH: 100 };
+        if (storyState.healUnlocked) {
+            syncStoryHealCapToPartySize(true);
         }
         camX = bx - GAME_WIDTH / 2;
         camY = (bId === 3) ? (by - GAME_HEIGHT / 2) : ((by > 500) ? 470 : 0);
@@ -3223,6 +3288,8 @@ function respawnPlayerAtStoryCheckpoint() {
         pl.vx = 0;
         pl.vy = 0;
         pl.invuln = 60;
+        pl.lightWeaponActive = false;
+        pl.energy = 100;
         if (pl.type === 'WATER') {
             pl.stance = storyState.checkpoint.stance || 'LIGHT';
         }
@@ -3237,7 +3304,7 @@ function respawnPlayerAtStoryCheckpoint() {
     }
 }
 
-// Rest at Campfire Bench (Group Sit for all party members!)
+// Rest at Campfire / Fireless Bench (Group Sit for all party members!)
 function restAtCampfire(benchId = 1) {
     let p = players[0];
     if (!p) return;
@@ -3257,8 +3324,8 @@ function restAtCampfire(benchId = 1) {
     regrowStoryGrass();
     if (typeof window.resetCustomWorldOnBench === 'function') window.resetCustomWorldOnBench();
 
-    let extraMasks = (storyState.collectedMasks ? Object.keys(storyState.collectedMasks).length : 0);
-    let maxPartyHp = (storyState.mireHpShardCollected ? 6 : 5) + extraMasks;
+    let hasFire = isStoryBenchWithFire(benchId);
+    let maxPartyHp = getStoryMaxHp();
     for (let idx = 0; idx < players.length; idx++) {
         let pl = players[idx];
         if (!pl) continue;
@@ -3272,17 +3339,25 @@ function restAtCampfire(benchId = 1) {
         pl.vy = 0;
         pl.x = bx - 22 + idx * 20;
         pl.y = by - 24;
+        pl.lightWeaponActive = false;
+        pl.weaponSummonTimer = 0;
         pl.abyssShieldReady = true;
+        // Bench WITH fire restores 100% Energy immediately; Bench WITHOUT fire restores 1% per 0.05s while seated!
+        if (hasFire) {
+            if (typeof restoreStoryEnergy === 'function') restoreStoryEnergy(pl, 100);
+            else pl.energy = pl.maxEnergy || 100;
+        }
+    }
+    if (hasFire) {
+        storyState.savedHeroEnergies = { WATER: 100, AIR: 100, EARTH: 100 };
     }
 
     if (storyState.healUnlocked) {
-        sharedHeals = 3;
-        maxSharedHeals = 3;
-        sharedHitCount = 0;
+        syncStoryHealCapToPartySize(true);
     } else {
-        sharedHeals = storyState.bluePowerUnlocked ? 3 : 0;
-        maxSharedHeals = storyState.bluePowerUnlocked ? 3 : 0;
-        sharedHealPoints = storyState.bluePowerUnlocked ? 12 : 0;
+        sharedHeals = storyState.bluePowerUnlocked ? 1 : 0;
+        maxSharedHeals = storyState.bluePowerUnlocked ? 2 : 0;
+        sharedHealPoints = storyState.bluePowerUnlocked ? 8 : 0;
     }
     storyState.checkpoint = { x: bx - 10, y: by, stance: p.stance || 'LIGHT', hp: maxPartyHp, benchId: benchId };
 
@@ -3299,6 +3374,14 @@ function autoSaveStoryProgress() {
     let unlockedHeroes = ['WATER'];
     if (storyState.airMet) unlockedHeroes.push('AIR');
     if (storyState.earthMet) unlockedHeroes.push('EARTH');
+
+    let savedEnergies = Object.assign({}, storyState.savedHeroEnergies || {});
+    for (let pl of players) {
+        if (pl && pl.type && pl.energy !== undefined) {
+            savedEnergies[pl.type] = Math.round(pl.energy * 10) / 10;
+        }
+    }
+    storyState.savedHeroEnergies = savedEnergies;
 
     let slotData = {
         slot: storyState.slotNum || 1,
@@ -3342,6 +3425,9 @@ function autoSaveStoryProgress() {
         waterRainBuffActive: !!storyState.waterRainBuffActive,
         healUnlocked: !!storyState.healUnlocked,
         healMaster: storyState.healMaster || null,
+        savedHeroEnergies: Object.assign({}, storyState.savedHeroEnergies || {}),
+        sharedHeals: Math.floor(sharedHeals || 0),
+        sharedHitCount: Math.floor(sharedHitCount || 0),
         unlockedCustomWalls: Object.assign({}, storyState.unlockedCustomWalls || {}),
         collectedMasks: Object.assign({}, storyState.collectedMasks || {}),
         customKeys: Object.assign({}, storyState.customKeys || {}),
@@ -3832,9 +3918,9 @@ function renderStoryHeroSelectList() {
     let is2P = (window.storyPlayerCount === 2);
     let trialsCleared = (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared);
     let heroesMeta = [
-        { id: 'WATER', name: 'Вода 💧', unlocked: true, desc: 'Скрытая сила Демона [S] и Водяная Капля [X+F]', color: '#38bdf8' },
-        { id: 'AIR',   name: 'Воздух 💨', unlocked: !!storyState.airMet, desc: 'Высокий прыжок и стремительное движение', color: '#e2e8f0' },
-        { id: 'EARTH', name: 'Земля 🌿', unlocked: !!storyState.earthMet, desc: 'Страж подземелья • Вместе идут на Испытания', color: '#4ade80' }
+        { id: 'WATER', name: 'Вода 💧', unlocked: true, desc: 'Оружие Твёрдого Света [S] • Капелька [F] • Проклятие Демона (<33%)', color: '#38bdf8' },
+        { id: 'AIR',   name: 'Воздух 💨', unlocked: !!storyState.airMet, desc: 'Оружие Твёрдого Света [S] • Высокий прыжок и стремительный шаг', color: '#e2e8f0' },
+        { id: 'EARTH', name: 'Земля 🌿', unlocked: !!storyState.earthMet, desc: 'Оружие Твёрдого Света [S] • Страж подземелья', color: '#4ade80' }
     ];
 
     let html = '';
@@ -5726,18 +5812,19 @@ function updateStoryGameplayEntities() {
         // Hit by player melee attacks
         for (let pl of players) {
             if (!pl || pl.attackTimer <= 0) continue;
-            let atkRange = pl.atkRange || 80;
+            let atkRange = pl.isUnarmedStrike ? 28 : ((pl.type === 'WATER' && pl.stance === 'DEMON') ? 55 : (pl.atkRange || 80));
             let isDownAtk = (pl.keys && (checkKeyInput(pl.keys, 'down') || pl.keys.down || isKeyPressed(pl.keys.down))) || (pl.attackType === 'DOWN');
             let isUpAtk = (pl.keys && (checkKeyInput(pl.keys, 'up') || pl.keys.up || isKeyPressed(pl.keys.up))) || (pl.attackType === 'UP');
             let atkBox = {
-                x: isDownAtk || isUpAtk ? pl.x - 25 : (pl.facingRight ? pl.x - 10 : pl.x - atkRange),
-                y: isDownAtk ? pl.y + 12 : (isUpAtk ? pl.y - atkRange : pl.y - 15),
-                width: isDownAtk || isUpAtk ? pl.width + 50 : atkRange + 30,
-                height: isDownAtk || isUpAtk ? atkRange + 25 : pl.height + 35
+                x: isDownAtk || isUpAtk ? pl.x - (pl.isUnarmedStrike ? 10 : 25) : (pl.facingRight ? pl.x - 6 : pl.x - atkRange),
+                y: isDownAtk ? pl.y + 12 : (isUpAtk ? pl.y - atkRange : pl.y - 12),
+                width: isDownAtk || isUpAtk ? pl.width + (pl.isUnarmedStrike ? 20 : 50) : atkRange + (pl.isUnarmedStrike ? 16 : 30),
+                height: isDownAtk || isUpAtk ? atkRange + 22 : pl.height + 28
             };
             if (rectIntersect(atkBox, mcBox) && mc.hitTimer <= 0) {
-                mc.hp -= 1.0;
+                mc.hp -= (pl.isUnarmedStrike ? 0.33 : 1.0);
                 mc.hitTimer = 16;
+                grantStoryTeamHealHit();
                 // POGO BOUNCE if hitting from above!
                 if (isDownAtk || pl.y + pl.height <= mc.y + 18) {
                     if (typeof triggerPlayerPogoBounce === 'function') {
@@ -5748,11 +5835,11 @@ function updateStoryGameplayEntities() {
                         pl.airDashed = false;
                     }
                 } else {
-                    if (typeof playSound === 'function') playSound('slash');
-                    if (typeof triggerShake === 'function') triggerShake(4, 7);
+                    if (typeof playSound === 'function') playSound(pl.isUnarmedStrike ? 'step' : 'slash');
+                    if (typeof triggerShake === 'function') triggerShake(pl.isUnarmedStrike ? 2 : 4, 6);
                 }
                 if (typeof voidExplosions !== 'undefined') {
-                    voidExplosions.push({ x: mc.x + mc.w/2, y: mc.y + mc.h/2, timer: 16, isWhite: true, r: 30 });
+                    voidExplosions.push({ x: mc.x + mc.w/2, y: mc.y + mc.h/2, timer: 16, isWhite: true, r: pl.isUnarmedStrike ? 18 : 30 });
                 }
                 break;
             }
@@ -5807,18 +5894,19 @@ function updateStoryGameplayEntities() {
             // Hit by player attacks: down-attack causes massive pogo boost!
             for (let pl of players) {
                 if (!pl || pl.attackTimer <= 0) continue;
-                let atkRange = pl.atkRange || 80;
+                let atkRange = pl.isUnarmedStrike ? 28 : ((pl.type === 'WATER' && pl.stance === 'DEMON') ? 55 : (pl.atkRange || 80));
                 let isDownAtk = (pl.keys && (checkKeyInput(pl.keys, 'down') || pl.keys.down || isKeyPressed(pl.keys.down))) || (pl.attackType === 'DOWN');
                 let isUpAtk = (pl.keys && (checkKeyInput(pl.keys, 'up') || pl.keys.up || isKeyPressed(pl.keys.up))) || (pl.attackType === 'UP');
                 let atkBox = {
-                    x: isDownAtk || isUpAtk ? pl.x - 25 : (pl.facingRight ? pl.x - 10 : pl.x - atkRange),
-                    y: isDownAtk ? pl.y + 12 : (isUpAtk ? pl.y - atkRange : pl.y - 15),
-                    width: isDownAtk || isUpAtk ? pl.width + 50 : atkRange + 30,
-                    height: isDownAtk || isUpAtk ? atkRange + 25 : pl.height + 35
+                    x: isDownAtk || isUpAtk ? pl.x - (pl.isUnarmedStrike ? 10 : 25) : (pl.facingRight ? pl.x - 6 : pl.x - atkRange),
+                    y: isDownAtk ? pl.y + 12 : (isUpAtk ? pl.y - atkRange : pl.y - 12),
+                    width: isDownAtk || isUpAtk ? pl.width + (pl.isUnarmedStrike ? 20 : 50) : atkRange + (pl.isUnarmedStrike ? 16 : 30),
+                    height: isDownAtk || isUpAtk ? atkRange + 22 : pl.height + 28
                 };
                 if (rectIntersect(atkBox, sfBox) && sf.hitTimer <= 0) {
-                    sf.hp -= 1.0;
+                    sf.hp -= (pl.isUnarmedStrike ? 0.33 : 1.0);
                     sf.hitTimer = 16;
+                    grantStoryTeamHealHit();
                     // SILKSONG POGO BOUNCE!
                     if (isDownAtk || pl.y + pl.height <= sf.y + 18) {
                         if (typeof triggerPlayerPogoBounce === 'function') {
@@ -5829,11 +5917,11 @@ function updateStoryGameplayEntities() {
                             pl.airDashed = false;
                         }
                     } else {
-                        if (typeof playSound === 'function') playSound('slash');
-                        if (typeof triggerShake === 'function') triggerShake(4, 7);
+                        if (typeof playSound === 'function') playSound(pl.isUnarmedStrike ? 'step' : 'slash');
+                        if (typeof triggerShake === 'function') triggerShake(pl.isUnarmedStrike ? 2 : 4, 6);
                     }
                     if (typeof voidExplosions !== 'undefined') {
-                        voidExplosions.push({ x: sf.x + sf.w/2, y: sf.y + sf.h/2, timer: 14, isWhite: true, r: 28 });
+                        voidExplosions.push({ x: sf.x + sf.w/2, y: sf.y + sf.h/2, timer: 14, isWhite: true, r: pl.isUnarmedStrike ? 18 : 28 });
                     }
                     break;
                 }
@@ -5898,18 +5986,19 @@ function updateStoryGameplayEntities() {
             // Hit by player melee attacks (supports pogo bounce!)
             for (let pl of players) {
                 if (!pl || pl.attackTimer <= 0) continue;
-                let atkRange = pl.atkRange || 80;
+                let atkRange = pl.isUnarmedStrike ? 28 : ((pl.type === 'WATER' && pl.stance === 'DEMON') ? 55 : (pl.atkRange || 80));
                 let isDownAtk = (pl.keys && (checkKeyInput(pl.keys, 'down') || pl.keys.down || isKeyPressed(pl.keys.down))) || (pl.attackType === 'DOWN');
                 let isUpAtk = (pl.keys && (checkKeyInput(pl.keys, 'up') || pl.keys.up || isKeyPressed(pl.keys.up))) || (pl.attackType === 'UP');
                 let atkBox = {
-                    x: isDownAtk || isUpAtk ? pl.x - 25 : (pl.facingRight ? pl.x - 10 : pl.x - atkRange),
-                    y: isDownAtk ? pl.y + 12 : (isUpAtk ? pl.y - atkRange : pl.y - 15),
-                    width: isDownAtk || isUpAtk ? pl.width + 50 : atkRange + 30,
-                    height: isDownAtk || isUpAtk ? atkRange + 25 : pl.height + 35
+                    x: isDownAtk || isUpAtk ? pl.x - (pl.isUnarmedStrike ? 10 : 25) : (pl.facingRight ? pl.x - 6 : pl.x - atkRange),
+                    y: isDownAtk ? pl.y + 12 : (isUpAtk ? pl.y - atkRange : pl.y - 12),
+                    width: isDownAtk || isUpAtk ? pl.width + (pl.isUnarmedStrike ? 20 : 50) : atkRange + (pl.isUnarmedStrike ? 16 : 30),
+                    height: isDownAtk || isUpAtk ? atkRange + 22 : pl.height + 28
                 };
                 if (rectIntersect(atkBox, spBox) && sp.hitTimer <= 0) {
-                    sp.hp -= 1.0;
+                    sp.hp -= (pl.isUnarmedStrike ? 0.33 : 1.0);
                     sp.hitTimer = 16;
+                    grantStoryTeamHealHit();
                     if (isDownAtk || pl.y + pl.height <= sp.y + 18) {
                         if (typeof triggerPlayerPogoBounce === 'function') {
                             triggerPlayerPogoBounce(pl, sp.y + 4);
@@ -5919,11 +6008,11 @@ function updateStoryGameplayEntities() {
                             pl.airDashed = false;
                         }
                     } else {
-                        if (typeof playSound === 'function') playSound('slash');
-                        if (typeof triggerShake === 'function') triggerShake(4, 7);
+                        if (typeof playSound === 'function') playSound(pl.isUnarmedStrike ? 'step' : 'slash');
+                        if (typeof triggerShake === 'function') triggerShake(pl.isUnarmedStrike ? 2 : 4, 6);
                     }
                     if (typeof voidExplosions !== 'undefined') {
-                        voidExplosions.push({ x: sp.x + sp.w/2, y: sp.y + sp.h/2, timer: 16, isWhite: true, r: 32 });
+                        voidExplosions.push({ x: sp.x + sp.w/2, y: sp.y + sp.h/2, timer: 16, isWhite: true, r: pl.isUnarmedStrike ? 18 : 32 });
                     }
                     break;
                 }
@@ -5956,8 +6045,8 @@ function updateStoryGameplayEntities() {
 
             // Check blade deflection by player melee attacks!
             for (let pl of players) {
-                if (!pl || pl.attackTimer <= 0) continue;
-                let atkRange = pl.atkRange || 80;
+                if (!pl || pl.attackTimer <= 0 || pl.isUnarmedStrike) continue;
+                let atkRange = (pl.type === 'WATER' && pl.stance === 'DEMON') ? 55 : (pl.atkRange || 80);
                 let isDownAtk = (pl.keys && (checkKeyInput(pl.keys, 'down') || pl.keys.down || isKeyPressed(pl.keys.down))) || (pl.attackType === 'DOWN');
                 let isUpAtk = (pl.keys && (checkKeyInput(pl.keys, 'up') || pl.keys.up || isKeyPressed(pl.keys.up))) || (pl.attackType === 'UP');
                 let atkBox = {
@@ -6970,14 +7059,20 @@ function drawStoryRoom1AndRoom2World() {
 
 function grantStoryTeamHealHit() {
     if (typeof storyState === 'undefined' || !storyState.healUnlocked) return;
-    sharedHitCount = (sharedHitCount || 0) + 1;
-    if (sharedHitCount >= 8) {
-        sharedHitCount = 0;
-        if (sharedHeals < 3) {
-            sharedHeals++;
-            if (typeof playSound === 'function') playSound('leaf');
-        }
+    let maxPts = (typeof getStoryMaxHealPoints === 'function') ? getStoryMaxHealPoints() : 12;
+    let curTotal = Math.floor(sharedHeals || 0) * 8 + (sharedHitCount || 0);
+    if (curTotal >= maxPts) {
+        sharedHeals = Math.floor(maxPts / 8);
+        sharedHitCount = maxPts % 8;
+        maxSharedHeals = Math.ceil(maxPts / 8);
+        return;
     }
+    curTotal = Math.min(maxPts, curTotal + 1);
+    let prevWhole = Math.floor(sharedHeals || 0);
+    sharedHeals = Math.floor(curTotal / 8);
+    sharedHitCount = curTotal % 8;
+    maxSharedHeals = Math.ceil(maxPts / 8);
+    if (sharedHeals > prevWhole && typeof playSound === 'function') playSound('leaf');
 }
 window.grantStoryTeamHealHit = grantStoryTeamHealHit;
 
@@ -7209,7 +7304,10 @@ function updateStoryMire() {
     }
 
     // 6. Room 4 Life Shard Pickup (+1 max HP, ⚪) in secret alcove (Monolith: X = 3440, Y = 3465)
-    if (storyState.mireHpSecretWallBroken && !storyState.mireHpShardCollected) {
+    let hasCustomMaskAtR4Alcove = Array.isArray(window.STORY_PICKUPS) && window.STORY_PICKUPS.some(pk =>
+        pk && pk.kind === 'mask' && Math.abs((pk.x || 0) - 3440) < 100 && Math.abs((pk.y || 0) - 3420) < 120
+    );
+    if (storyState.mireHpSecretWallBroken && !storyState.mireHpShardCollected && !hasCustomMaskAtR4Alcove) {
         let shardBox = { x: 3405, y: 3415, width: 80, height: 95 };
         for (let pl of players) {
             if (pl && rectIntersect(pl, shardBox)) {
@@ -7299,14 +7397,25 @@ function updateStoryMire() {
 
                 // Check damage from players
                 for (let pl of players) {
-                    if (pl && pl.attackTimer > 0 && rectIntersect(pl, { x: en.x, y: en.y, width: en.w, height: en.h }) && (!en.hitTimer || en.hitTimer <= 0)) {
-                        en.hp -= (pl.dmgMulti || 1.0);
-                        en.hitTimer = 16;
-                        grantStoryTeamHealHit();
-                        if (typeof playSound === 'function') playSound('slash');
-                        if (typeof triggerShake === 'function') triggerShake(3, 6);
-                        if (typeof voidExplosions !== 'undefined') {
-                            voidExplosions.push({ x: en.x + en.w / 2, y: en.y + en.h / 2, timer: 14, isWhite: true, r: 25 });
+                    if (pl && pl.attackTimer > 0 && (!en.hitTimer || en.hitTimer <= 0)) {
+                        let hw = pl.width || 30, hh = pl.height || 45;
+                        let reach = pl.isUnarmedStrike ? 28 : ((pl.type === 'WATER' && pl.stance === 'DEMON') ? 55 : (pl.atkRange || 75));
+                        let isDown = (pl.attackType === 'DOWN' || pl.attackType === 'DIVE' || pl.attackType === 'SUPER_POGO');
+                        let atkBox = isDown
+                            ? { x: pl.x - (pl.isUnarmedStrike ? 8 : 16), y: pl.y + hh * 0.35, width: hw + (pl.isUnarmedStrike ? 16 : 32), height: reach + 18 }
+                            : { x: pl.facingRight ? pl.x + hw * 0.25 : pl.x - reach, y: pl.y - 10, width: reach + hw * 0.75, height: hh + 20 };
+                        if (rectIntersect(atkBox, { x: en.x, y: en.y, width: en.w, height: en.h })) {
+                            en.hp -= (pl.isUnarmedStrike ? 0.33 : (pl.dmgMulti || 1.0));
+                            en.hitTimer = 16;
+                            grantStoryTeamHealHit();
+                            if (isDown && typeof triggerPlayerPogoBounce === 'function') {
+                                triggerPlayerPogoBounce(pl, en.y, true);
+                            }
+                            if (typeof playSound === 'function') playSound(pl.isUnarmedStrike ? 'step' : 'slash');
+                            if (typeof triggerShake === 'function') triggerShake(pl.isUnarmedStrike ? 2 : 3, 6);
+                            if (typeof voidExplosions !== 'undefined') {
+                                voidExplosions.push({ x: en.x + en.w / 2, y: en.y + en.h / 2, timer: 14, isWhite: true, r: pl.isUnarmedStrike ? 16 : 25 });
+                            }
                         }
                     }
                     // Enemy collision hurts player
@@ -7343,7 +7452,7 @@ function updateStoryMire() {
                         playSound('lightChime');
                     }
                     if (typeof triggerShake === 'function') triggerShake(6, 12);
-                    if (typeof showStoryBanner === 'function') showStoryBanner("⚔️ Арена зачищена! Разведён лагерный костёр.");
+                    if (typeof showStoryBanner === 'function') showStoryBanner("⚔️ Арена зачищена! Открыта скамейка отдыха.");
                     autoSaveStoryProgress();
                 }
             }
@@ -8006,32 +8115,36 @@ function updateStoryMire() {
             if (!pl || pl.hp <= 0 || pl.isDowned) continue;
             if (pl.attackTimer > 0 && (!b.hitTimer || b.hitTimer <= 0) && b.invuln <= 0) {
                 let hw = pl.width || 30, hh = pl.height || 45;
-                let reach = pl.atkRange || 72;
+                let reach = pl.isUnarmedStrike ? 28 : ((pl.type === 'WATER' && pl.stance === 'DEMON') ? 55 : (pl.atkRange || 72));
                 let isDown = (pl.attackType === 'DOWN' || pl.attackType === 'DIVE' || pl.attackType === 'SUPER_POGO');
                 let atkBox = isDown
-                    ? { x: pl.x - 18, y: pl.y + hh * 0.35, width: hw + 36, height: hh + 48 }
+                    ? { x: pl.x - (pl.isUnarmedStrike ? 8 : 18), y: pl.y + hh * 0.35, width: hw + (pl.isUnarmedStrike ? 16 : 36), height: hh + (pl.isUnarmedStrike ? 24 : 48) }
                     : { x: pl.facingRight ? pl.x + hw * 0.35 : pl.x - reach, y: pl.y - 10, width: reach + hw * 0.65, height: hh + 20 };
                 if (rectIntersect(atkBox, bBox)) {
-                    let isBlue = !!storyState.bluePowerUnlocked;
-                    let dmg = 1.0;
-                    if (pl.type === 'EARTH') {
-                        let isSprint = (pl.attackType === 'EARTH_SPRINT_STRIKE');
-                        dmg = isBlue ? (isSprint ? 1.5 : 1.0) : (isSprint ? 0.75 : 0.6);
-                    } else if (pl.type === 'AIR') {
-                        dmg = isBlue ? 1.35 : 0.8;
-                    } else if (pl.type === 'WATER') {
-                        dmg = (isBlue ? 1.25 : 0.8) + (storyState.waterRainBuffActive ? 0.35 : 0);
+                    if (pl.isUnarmedStrike) {
+                        b.hp -= 0.33;
+                    } else {
+                        let isBlue = !!storyState.bluePowerUnlocked;
+                        let dmg = 1.0;
+                        if (pl.type === 'EARTH') {
+                            let isSprint = (pl.attackType === 'EARTH_SPRINT_STRIKE');
+                            dmg = isBlue ? (isSprint ? 1.5 : 1.0) : (isSprint ? 0.75 : 0.6);
+                        } else if (pl.type === 'AIR') {
+                            dmg = isBlue ? 1.35 : 0.8;
+                        } else if (pl.type === 'WATER') {
+                            dmg = (isBlue ? 1.25 : 0.8) + (storyState.waterRainBuffActive ? 0.35 : 0);
+                        }
+                        b.hp -= dmg * (pl.dmgMulti || 1.0);
                     }
-                    b.hp -= dmg * (pl.dmgMulti || 1.0);
                     b.hitTimer = 13;
                     grantStoryTeamHealHit();
                     if (isDown && typeof triggerPlayerPogoBounce === 'function') {
                         triggerPlayerPogoBounce(pl, b.y, true);
                     }
-                    if (typeof playSound === 'function') playSound('hitBoss');
-                    if (typeof triggerShake === 'function') triggerShake(4, 7);
+                    if (typeof playSound === 'function') playSound(pl.isUnarmedStrike ? 'step' : 'hitBoss');
+                    if (typeof triggerShake === 'function') triggerShake(pl.isUnarmedStrike ? 2 : 4, 7);
                     if (typeof voidExplosions !== 'undefined') {
-                        voidExplosions.push({ x: b.x + b.w * 0.5, y: b.y + b.h * 0.45, timer: 14, isWhite: true, r: 34 });
+                        voidExplosions.push({ x: b.x + b.w * 0.5, y: b.y + b.h * 0.45, timer: 14, isWhite: true, r: pl.isUnarmedStrike ? 20 : 34 });
                     }
                 }
             }
@@ -8184,15 +8297,16 @@ function updateStoryMire() {
                     storyState.healBonding = false;
                     storyState.healRitualHeroId = null;
                     for (let pl of players) { if (pl) pl.holdingScrollWeapon = false; }
-                    sharedHeals = 3;
-                    maxSharedHeals = 3;
-                    sharedHitCount = 0;
+                    if (stabHero && typeof restoreStoryEnergy === 'function') {
+                        restoreStoryEnergy(stabHero, 40);
+                    }
+                    syncStoryHealCapToPartySize(true);
                     storyState.healRitualStage = 'ANNOUNCEMENT';
                     addStoryBackpackItem({
                         id: 'scroll_heal',
                         name: 'Свиток Исцеления',
                         icon: '⚜️',
-                        desc: 'Древний свиток из Болотного Замка. Позволяет исцеляться в любой момент.'
+                        desc: 'Древний свиток из Болотного Замка. Позволяет исцеляться в любой момент и восполнять Энергию (+33%, Мастер +40%).'
                     });
                     if (typeof spawnImpactParticles === 'function') {
                         spawnImpactParticles(1918, storyState.mireScrollHealY, { count: 28, color: '#e0f2fe', coreColor: '#ffffff', speed: 5.2, dirY: -2.0, kind: 'spark' });
@@ -8756,9 +8870,9 @@ function drawStoryMireWorld() {
             ctx.stroke();
         }
 
-        // Bench 3 Campfire on Arena (Monolith: X = 1520, Y = 3940)
+        // Bench 3 (Fireless Bench in the rain) on Arena (Monolith: X = 1520, Y = 3940)
         if (storyState.mireArenaCleared) {
-            drawStoryCampfireAndBench(STORY_CONFIG.BENCH_3_X, STORY_CONFIG.BENCH_3_Y);
+            drawStoryCampfireAndBench(STORY_CONFIG.BENCH_3_X, STORY_CONFIG.BENCH_3_Y, false);
         }
 
         // Glowing Staircase Signpost Lantern pointing up-right to the Stranger (X = 2810, Y = 3720)
@@ -11266,13 +11380,13 @@ function drawStoryGuardianObj(g) {
     ctx.restore();
 }
 
-// Draw Campfire and Resting Bench at any (bx, floorY)
-function drawStoryCampfireAndBench(bx, floorY = STORY_CONFIG.FLOOR) {
+// Draw Campfire and Resting Bench at any (bx, floorY) — supports benches WITH fire and fireless benches
+function drawStoryCampfireAndBench(bx, floorY = STORY_CONFIG.FLOOR, hasFire = true) {
     ctx.save();
 
-    // 1. Cozy Wooden Bench (wider so all 3 heroes fit comfortably!)
-    ctx.fillStyle = "#78350f";
-    ctx.strokeStyle = "#b45309";
+    // 1. Cozy Wooden Bench (weathered slate-oak when fireless in rain)
+    ctx.fillStyle = hasFire ? "#78350f" : "#334155";
+    ctx.strokeStyle = hasFire ? "#b45309" : "#64748b";
     ctx.lineWidth = 2;
     ctx.fillRect(bx - 42, floorY - 24, 84, 7);
     ctx.fillRect(bx - 42, floorY - 42, 84, 7);
@@ -11281,39 +11395,41 @@ function drawStoryCampfireAndBench(bx, floorY = STORY_CONFIG.FLOOR) {
     ctx.fillRect(bx - 38, floorY - 42, 6, 18);
     ctx.fillRect(bx + 32, floorY - 42, 6, 18);
 
-    // 2. Campfire with Stones & Wood Logs
-    let fx = bx + 65;
-    ctx.fillStyle = "#334155";
-    for (let i = -16; i <= 16; i += 8) {
+    if (hasFire) {
+        // 2. Campfire with Stones & Wood Logs
+        let fx = bx + 65;
+        ctx.fillStyle = "#334155";
+        for (let i = -16; i <= 16; i += 8) {
+            ctx.beginPath();
+            ctx.arc(fx + i, floorY - 3, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(fx + i, floorY - 3, 5, 0, Math.PI * 2);
-        ctx.fill();
-    }
-    ctx.strokeStyle = "#451a03";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(fx - 14, floorY - 2); ctx.lineTo(fx + 14, floorY - 12);
-    ctx.moveTo(fx + 14, floorY - 2); ctx.lineTo(fx - 14, floorY - 12);
-    ctx.stroke();
+        ctx.moveTo(fx - 14, floorY - 2); ctx.lineTo(fx + 14, floorY - 12);
+        ctx.moveTo(fx + 14, floorY - 2); ctx.lineTo(fx - 14, floorY - 12);
+        ctx.stroke();
 
-    // Fire Glow
-    let firePulse = 0.6 + 0.3 * Math.sin(Date.now() * 0.008);
-    let fGrad = ctx.createRadialGradient(fx, floorY - 18, 5, fx, floorY - 18, 65);
-    fGrad.addColorStop(0, `rgba(245, 158, 11, ${firePulse * 0.8})`);
-    fGrad.addColorStop(0.5, `rgba(239, 68, 68, ${firePulse * 0.4})`);
-    fGrad.addColorStop(1, "rgba(180, 83, 9, 0)");
-    ctx.fillStyle = fGrad;
-    ctx.beginPath();
-    ctx.arc(fx, floorY - 18, 65, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Campfire Spark Particles
-    for (let spark of storyState.campfireFlames) {
-        if (Math.abs(spark.y - floorY) > 120) continue;
-        ctx.fillStyle = spark.color;
+        // Fire Glow
+        let firePulse = 0.6 + 0.3 * Math.sin(Date.now() * 0.008);
+        let fGrad = ctx.createRadialGradient(fx, floorY - 18, 5, fx, floorY - 18, 65);
+        fGrad.addColorStop(0, `rgba(245, 158, 11, ${firePulse * 0.8})`);
+        fGrad.addColorStop(0.5, `rgba(239, 68, 68, ${firePulse * 0.4})`);
+        fGrad.addColorStop(1, "rgba(180, 83, 9, 0)");
+        ctx.fillStyle = fGrad;
         ctx.beginPath();
-        ctx.arc(spark.x, spark.y, 2.5, 0, Math.PI * 2);
+        ctx.arc(fx, floorY - 18, 65, 0, Math.PI * 2);
         ctx.fill();
+
+        // Campfire Spark Particles
+        for (let spark of storyState.campfireFlames) {
+            if (Math.abs(spark.y - floorY) > 120) continue;
+            ctx.fillStyle = spark.color;
+            ctx.beginPath();
+            ctx.arc(spark.x, spark.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
     }
     ctx.restore();
 }
@@ -11322,10 +11438,10 @@ function drawStoryCampfireAndBench(bx, floorY = STORY_CONFIG.FLOOR) {
 function drawStoryScreenHUD() {
     if (storyState.step === 'LIGHTNING_WINDUP' || storyState.step === 'LIGHTNING' || storyState.step.startsWith('TITLE')) return;
 
-    // Render DEMON_EXPOSED full-screen warning overlay if player failed to hide the Demon!
+    // Render DEMON_EXPOSED full-screen death overlay if a non-demon witnessed Water's Demon form!
     if (storyState.step === 'DEMON_EXPOSED') {
         ctx.save();
-        ctx.fillStyle = "rgba(18, 4, 28, 0.86)";
+        ctx.fillStyle = "rgba(18, 4, 28, 0.88)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         ctx.textAlign = "center";
@@ -11334,45 +11450,21 @@ function drawStoryScreenHUD() {
             ctx.font = "bold 20px 'Segoe UI', Arial, sans-serif";
             ctx.fillText(storyState.exposedQuote, canvas.width / 2, canvas.height / 2 - 48);
         }
-        ctx.fillStyle = "#ef4444";
-        ctx.shadowColor = "#ef4444";
+        ctx.fillStyle = "#c084fc";
+        ctx.shadowColor = "#a855f7";
         ctx.shadowBlur = 22;
         ctx.font = "900 30px 'Segoe UI', Arial, sans-serif";
-        ctx.fillText("⚠️ ВАС РАСКРЫЛИ! ⚠️", canvas.width / 2, canvas.height / 2 - 6);
+        ctx.fillText("⚠️ ОБЛИК ДЕМОНА РАСКРЫТ ⚠️", canvas.width / 2, canvas.height / 2 - 6);
 
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#f1f5f9";
         ctx.font = "bold 15px 'Segoe UI', Arial, sans-serif";
-        ctx.fillText(storyState.exposedReason || "Вода должен скрывать силу Демона от всех!", canvas.width / 2, canvas.height / 2 + 28);
+        ctx.fillText(storyState.exposedReason || "Кто-то кроме Демона увидел истинный облик Воды!", canvas.width / 2, canvas.height / 2 + 28);
         ctx.fillStyle = "#94a3b8";
         ctx.font = "13px 'Segoe UI', Arial, sans-serif";
-        ctx.fillText("Возвращение к последней точке сохранения...", canvas.width / 2, canvas.height / 2 + 56);
+        ctx.fillText("Раскрытие тайны равносильно гибели...", canvas.width / 2, canvas.height / 2 + 56);
         ctx.restore();
         return;
-    }
-
-    // Render live Demon Aura Warning if Water switched to DEMON during exploration!
-    if (storyState.demonAuraTimer && storyState.demonAuraTimer > 0) {
-        let remSec = Math.max(0, (150 - storyState.demonAuraTimer) / 60).toFixed(1);
-        ctx.save();
-        let bw = 540;
-        let bx = canvas.width / 2 - bw / 2;
-        ctx.fillStyle = "rgba(88, 12, 45, 0.92)";
-        ctx.strokeStyle = "#f43f5e";
-        ctx.lineWidth = 2;
-        ctx.shadowColor = "#f43f5e";
-        ctx.shadowBlur = 15;
-        ctx.beginPath();
-        ctx.roundRect(bx, 54, bw, 36, 10);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = "#ffe4e6";
-        ctx.font = "bold 13.5px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(`⚠️ СКРОЙТЕ ДЕМОНА [S]! Нельзя идти в этом облике! (${remSec} с)`, canvas.width / 2, 77);
-        ctx.restore();
     }
 
     let p = players[0];
