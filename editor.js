@@ -111,6 +111,9 @@
         { id: 'jumpthrough',  icon: '🪜', name: 'Уступ (Прыжок снизу)',  group: 'blocks', props: { solid: false, canJumpThrough: true, mossy: true } },
         { id: 'stone',        icon: '🪨', name: 'Каменный блок/пол',     group: 'blocks', props: { solid: true, isEditorAdded: true } },
         { id: 'wall',         icon: '🧱', name: 'Стена (Wall-Jump)',     group: 'blocks', props: { solid: true, isWall: true, isEditorAdded: true } },
+        { id: 'key_wall',     icon: '🔑', name: 'Стена с ключом',        group: 'blocks', props: { solid: true, isWall: true, isEditorAdded: true, lockType: 'key', lockKeyId: 'key_qwah' } },
+        { id: 'boss_wall',    icon: '💀', name: 'Стена после босса',     group: 'blocks', props: { solid: true, isWall: true, isEditorAdded: true, lockType: 'boss', lockBossId: 'mire_boss' } },
+        { id: 'vine_wall',    icon: '🌿', name: 'Лианистая стена',       group: 'blocks', props: { solid: true, isWall: true, isEditorAdded: true, isVineWall: true, lockType: 'none' } },
         { id: 'ceiling',      icon: '🪨', name: 'Потолок',               group: 'blocks', props: { solid: true, isCeiling: true, isEditorAdded: true } },
         { id: 'spike',        icon: '▲',  name: 'Шипы (Опасность)',      group: 'blocks', isSpike: true },
         { id: 'rail',         icon: '🚝', name: 'Подвижная платформа',   group: 'blocks', props: { solid: true, mossy: true, isMireRailPlatform: true } },
@@ -348,6 +351,12 @@
 
         if (p1._trCooldown > 0) { p1._trCooldown--; return; }
         if (typeof storyState !== 'undefined' && storyState && storyState.roomTransitioning) return;
+        // Boss Arena Lockdown: cannot leave Room 5 via any portal/transition while Mire Boss is active!
+        if (typeof storyState !== 'undefined' && storyState &&
+            storyState.currentRoom === 5 && !storyState.mireBossDefeated &&
+            (storyState.mireBoss || storyState.mireBossTriggered)) {
+            return;
+        }
 
         let curRoom = (typeof storyState !== 'undefined' && storyState) ? (storyState.currentRoom || 1) : 1;
         let pw = p1.width || 30, ph = p1.height || 45;
@@ -683,6 +692,15 @@
                 p.solid = !storyState.mireHpSecretWallBroken;
             } else if (p.isMireHoleBlock) {
                 p.solid = !storyState.mireLockUnlocked;
+            } else if (p.lockType === 'boss') {
+                let isDef = (typeof window.isStoryBossDefeated === 'function') ? window.isStoryBossDefeated(p.lockBossId || 'mire_boss') : false;
+                p.solid = !isDef;
+                p._openProg = isDef ? 1 : 0;
+            } else if (p.lockType === 'key') {
+                let wid = p.wallId || `w_${Math.round(p.x)}_${Math.round(p.y)}_${Math.round(p.w || 0)}_${Math.round(p.h || 0)}`;
+                let unlocked = !!(storyState.unlockedCustomWalls && storyState.unlockedCustomWalls[wid]);
+                p.solid = !unlocked;
+                p._openProg = unlocked ? 1 : 0;
             }
         }
     }
@@ -1783,6 +1801,57 @@
         return html;
     }
 
+    function wallKeyOptionsHtml(selectedKey) {
+        let cur = selectedKey || 'key_qwah';
+        let seen = new Set();
+        let html = '';
+        const addOpt = (kid, label) => {
+            if (!kid || seen.has(kid)) return;
+            seen.add(kid);
+            html += `<option value="${kid}" ${cur === kid ? 'selected' : ''}>🔑 ${label}</option>`;
+        };
+        addOpt('key_qwah', 'Золотой ключ Топи (key_qwah)');
+        getLivePickups().forEach(pk => {
+            if (pk && pk.kind === 'key') {
+                let kid = pk.keyId || pk.id;
+                addOpt(kid, `${pk.name || kid} (${kid})`);
+            }
+        });
+        getLiveNpcs().forEach(n => {
+            if (n && n.rewardType === 'key' && n.rewardKeyId) {
+                let kid = n.rewardKeyId.trim();
+                addOpt(kid, `${n.rewardKeyName || kid} (NPC)`);
+            }
+        });
+        if (cur && !seen.has(cur)) {
+            addOpt(cur, cur);
+        }
+        return html;
+    }
+
+    function wallBossOptionsHtml(selectedBoss) {
+        let cur = selectedBoss || 'mire_boss';
+        let seen = new Set();
+        let html = '';
+        const addOpt = (bid, label) => {
+            if (!bid || seen.has(bid)) return;
+            seen.add(bid);
+            html += `<option value="${bid}" ${cur === bid ? 'selected' : ''}>💀 ${label}</option>`;
+        };
+        addOpt('mire_boss', 'Теневой Ловчий (Комната 5)');
+        addOpt('guardian', 'Страж Воды (Комната 1)');
+        addOpt('trials_demon', 'Испытания (Тётя)');
+        getLiveEnemies().forEach(en => {
+            if (en && en.isBoss && en.id) {
+                addOpt('custom:' + en.id, `Босс: ${en.name || en.id}`);
+            }
+        });
+        if (cur && !seen.has(cur)) {
+            addOpt(cur, cur);
+        }
+        return html;
+    }
+
     function updateInspectorUI() {
         let box = document.getElementById('ed-inspector-body');
         if (!box) return;
@@ -2143,6 +2212,29 @@
                     <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="ins-rail" ${p.isMireRailPlatform ? 'checked' : ''}> Подвижная платформа</label>
                 </div>
 
+                <div style="background:#0f172a; border:1px solid ${(p.isVineWall || (p.lockType && p.lockType !== 'none')) ? '#4ade80' : '#334155'}; border-radius:6px; padding:8px; margin-bottom:10px; font-size:11.5px;">
+                    <div style="font-weight:800; color:#86efac; margin-bottom:6px;">🔒 Особая стена / Лианы</div>
+                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-bottom:6px;">
+                        <input type="checkbox" id="ins-vinewall" ${p.isVineWall ? 'checked' : ''}> 🌿 Лианистая стена
+                    </label>
+                    <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:3px;">Условие открытия:</label>
+                    <select id="ins-locktype" style="width:100%; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:5px; padding:5px; font-size:11.5px; margin-bottom:${(p.lockType === 'key' || p.lockType === 'boss') ? '6px' : '0'};">
+                        <option value="none" ${(!p.lockType || p.lockType === 'none') ? 'selected' : ''}>🧱 Обычная (всегда закрыта)</option>
+                        <option value="key"  ${p.lockType === 'key' ? 'selected' : ''}>🔑 Открывается ключом</option>
+                        <option value="boss" ${p.lockType === 'boss' ? 'selected' : ''}>💀 Открывается после босса</option>
+                    </select>
+                    ${p.lockType === 'key' ? `
+                    <label style="font-size:10.5px; color:#fde047; display:block; margin-bottom:2px;">Какой ключ открывает:</label>
+                    <select id="ins-lockkey" style="width:100%; background:#1e293b; color:#fef9c3; border:1px solid #eab308; border-radius:5px; padding:5px; font-size:11px;">
+                        ${wallKeyOptionsHtml(p.lockKeyId)}
+                    </select>` : ''}
+                    ${p.lockType === 'boss' ? `
+                    <label style="font-size:10.5px; color:#e9d5ff; display:block; margin-bottom:2px;">После какого босса откроется:</label>
+                    <select id="ins-lockboss" style="width:100%; background:#1e293b; color:#f3e8ff; border:1px solid #a855f7; border-radius:5px; padding:5px; font-size:11px;">
+                        ${wallBossOptionsHtml(p.lockBossId)}
+                    </select>` : ''}
+                </div>
+
                 <div style="margin-bottom:8px;">
                     <label style="font-size:11px; color:#4ade80; font-weight:bold; display:block; margin-bottom:3px;">🎨 Про-Текстура (Модельки):</label>
                     <select id="ins-prostyle" style="width:100%; background:#0f172a; color:#ecfdf5; border:1px solid #22c55e; border-radius:5px; padding:5px; font-size:11.5px;">
@@ -2188,6 +2280,25 @@
             document.getElementById('ins-ceil').onchange = e => { pushUndo(); p.isCeiling = e.target.checked; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-moss').onchange = e => { pushUndo(); p.mossy = e.target.checked; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-rail').onchange = e => { pushUndo(); p.isMireRailPlatform = e.target.checked; saveWorldOverrides(); renderEditor(); };
+            document.getElementById('ins-vinewall').onchange = e => {
+                pushUndo();
+                p.isVineWall = e.target.checked;
+                if (p.isVineWall && !p.wallId) p.wallId = 'wall_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+                saveWorldOverrides(); updateInspectorUI(); renderEditor();
+            };
+            document.getElementById('ins-locktype').onchange = e => {
+                pushUndo();
+                p.lockType = e.target.value;
+                if (p.lockType !== 'none' && !p.wallId) p.wallId = 'wall_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+                if (p.lockType === 'key' && !p.lockKeyId) p.lockKeyId = 'key_qwah';
+                if (p.lockType === 'boss' && !p.lockBossId) p.lockBossId = 'mire_boss';
+                if (p.lockType !== 'none') p.solid = true;
+                saveWorldOverrides(); updateInspectorUI(); renderEditor();
+            };
+            let lkSel = document.getElementById('ins-lockkey');
+            if (lkSel) lkSel.onchange = e => { pushUndo(); p.lockKeyId = e.target.value; saveWorldOverrides(); renderEditor(); };
+            let lbSel = document.getElementById('ins-lockboss');
+            if (lbSel) lbSel.onchange = e => { pushUndo(); p.lockBossId = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-prostyle').onchange = e => { pushUndo(); p.proStyle = e.target.value; saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-room').onchange = e => { pushUndo(); applyRoomFlag(p, parseInt(e.target.value, 10)); saveWorldOverrides(); renderEditor(); };
             document.getElementById('ins-color').onchange = e => { pushUndo(); p.customColor = e.target.value; p.isEditorAdded = true; saveWorldOverrides(); renderEditor(); };
@@ -3966,6 +4077,9 @@
                 } else {
                     let plat = Object.assign({ x: box.x, y: box.y, w: Math.max(20, box.w), h: Math.max(16, box.h), isEditorAdded: true }, preset.props);
                     if (preset.id === 'custom_col') plat.customColor = ed.customDrawColor;
+                    if (plat.isVineWall || (plat.lockType && plat.lockType !== 'none')) {
+                        plat.wallId = 'wall_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+                    }
                     if (ed.mode === 'story') applyRoomFlag(plat, detectRoomNumberAt(plat.x + plat.w / 2, plat.y + plat.h / 2));
                     getLivePlatforms().push(plat);
                     ed.selectedItems = [{ kind: 'platform', ref: plat }];
@@ -4244,18 +4358,27 @@
                 else if (p.mossy) { fill = '#132a23'; stroke = '#22c55e'; }
             }
 
-            let drawnPro = (typeof window.drawProPlatform === 'function') && window.drawProPlatform(ctx, p);
+            let drawnPro = (typeof window.drawProPlatform === 'function') && window.drawProPlatform(ctx, p, { isEditorPreview: true });
             if (!drawnPro) {
                 ctx.fillStyle = fill; ctx.fillRect(p.x, p.y, p.w, ph);
                 if (p.canJumpThrough) { ctx.fillStyle = '#38bdf8'; ctx.fillRect(p.x, p.y, p.w, Math.min(5, ph)); }
                 else if (p.mossy && !p.isWall && !p.isCeiling) { ctx.fillStyle = '#22c55e'; ctx.fillRect(p.x, p.y, p.w, Math.min(5, ph)); }
             }
 
-            ctx.lineWidth = (sel ? 3 : 1.2) / ed.zoom;
-            ctx.strokeStyle = sel ? '#ffffff' : (drawnPro ? 'rgba(148, 163, 184, 0.32)' : stroke);
-            if (p.solid === false && !p.canJumpThrough) ctx.setLineDash([6 / ed.zoom, 4 / ed.zoom]);
+            let specialStroke = (p.lockType === 'key') ? '#facc15' : (p.lockType === 'boss' ? '#c084fc' : (p.isVineWall ? '#4ade80' : null));
+            ctx.lineWidth = (sel ? 3 : (specialStroke ? 1.8 : 1.2)) / ed.zoom;
+            ctx.strokeStyle = sel ? '#ffffff' : (specialStroke || (drawnPro ? 'rgba(148, 163, 184, 0.32)' : stroke));
+            if (p.solid === false && !p.canJumpThrough && !specialStroke) ctx.setLineDash([6 / ed.zoom, 4 / ed.zoom]);
             ctx.strokeRect(p.x, p.y, p.w, ph);
             ctx.setLineDash([]);
+            if (specialStroke) {
+                let badge = (p.isVineWall ? '🌿' : '') + (p.lockType === 'key' ? '🔑' : (p.lockType === 'boss' ? '💀' : ''));
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `bold ${Math.round(12 / Math.max(0.55, ed.zoom))}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(badge, p.x + p.w * 0.5, p.y - 5 / ed.zoom);
+                ctx.textAlign = 'left';
+            }
             if (sel && ed.selectedItems.length > 1) { ctx.fillStyle = 'rgba(56, 189, 248, 0.20)'; ctx.fillRect(p.x, p.y, p.w, ph); }
         }
 
@@ -4634,14 +4757,16 @@
             btn = document.createElement('button');
             btn.id = 'ryba-editor-btn';
             btn.style.cssText = `
-                display: none; position: fixed; bottom: 14px; left: 14px; z-index: 9000;
-                background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-                border: 2px solid #38bdf8; color: #e0f2fe;
-                box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
-                font-weight: 900; font-size: 12.5px; padding: 8px 14px;
-                border-radius: 8px; cursor: pointer; font-family: sans-serif;
+                display: none; position: fixed; bottom: 12px; left: 12px; z-index: 9000;
+                background: rgba(15, 23, 42, 0.72);
+                border: 1px solid rgba(148, 163, 184, 0.35); color: #cbd5e1;
+                font-weight: 700; font-size: 11px; padding: 5px 10px;
+                border-radius: 6px; cursor: pointer; font-family: sans-serif;
+                opacity: 0.22; transition: opacity 0.2s ease;
             `;
-            btn.innerHTML = `🛠 РЕДАКТОР КАРТЫ [F2]`;
+            btn.onmouseenter = () => { btn.style.opacity = '0.95'; };
+            btn.onmouseleave = () => { btn.style.opacity = '0.22'; };
+            btn.innerHTML = `F2 • Редактор`;
             btn.onclick = () => { if (ed.active) closeMapEditor(); else openMapEditor(); };
             document.body.appendChild(btn);
         }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T16:21:55.011Z",
+  "generatedAt": "2026-12-12T22:20:51.555Z",
   "silksong": [
     {
       "path": ".gitattributes",
@@ -523,11 +523,11 @@
     },
     {
       "path": "constants.js",
-      "size": 195977
+      "size": 196048
     },
     {
       "path": "controls.js",
-      "size": 179307
+      "size": 179321
     },
     {
       "path": "cpp_bridge.js",
@@ -551,7 +551,7 @@
     },
     {
       "path": "editor.js",
-      "size": 287916
+      "size": 296258
     },
     {
       "path": "fullindex.html",
@@ -567,7 +567,7 @@
     },
     {
       "path": "index.html",
-      "size": 108910
+      "size": 108652
     },
     {
       "path": "lighting.js",
@@ -595,11 +595,11 @@
     },
     {
       "path": "player.js",
-      "size": 311575
+      "size": 318514
     },
     {
       "path": "pro_assets.js",
-      "size": 24946
+      "size": 25196
     },
     {
       "path": "script.js",
@@ -611,7 +611,7 @@
     },
     {
       "path": "story.js",
-      "size": 593581
+      "size": 601575
     },
     {
       "path": "style.css",
@@ -619,11 +619,11 @@
     },
     {
       "path": "world_custom.js",
-      "size": 73445
+      "size": 89059
     },
     {
       "path": "world_systems.js",
-      "size": 38569
+      "size": 43146
     },
     {
       "path": "birthday_event.js",

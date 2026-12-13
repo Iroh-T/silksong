@@ -117,6 +117,10 @@
     // =========================================================================
     function drawProPlatform(ctx, plat, opts) {
         if (!ctx || !plat) return false;
+        if ((plat.isVineWall || (plat.lockType && plat.lockType !== 'none')) &&
+            typeof window.drawCustomSpecialWall === 'function') {
+            return window.drawCustomSpecialWall(ctx, plat, !!(opts && opts.isEditorPreview));
+        }
         if (plat.proStyle === 'none') return false;
         // Respect custom user colors unless a proStyle was explicitly chosen
         if (plat.customColor && (!plat.proStyle || plat.proStyle === 'auto')) return false;

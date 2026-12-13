@@ -1,5 +1,5 @@
 // --- CONSTANTS & SHARED STATE ---
-const GAME_VERSION = "v85.0";
+const GAME_VERSION = "v97.3";
 window.GAME_VERSION = GAME_VERSION;
 let isFireBossMode = false;
 window.isFireBossMode = false;
@@ -2475,6 +2475,7 @@ function isFullGameAllowed(name) {
     if (n.includes('ярослав') || n.includes('carrots')) return true;
     if (typeof isDashaUser === 'function' && isDashaUser(n)) return true;
     if (n.includes('даша') || n.includes('dasha')) return true;
+    if (n.includes('никит') || n.includes('nikit')) return true;
     return false;
 }
 window.isFullGameAllowed = isFullGameAllowed;

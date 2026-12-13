@@ -1933,6 +1933,7 @@ function initStoryPrologue(slotData) {
         storyState.waterRainBuffActive = !!slotData.waterRainBuffActive;
         storyState.healUnlocked = !!slotData.healUnlocked;
         storyState.healMaster = slotData.healMaster || null;
+        storyState.unlockedCustomWalls = (slotData.unlockedCustomWalls && typeof slotData.unlockedCustomWalls === 'object') ? Object.assign({}, slotData.unlockedCustomWalls) : {};
         if (storyState.healUnlocked) {
             sharedHeals = 3;
             maxSharedHeals = 3;
@@ -3116,8 +3117,13 @@ function respawnPlayerAtStoryCheckpoint() {
     storyState.mireArenaEnemies = [];
     storyState.mireBoss = null;
     storyState.mireBossTriggered = false;
+    storyState.healBonding = false;
+    if (storyState.healRitualStage === 'PROMPT_HEAL') {
+        storyState.healRitualStage = 'PROMPT_ATTACK';
+        storyState.healRitualHeroId = null;
+    }
     if (typeof platforms !== 'undefined') {
-        platforms.filter(p => p.isMireArenaGate).forEach(p => p.solid = false);
+        platforms.filter(p => p && (p.isMireArenaGate || p.isMireBossSeal)).forEach(p => p.solid = false);
     }
 
     // When blue power is unlocked or bench is active, respawn seated peacefully at the campfire bench!
@@ -3289,6 +3295,7 @@ function autoSaveStoryProgress() {
         waterRainBuffActive: !!storyState.waterRainBuffActive,
         healUnlocked: !!storyState.healUnlocked,
         healMaster: storyState.healMaster || null,
+        unlockedCustomWalls: Object.assign({}, storyState.unlockedCustomWalls || {}),
         updatedAt: Date.now(),
         version: GAME_VERSION
     };
@@ -4436,67 +4443,15 @@ function drawStoryOverlaysAndRitualUI() {
         let isTouch = (typeof p1InputType !== 'undefined' && p1InputType === 'TOUCH');
 
         if (r.stage === 'PROMPT_ATTACK') {
-            ctx.save();
-            let bw = Math.min(680, canvas.width - 36);
-            let bh = 58;
-            let bx = canvas.width / 2 - bw / 2;
-            let by = canvas.height - 96;
-            let pulse = 0.85 + 0.15 * Math.sin(Date.now() * 0.008);
-
-            ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
-            ctx.strokeStyle = "#ef4444";
-            ctx.lineWidth = 2.5;
-            ctx.shadowColor = "#ef4444";
-            ctx.shadowBlur = 20 * pulse;
-            ctx.beginPath();
-            ctx.roundRect(bx, by, bw, bh, 14);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.shadowBlur = 0;
-            ctx.textAlign = "center";
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "900 17px 'Segoe UI', Arial, sans-serif";
-            let atkText = isTouch 
-                ? "⚔️ НАЖМИТЕ [ATK] (ИЛИ КОСНИТЕСЬ ЭКРАНА) — ВОНЗИТЬ ОРУЖИЕ!" 
-                : "⚔️ НАЖМИТЕ [X] (АТАКА) / [ПРОБЕЛ] / КЛИК — ВОНЗИТЬ ОРУЖИЕ В СВИТОК!";
-            ctx.fillText(atkText, canvas.width / 2, by + 27);
-
-            ctx.fillStyle = heroColor;
-            ctx.font = "bold 13px sans-serif";
-            ctx.fillText(`${heroTitle} готовится поглотить энергию свитка и связать узы`, canvas.width / 2, by + 48);
-            ctx.restore();
+            r._promptTick = (r._promptTick || 0) + 1;
+            if (typeof window.drawSilksongActionPrompt === 'function') {
+                window.drawSilksongActionPrompt(ctx, 'attack', 'вонзить', r._promptTick, 55);
+            }
         } else if (r.stage === 'PROMPT_HEAL') {
-            ctx.save();
-            let bw = Math.min(680, canvas.width - 36);
-            let bh = 58;
-            let bx = canvas.width / 2 - bw / 2;
-            let by = canvas.height - 96;
-            let pulse = 0.85 + 0.15 * Math.sin(Date.now() * 0.01);
-
-            ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
-            ctx.strokeStyle = "#00e5ff";
-            ctx.lineWidth = 2.5;
-            ctx.shadowColor = "#00e5ff";
-            ctx.shadowBlur = 22 * pulse;
-            ctx.beginPath();
-            ctx.roundRect(bx, by, bw, bh, 14);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.shadowBlur = 0;
-            ctx.textAlign = "center";
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "900 17px 'Segoe UI', Arial, sans-serif";
-            let healText = isTouch 
-                ? "✨ НАЖМИТЕ [HEAL] (ИЛИ КОСНИТЕСЬ ЭКРАНА) — ВЛИТЬ СВЕТ!" 
-                : "✨ НАЖМИТЕ [A] (ХИЛ) / [ПРОБЕЛ] / КЛИК — ВЛИТЬ СВЕТ И СОЕДИНИТЬ УЗЫ!";
-            ctx.fillText(healText, canvas.width / 2, by + 27);
-
-            ctx.fillStyle = "#7dd3fc";
-            ctx.font = "bold 13px sans-serif";
-            ctx.fillText(`Свет озарит всю команду и разблокирует Рывок [C]`, canvas.width / 2, by + 48);
-            ctx.restore();
+            r._healPromptTick = (r._healPromptTick || 0) + 1;
+            if (typeof window.drawSilksongActionPrompt === 'function') {
+                window.drawSilksongActionPrompt(ctx, 'heal', 'влить', r._healPromptTick, 55);
+            }
         } else if (r.stage === 'ANNOUNCEMENT') {
             ctx.save();
             // Dim world background
@@ -5152,7 +5107,7 @@ function drawStoryMossyPlatformsAndRoof() {
     for (let plat of platforms) {
         if (plat.mossy || plat.isRoom3 || plat.isRoom4 || plat.isRoom5) continue;
         if (plat.isOneWayWall) continue;
-        if (!plat.isRoom2 && !plat.isEditorAdded && !plat.customColor) continue;
+        if (!plat.isRoom2 && !plat.isEditorAdded && !plat.customColor && !plat.isVineWall && !(plat.lockType && plat.lockType !== 'none')) continue;
         if (plat.x + plat.w < camX - 150 || plat.x > camX + GAME_WIDTH + 150) continue;
         if (typeof window.drawProPlatform === 'function' && window.drawProPlatform(ctx, plat)) continue;
 
@@ -6710,10 +6665,6 @@ function drawStoryRoom1AndRoom2World() {
             ctx.fill();
             ctx.fillStyle = "#fef08a";
             ctx.fillRect(fx - 4, fy - 20, 8, 6);
-            ctx.font = "bold 11px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillStyle = "#86efac";
-            ctx.fillText("🧪 Роса", fx, fy - 26);
             ctx.restore();
         }
     }
@@ -6743,11 +6694,6 @@ function drawStoryRoom1AndRoom2World() {
         ctx.lineTo(owx + 10, owy + 115); ctx.lineTo(owx + 24, owy + 160);
         ctx.stroke();
         ctx.shadowBlur = 0;
-
-        ctx.fillStyle = "#fbbf24";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("💥 Разрушаемая стена", owx + oww / 2, owy + 90);
     } else {
         // Broken: Open portal with crumbling stone debris and rubble at the threshold
         ctx.fillStyle = "#334155";
@@ -6798,11 +6744,6 @@ function drawStoryRoom1AndRoom2World() {
             ctx.roundRect(sx - 14, sy - 9, 28, 18, 4);
             ctx.fill();
             ctx.stroke();
-
-            ctx.fillStyle = "#00e5ff";
-            ctx.font = "bold 11px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("📜 Свиток Рывка", sx, sy - 28);
         } else {
             // Dormant sealed scroll under runic barrier
             ctx.fillStyle = "rgba(168, 85, 247, 0.18)";
@@ -6815,11 +6756,6 @@ function drawStoryRoom1AndRoom2World() {
 
             ctx.fillStyle = "#94a3b8";
             ctx.fillRect(sx - 12, sy - 8, 24, 16);
-
-            ctx.fillStyle = "#fbcfe8";
-            ctx.font = "bold 10.5px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("🔒 Печать Испытаний", sx, sy - 32);
         }
         ctx.restore();
     }
@@ -7625,26 +7561,29 @@ function updateStoryMire() {
             let pLead = players[0];
             let inArena = pLead && (pLead.x >= 1450 && pLead.x <= 2380 && pLead.y >= 4600);
             if (inArena) {
-                let spawnX = (pLead.x < 1920) ? 2190 : 1610;
+                let spawnX = (pLead.x < 1920) ? 2180 : 1620;
                 storyState.mireBossTriggered = true;
                 storyState.mireBoss = {
                     name: "Теневой Ловчий",
                     isDemon: true,
-                    hp: 40,
-                    maxHp: 40,
+                    hp: 45,
+                    maxHp: 45,
                     x: spawnX,
-                    y: 4510, // Drops dramatically from the castle ceiling opposite the hero!
-                    w: 48,
-                    h: 64,
+                    y: 4510,
+                    w: 52,
+                    h: 78,
                     vx: 0,
-                    vy: 13,
+                    vy: 14,
                     facingRight: (pLead.x > spawnX),
                     phase: 1,
+                    phase2Triggered: false,
                     state: 'INTRO_DROP',
                     stateTimer: 60,
                     invuln: 55,
                     hitTimer: 0,
-                    quills: []
+                    animTick: 0,
+                    quills: [],
+                    waves: []
                 };
                 if (typeof playSound === 'function') {
                     playSound('screech');
@@ -7652,35 +7591,85 @@ function updateStoryMire() {
                 }
                 if (typeof playMireBossMusic === 'function') playMireBossMusic();
                 if (typeof triggerShake === 'function') triggerShake(10, 25);
-                if (typeof showStoryBanner === 'function') showStoryBanner("⚠️ БОСС-ДЕМОН: ТЕНЕВОЙ ЛОВЧИЙ");
+            }
+        }
+    }
+
+    // Enforce Room 5 Boss Arena Lockdown while boss is active (cannot leave arena during boss fight!)
+    if (storyState.currentRoom === 5) {
+        let bossLockActive = !storyState.mireBossDefeated && !!(storyState.mireBoss || storyState.mireBossTriggered);
+        if (typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+            let sealPlat = platforms.find(p => p && p.isMireBossSeal);
+            if (!sealPlat && bossLockActive) {
+                sealPlat = {
+                    x: 1840, y: 4530, w: 160, h: 26,
+                    solid: true, isCeiling: true, isRoom5: true, isMireBossSeal: true
+                };
+                platforms.push(sealPlat);
+            }
+            if (sealPlat) {
+                sealPlat.solid = bossLockActive;
+            }
+        }
+        if (bossLockActive) {
+            for (let pl of players) {
+                if (!pl || pl.hp <= 0) continue;
+                let pw = pl.width || 30;
+                if (pl.x < 1452) { pl.x = 1452; if (pl.vx < 0) pl.vx = 0; }
+                if (pl.x + pw > 2388) { pl.x = 2388 - pw; if (pl.vx > 0) pl.vx = 0; }
+                if (pl.y < 4558) { pl.y = 4558; if (pl.vy < 0) pl.vy = 0; }
             }
         }
     }
 
     if (storyState.currentRoom === 5 && storyState.mireBoss) {
         let b = storyState.mireBoss;
+        const FLOOR_BOSS_Y = 4890 - b.h; // 4812
         b.stateTimer = (b.stateTimer || 60) - 1;
+        b.animTick = (b.animTick || 0) + 1;
         if (b.hitTimer > 0) b.hitTimer--;
-        if (b.hp <= 20) b.phase = 2;
+        if (b.invuln > 0) b.invuln--;
 
-        let targetP = players.find(p => p && p.hp > 0 && Math.abs(p.x - b.x) < 800) || players[0];
-        let dirToP = targetP ? (targetP.x > b.x ? 1 : -1) : -1;
+        // Phase 2 dramatic transition at <= 20 HP
+        if (!b.phase2Triggered && b.hp <= 20 && b.state !== 'INTRO_DROP' && b.state !== 'INTRO_ROAR') {
+            b.phase = 2;
+            b.phase2Triggered = true;
+            b.state = 'PHASE2_ROAR';
+            b.stateTimer = 46;
+            b.vx = 0;
+            b.vy = 0;
+            b.y = Math.min(FLOOR_BOSS_Y, b.y);
+            if (typeof playSound === 'function') {
+                playSound('screech');
+                playSound('groundSlam');
+            }
+            if (typeof triggerShake === 'function') triggerShake(11, 24);
+            if (typeof voidExplosions !== 'undefined') {
+                voidExplosions.push({ x: b.x + b.w * 0.5, y: b.y + b.h * 0.5, timer: 28, isWhite: false, isOrange: false, r: 95 });
+            }
+        }
+
+        let targetP = players.find(p => p && p.hp > 0 && Math.abs(p.x - b.x) < 900) || players[0];
+        let bCenterX = b.x + b.w * 0.5;
+        let pCenterX = targetP ? (targetP.x + (targetP.width || 30) * 0.5) : 1920;
+        let distX = Math.abs(pCenterX - bCenterX);
+        let dirToP = (pCenterX >= bCenterX) ? 1 : -1;
 
         if (b.state === 'INTRO_DROP') {
             b.y += b.vy;
-            b.vy = Math.min(18, b.vy + 0.8);
-            if (b.y >= 4826) {
-                b.y = 4826;
+            b.vy = Math.min(20, b.vy + 0.9);
+            if (b.y >= FLOOR_BOSS_Y) {
+                b.y = FLOOR_BOSS_Y;
                 b.vy = 0;
                 b.state = 'INTRO_ROAR';
-                b.stateTimer = 45;
+                b.stateTimer = 44;
                 if (typeof playSound === 'function') {
                     playSound('groundSlam');
                     playSound('screech');
                 }
-                if (typeof triggerShake === 'function') triggerShake(10, 18);
+                if (typeof triggerShake === 'function') triggerShake(10, 20);
                 if (typeof voidExplosions !== 'undefined') {
-                    voidExplosions.push({ x: b.x + b.w / 2, y: 4890, timer: 25, isWhite: false, isOrange: false, r: 50 });
+                    voidExplosions.push({ x: bCenterX, y: 4890, timer: 24, isWhite: false, isOrange: false, r: 58 });
                 }
             }
         } else if (b.state === 'INTRO_ROAR') {
@@ -7688,141 +7677,243 @@ function updateStoryMire() {
             b.facingRight = (dirToP > 0);
             if (b.stateTimer <= 0) {
                 b.state = 'STALK';
-                b.stateTimer = 40;
+                b.stateTimer = 32;
                 b.invuln = 0;
             }
-        } else if (b.state === 'STALK') {
+        } else if (b.state === 'PHASE2_ROAR') {
+            b.vx = 0;
+            b.y += (FLOOR_BOSS_Y - b.y) * 0.18;
             b.facingRight = (dirToP > 0);
-            b.vx = dirToP * (b.phase === 2 ? 3.2 : 2.4);
-            b.x += b.vx;
-            if (b.x <= 1460) b.x = 1460;
-            if (b.x >= 2340) b.x = 2340;
-            if (b.stateTimer <= 0) {
-                let r = Math.random();
-                if (b.phase === 2) {
-                    if (r < 0.45) { b.state = 'TWIN_DASH_1'; b.stateTimer = 22; b.dashDir = dirToP; }
-                    else if (r < 0.75) { b.state = 'VOID_QUILLS'; b.stateTimer = 40; b.vy = -10; }
-                    else { 
-                        b.state = 'PERCH'; 
-                        b.stateTimer = 35; 
-                        b.targetPerchX = (b.x < 1820 ? 1540 : (b.x > 2020 ? 2240 : 1920)); 
-                        b.targetPerchY = (b.targetPerchX === 1920 ? 4616 : 4696);
-                    }
-                } else {
-                    if (r < 0.5) { b.state = 'WINDUP_DASH'; b.stateTimer = 22; b.dashDir = dirToP; }
-                    else if (r < 0.8) { 
-                        b.state = 'PERCH'; 
-                        b.stateTimer = 35; 
-                        b.targetPerchX = (b.x < 1820 ? 1540 : 2240); 
-                        b.targetPerchY = 4696;
-                    }
-                    else { b.state = 'VOID_QUILLS'; b.stateTimer = 35; b.vy = -9; }
+            // Gentle wind pushback during roar so player sees the power surge clearly
+            for (let pl of players) {
+                if (!pl || pl.hp <= 0) continue;
+                let dx = (pl.x + 15) - bCenterX;
+                if (Math.abs(dx) < 150) {
+                    pl.vx += (dx >= 0 ? 1.4 : -1.4);
                 }
             }
-        } else if (b.state === 'WINDUP_DASH') {
+            if (b.stateTimer <= 0) {
+                b.y = FLOOR_BOSS_Y;
+                b.state = 'TELEGRAPH_SLAM_LEAP';
+                b.stateTimer = 18;
+            }
+        } else if (b.state === 'STALK') {
+            b.y = FLOOR_BOSS_Y;
+            b.facingRight = (dirToP > 0);
+            b.vx = dirToP * (b.phase === 2 ? 3.5 : 2.65);
+            b.x += b.vx;
+            if (b.x <= 1458) b.x = 1458;
+            if (b.x >= 2330) b.x = 2330;
+
+            // React immediately if player crowds too close, or pick next telegraphed attack when stalk ends
+            let closeCrowd = (distX < 105 && b.stateTimer < 22);
+            if (b.stateTimer <= 0 || closeCrowd) {
+                let r = Math.random();
+                if (distX < 120 && r < 0.58) {
+                    b.state = 'TELEGRAPH_CLEAVE';
+                    b.stateTimer = (b.phase === 2 ? 20 : 25);
+                    b.vx = 0;
+                    if (typeof playSound === 'function') playSound('darkScythe');
+                } else if (r < 0.42) {
+                    b.state = 'TELEGRAPH_LUNGE';
+                    b.stateTimer = (b.phase === 2 ? 22 : 28);
+                    b.dashDir = dirToP;
+                    b.facingRight = (dirToP > 0);
+                    b.vx = 0;
+                    if (typeof playSound === 'function') playSound('darkScythe');
+                } else if (r < 0.74) {
+                    b.state = 'TELEGRAPH_SLAM_LEAP';
+                    b.stateTimer = 16;
+                    b.vx = 0;
+                } else {
+                    b.state = 'LEAP_VOLLEY';
+                    b.stateTimer = 38;
+                    let retreatDir = (bCenterX < 1650) ? 1 : ((bCenterX > 2190) ? -1 : -dirToP);
+                    b.vx = retreatDir * 6.8;
+                    b.vy = -10.8;
+                    b.facingRight = (dirToP > 0);
+                    if (typeof playSound === 'function') playSound('jump');
+                }
+            }
+        } else if (b.state === 'TELEGRAPH_LUNGE') {
+            // Coils backward slightly before lunging with glaive lowered
+            b.vx = -b.dashDir * 0.8;
+            b.x = Math.max(1458, Math.min(2330, b.x + b.vx));
+            if (b.stateTimer <= 0) {
+                b.state = 'LUNGE';
+                b.stateTimer = 21;
+                b.vx = b.dashDir * (b.phase === 2 ? 16.2 : 14.8);
+                if (typeof playSound === 'function') playSound('bladeSpin');
+            }
+        } else if (b.state === 'LUNGE') {
+            b.x += b.vx;
+            // Extended glaive tip hitbox ahead of boss during lunge
+            let glaiveBox = {
+                x: b.dashDir > 0 ? b.x + b.w * 0.4 : b.x - 44,
+                y: b.y + 18,
+                width: b.w * 0.6 + 44,
+                height: b.h - 26
+            };
+            for (let pl of players) {
+                if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, glaiveBox)) {
+                    damagePlayer(1, pl, false, false);
+                    pl.vx = b.dashDir * 7.5;
+                    pl.vy = -4.2;
+                }
+            }
+            if (b.stateTimer <= 0 || b.x <= 1458 || b.x >= 2330) {
+                b.x = Math.max(1458, Math.min(2330, b.x));
+                if (b.phase === 2 && !b.didSecondLunge) {
+                    b.didSecondLunge = true;
+                    b.dashDir = dirToP;
+                    b.facingRight = (b.dashDir > 0);
+                    b.state = 'TELEGRAPH_LUNGE';
+                    b.stateTimer = 15;
+                    b.vx = 0;
+                } else {
+                    b.didSecondLunge = false;
+                    b.state = 'RECOVER';
+                    b.stateTimer = (b.phase === 2 ? 22 : 28);
+                    b.vx = b.dashDir * 3.5;
+                }
+            }
+        } else if (b.state === 'TELEGRAPH_CLEAVE') {
+            b.vx = 0;
+            b.facingRight = (dirToP > 0);
+            if (b.stateTimer <= 0) {
+                b.state = 'CLEAVE';
+                b.stateTimer = 14;
+                b.vx = dirToP * 4.5;
+                if (typeof playSound === 'function') {
+                    playSound('slash');
+                    playSound('bladeSpin');
+                }
+            }
+        } else if (b.state === 'CLEAVE') {
+            b.x = Math.max(1458, Math.min(2330, b.x + b.vx));
+            b.vx *= 0.88;
+            // Wide sweeping crescent cleave around boss
+            let cleaveBox = { x: b.x - 42, y: b.y - 10, width: b.w + 84, height: b.h + 14 };
+            for (let pl of players) {
+                if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, cleaveBox)) {
+                    damagePlayer(1, pl, false, false);
+                    pl.vx = ((pl.x + 15 >= bCenterX) ? 1 : -1) * 8;
+                    pl.vy = -4.5;
+                }
+            }
+            if (b.stateTimer <= 0) {
+                b.state = 'RECOVER';
+                b.stateTimer = (b.phase === 2 ? 20 : 25);
+                b.vx = 0;
+            }
+        } else if (b.state === 'TELEGRAPH_SLAM_LEAP') {
             b.vx = 0;
             if (b.stateTimer <= 0) {
-                b.state = 'DASH';
+                b.state = 'SLAM_AIR_TRACK';
                 b.stateTimer = 24;
-                b.vx = b.dashDir * 14.5;
-                if (typeof playSound === 'function') playSound('bladeSpin');
+                b.vy = -14.2;
+                let aimX = Math.max(1520, Math.min(2290, pCenterX - b.w * 0.5));
+                b.vx = (aimX - b.x) / 24;
+                if (typeof playSound === 'function') playSound('jump');
             }
-        } else if (b.state === 'DASH') {
-            b.x += b.vx;
-            for (let pl of players) {
-                if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: b.x, y: b.y, width: b.w, height: b.h })) {
-                    damagePlayer(1, pl, false, false);
-                }
-            }
-            if (b.stateTimer <= 0 || b.x <= 1460 || b.x >= 2340) {
-                b.state = 'STALK';
-                b.stateTimer = 40;
-                b.vx = 0;
-            }
-        } else if (b.state === 'TWIN_DASH_1') {
-            b.vx = b.dashDir * 15;
-            b.x += b.vx;
-            for (let pl of players) {
-                if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: b.x, y: b.y, width: b.w, height: b.h })) {
-                    damagePlayer(1, pl, false, false);
-                }
-            }
-            if (b.stateTimer <= 0 || b.x <= 1460 || b.x >= 2340) {
-                b.state = 'TWIN_DASH_2';
-                b.dashDir = -b.dashDir;
-                b.facingRight = (b.dashDir > 0);
-                b.stateTimer = 22;
-                if (typeof playSound === 'function') playSound('bladeSpin');
-            }
-        } else if (b.state === 'TWIN_DASH_2') {
-            b.vx = b.dashDir * 15;
-            b.x += b.vx;
-            for (let pl of players) {
-                if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: b.x, y: b.y, width: b.w, height: b.h })) {
-                    damagePlayer(1, pl, false, false);
-                }
-            }
-            if (b.stateTimer <= 0 || b.x <= 1460 || b.x >= 2340) {
-                b.state = 'STALK';
-                b.stateTimer = 35;
-                b.vx = 0;
-            }
-        } else if (b.state === 'PERCH') {
-            let px = b.targetPerchX || 1540;
-            let py = b.targetPerchY || 4696;
-            b.x += (px - b.x) * 0.18;
-            b.y += (py - b.y) * 0.18;
+        } else if (b.state === 'SLAM_AIR_TRACK') {
+            b.x = Math.max(1458, Math.min(2330, b.x + b.vx));
+            b.y += b.vy;
+            b.vy += 0.58;
+            if (b.y < 4575) { b.y = 4575; b.vy = 0; }
             if (b.stateTimer <= 0) {
-                b.state = 'DIVE';
-                b.stateTimer = 30;
-                let tx = targetP ? targetP.x : b.x;
-                b.diveVx = (tx > b.x ? 7.5 : -7.5);
-                b.diveVy = 11;
+                // Suspend menacingly in mid-air pointing glaive straight down!
+                b.state = 'TELEGRAPH_DIVE';
+                b.stateTimer = (b.phase === 2 ? 16 : 21);
+                b.vx = 0;
+                b.vy = 0;
                 if (typeof playSound === 'function') playSound('screech');
             }
-        } else if (b.state === 'DIVE') {
-            b.x += b.diveVx;
-            b.y += b.diveVy;
-            if (b.x < 1460) b.x = 1460;
-            if (b.x > 2340) b.x = 2340;
-            for (let pl of players) {
-                if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: b.x, y: b.y, width: b.w, height: b.h })) {
-                    damagePlayer(1.5, pl, false, false);
-                }
+        } else if (b.state === 'TELEGRAPH_DIVE') {
+            b.vx = 0;
+            b.vy = 0;
+            if (b.stateTimer <= 0) {
+                b.state = 'DIVE_SLAM';
+                b.stateTimer = 40;
+                b.vy = 18.5;
             }
-            if (b.y >= 4826) {
-                b.y = 4826;
-                b.state = 'STALK';
-                b.stateTimer = 35;
-                if (typeof playSound === 'function') playSound('groundSlam');
-                if (typeof triggerShake === 'function') triggerShake(6, 12);
-            }
-        } else if (b.state === 'VOID_QUILLS') {
+        } else if (b.state === 'DIVE_SLAM') {
             b.y += b.vy;
-            b.vy += 0.4;
-            if (b.stateTimer === 20) {
+            if (b.y >= FLOOR_BOSS_Y) {
+                b.y = FLOOR_BOSS_Y;
+                b.vy = 0;
+                b.state = 'RECOVER';
+                b.stateTimer = (b.phase === 2 ? 24 : 30);
+                if (typeof playSound === 'function') playSound('groundSlam');
+                if (typeof triggerShake === 'function') triggerShake(9, 16);
+                // Spawn 2 ground shadow waves rushing left & right along the floor (jump over them!)
+                if (!b.waves) b.waves = [];
+                let wSpd = (b.phase === 2) ? 8.8 : 7.0;
+                b.waves.push({ x: bCenterX - 18, y: 4890, vx: -wSpd, w: 28, h: 30, life: 95 });
+                b.waves.push({ x: bCenterX + 18, y: 4890, vx: wSpd, w: 28, h: 30, life: 95 });
+            }
+        } else if (b.state === 'LEAP_VOLLEY') {
+            b.x = Math.max(1458, Math.min(2330, b.x + b.vx));
+            b.y += b.vy;
+            b.vy += 0.52;
+            b.facingRight = (dirToP > 0);
+            if (b.stateTimer === 21) {
                 if (!b.quills) b.quills = [];
-                for (let k = -2; k <= 2; k++) {
-                    b.quills.push({ x: b.x + b.w / 2, y: b.y + b.h, vx: k * 2.5, vy: 6.5, life: 55 });
+                let ox = b.x + b.w * 0.5;
+                let oy = b.y + 34;
+                let baseAng = Math.atan2(((targetP ? targetP.y + 22 : 4860) - oy), (pCenterX - ox));
+                let spreadCount = (b.phase === 2) ? 5 : 3;
+                let half = (spreadCount - 1) * 0.5;
+                for (let k = 0; k < spreadCount; k++) {
+                    let ang = baseAng + (k - half) * 0.21;
+                    let spd = (b.phase === 2) ? 8.2 : 7.0;
+                    b.quills.push({ x: ox, y: oy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 85 });
                 }
                 if (typeof playSound === 'function') playSound('shuriken');
             }
-            if (b.y >= 4826) {
-                b.y = 4826;
+            if (b.y >= FLOOR_BOSS_Y && b.vy >= 0) {
+                b.y = FLOOR_BOSS_Y;
+                b.vy = 0;
+                b.vx = 0;
                 b.state = 'STALK';
-                b.stateTimer = 40;
+                b.stateTimer = 28;
+            }
+        } else if (b.state === 'RECOVER') {
+            b.x = Math.max(1458, Math.min(2330, b.x + (b.vx || 0)));
+            b.vx = (b.vx || 0) * 0.78;
+            b.y = FLOOR_BOSS_Y;
+            if (b.stateTimer <= 0) {
+                b.vx = 0;
+                b.state = 'STALK';
+                b.stateTimer = (b.phase === 2 ? 26 : 36);
             }
         }
 
-        // Update Boss Quills
+        // --- CONTACT ("ENTRY") DAMAGE WHEN TOUCHING BOSS BODY ---
+        if (b.state !== 'INTRO_DROP' && b.state !== 'INTRO_ROAR' && b.state !== 'PHASE2_ROAR') {
+            let bodyHitbox = { x: b.x + 8, y: b.y + 8, width: b.w - 16, height: b.h - 10 };
+            for (let pl of players) {
+                if (pl && pl.hp > 0 && pl.invuln <= 0 && !pl.isDowned && rectIntersect(pl, bodyHitbox)) {
+                    damagePlayer(1, pl, false, false);
+                    let pushDir = ((pl.x + (pl.width || 30) * 0.5) < (b.x + b.w * 0.5)) ? -1 : 1;
+                    pl.vx = pushDir * 7.2;
+                    pl.vy = -4.5;
+                }
+            }
+        }
+
+        // Update Shadow Daggers (Quills)
         if (b.quills) {
             for (let qIdx = b.quills.length - 1; qIdx >= 0; qIdx--) {
                 let q = b.quills[qIdx];
                 q.x += q.vx;
                 q.y += q.vy;
                 q.life--;
+                if (q.y >= 4890 || q.x <= 1445 || q.x >= 2395) {
+                    q.life = 0;
+                }
                 for (let pl of players) {
-                    if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: q.x - 4, y: q.y - 4, width: 8, height: 8 })) {
+                    if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: q.x - 6, y: q.y - 6, width: 12, height: 12 })) {
                         damagePlayer(1, pl, false, false);
                         q.life = 0;
                         break;
@@ -7832,19 +7923,37 @@ function updateStoryMire() {
             }
         }
 
+        // Update Ground Shadow Shockwaves
+        if (b.waves) {
+            for (let wIdx = b.waves.length - 1; wIdx >= 0; wIdx--) {
+                let wv = b.waves[wIdx];
+                wv.x += wv.vx;
+                wv.life--;
+                if (wv.x <= 1445 || wv.x >= 2390) wv.life = 0;
+                let wBox = { x: wv.x - wv.w * 0.5, y: wv.y - wv.h, width: wv.w, height: wv.h };
+                for (let pl of players) {
+                    if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, wBox)) {
+                        damagePlayer(1, pl, false, false);
+                        pl.vy = -5.2;
+                        break;
+                    }
+                }
+                if (wv.life <= 0) b.waves.splice(wIdx, 1);
+            }
+        }
+
         // Damage Boss from Players (Real Sword Hitbox + Pogo Bounce + Demon-Slayer Damage!)
         let bBox = { x: b.x, y: b.y, width: b.w, height: b.h };
         for (let pl of players) {
             if (!pl || pl.hp <= 0 || pl.isDowned) continue;
-            if (pl.attackTimer > 0 && (!b.hitTimer || b.hitTimer <= 0)) {
+            if (pl.attackTimer > 0 && (!b.hitTimer || b.hitTimer <= 0) && b.invuln <= 0) {
                 let hw = pl.width || 30, hh = pl.height || 45;
                 let reach = pl.atkRange || 72;
                 let isDown = (pl.attackType === 'DOWN' || pl.attackType === 'DIVE' || pl.attackType === 'SUPER_POGO');
                 let atkBox = isDown
-                    ? { x: pl.x - 16, y: pl.y + hh * 0.4, width: hw + 32, height: hh + 44 }
+                    ? { x: pl.x - 18, y: pl.y + hh * 0.35, width: hw + 36, height: hh + 48 }
                     : { x: pl.facingRight ? pl.x + hw * 0.35 : pl.x - reach, y: pl.y - 10, width: reach + hw * 0.65, height: hh + 20 };
                 if (rectIntersect(atkBox, bBox)) {
-                    // Demon-Slayer Story Damage formula!
                     let isBlue = !!storyState.bluePowerUnlocked;
                     let dmg = 1.0;
                     if (pl.type === 'EARTH') {
@@ -7856,7 +7965,7 @@ function updateStoryMire() {
                         dmg = (isBlue ? 1.25 : 0.8) + (storyState.waterRainBuffActive ? 0.35 : 0);
                     }
                     b.hp -= dmg * (pl.dmgMulti || 1.0);
-                    b.hitTimer = 14;
+                    b.hitTimer = 13;
                     grantStoryTeamHealHit();
                     if (isDown && typeof triggerPlayerPogoBounce === 'function') {
                         triggerPlayerPogoBounce(pl, b.y, true);
@@ -7864,59 +7973,106 @@ function updateStoryMire() {
                     if (typeof playSound === 'function') playSound('hitBoss');
                     if (typeof triggerShake === 'function') triggerShake(4, 7);
                     if (typeof voidExplosions !== 'undefined') {
-                        voidExplosions.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, timer: 16, isWhite: true, r: 35 });
+                        voidExplosions.push({ x: b.x + b.w * 0.5, y: b.y + b.h * 0.45, timer: 14, isWhite: true, r: 34 });
                     }
                 }
             }
         }
 
-        // Boss Defeat Check
+        // Boss Defeat Check — Scroll drops strictly from X: 1918, Y: 4720!
         if (b.hp <= 0) {
             storyState.mireBoss = null;
             storyState.mireBossDefeated = true;
-            storyState.mirePurified = true; // All water turns azure!
+            storyState.mirePurified = true;
             storyState.mireScrollHealDropped = true;
-            storyState.mireScrollHealX = 1920;
-            storyState.mireScrollHealY = 4550;
+            storyState.mireScrollHealX = 1918;
+            storyState.mireScrollHealY = 4720;
+            storyState.mireScrollSettled = false;
             storyState.healRitualStage = 'PROMPT_ATTACK';
+            storyState.healRitualHeroId = null;
+            storyState.healStabGlow = 0;
+            storyState.healBonding = false;
+            storyState.healPromptTimer = 0;
+            if (typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+                let sealPlat = platforms.find(p => p && p.isMireBossSeal);
+                if (sealPlat) sealPlat.solid = false;
+            }
+            if (typeof spawnImpactParticles === 'function') {
+                spawnImpactParticles(1920, 4544, { count: 22, color: '#7dd3fc', coreColor: '#ffffff', speed: 4.5, dirY: 1.4, kind: 'spark' });
+            }
             if (typeof stopMireBossMusic === 'function') stopMireBossMusic();
             if (typeof playSound === 'function') {
                 playSound('screech');
                 playSound('lightChime');
                 playSound('parry');
             }
-            if (typeof triggerShake === 'function') triggerShake(10, 20);
-            flashAlpha = 0.8;
-            if (typeof showStoryBanner === 'function') showStoryBanner("✨ ТЕНЕВОЙ ЛОВЧИЙ ПОВЕРЖЕН! Свиток Исцеления спускается сверху!");
+            if (typeof triggerShake === 'function') triggerShake(10, 22);
+            flashAlpha = 0.85;
             autoSaveStoryProgress();
         }
     }
 
-    // 15. Heal Scroll Descent & Ritual Interaction (Monolith Room 5 center platform at 1920, 4680)
-    // Auto-restore Heal Scroll if player defeated Mire Boss, reloaded, and hasn't unlocked Heal yet (fixes softlock!)
+    // 15. Heal Scroll Descent from exact (X: 1918, Y: 4720) & Interactive Weapon-Stab Bonding Ritual
     if (storyState.currentRoom === 5 && storyState.mireBossDefeated && !storyState.healUnlocked && !storyState.mireScrollHealDropped) {
         storyState.mireScrollHealDropped = true;
-        storyState.mireScrollHealX = 1920;
-        storyState.mireScrollHealY = 4645;
+        storyState.mireScrollHealX = 1918;
+        storyState.mireScrollHealY = 4720;
+        storyState.mireScrollSettled = false;
         storyState.healRitualStage = 'PROMPT_ATTACK';
+        storyState.healRitualHeroId = null;
+        storyState.healStabGlow = 0;
+        storyState.healBonding = false;
+        storyState.healPromptTimer = 0;
     }
     if (storyState.currentRoom === 5 && storyState.mireScrollHealDropped && !storyState.healUnlocked) {
-        if (storyState.mireScrollHealY < 4645) {
-            storyState.mireScrollHealY += 1.6;
+        storyState.mireScrollHealX = 1918;
+        const SCROLL_TARGET_Y = 4856; // Hovers low enough for any hero's blade to plunge straight into it from floor 4890
+        if (!storyState.mireScrollSettled) {
+            if (storyState.mireScrollHealY < SCROLL_TARGET_Y) {
+                storyState.mireScrollHealY = Math.min(SCROLL_TARGET_Y, storyState.mireScrollHealY + 1.45);
+            } else {
+                storyState.mireScrollSettled = true;
+            }
         } else {
-            storyState.mireScrollHealY = 4645 + Math.sin(Date.now() / 250) * 5;
+            let bobAmp = (storyState.healRitualStage === 'PROMPT_HEAL') ? 1.2 : 4.0;
+            storyState.mireScrollHealY = SCROLL_TARGET_Y + Math.sin(Date.now() / 320) * bobAmp;
+            storyState.healPromptTimer = (storyState.healPromptTimer || 0) + 1;
         }
 
-        let scrollBox = { x: 1880, y: storyState.mireScrollHealY - 15, width: 80, height: 60 };
+        let scrollBox = { x: 1918 - 54, y: storyState.mireScrollHealY - 40, width: 108, height: 80 };
 
         if (storyState.healRitualStage === 'PROMPT_ATTACK') {
             for (let pl of players) {
-                if (pl && pl.attackTimer > 0 && rectIntersect(pl, scrollBox)) {
+                if (!pl || pl.hp <= 0 || pl.isDowned) continue;
+                let atkPressed = (pl.attackTimer > 0) ||
+                    (pl.keys && typeof checkKeyInput === 'function' && checkKeyInput(pl.keys, 'attack'));
+                if (atkPressed && rectIntersect(pl, scrollBox)) {
+                    let plCenterX = pl.x + (pl.width || 30) * 0.5;
+                    let side = (plCenterX <= 1918) ? -1 : 1;
                     storyState.healMaster = pl.type;
+                    storyState.healRitualHeroId = pl.id;
+                    storyState.healRitualSide = side;
                     storyState.healRitualStage = 'PROMPT_HEAL';
                     storyState.healHoldTimer = 0;
+                    storyState.healBonding = false;
+                    storyState.healStabGlow = 0.08;
+                    storyState.healPromptTimer = 0; // Reset so 'связаться' fades in smoothly after stab!
+
+                    // Lock stabbing hero beside the scroll holding the embedded sword hilt
+                    pl.x = (side === -1) ? (1918 - 16 - (pl.width || 30)) : (1918 + 16);
+                    pl.y = 4890 - (pl.height || 45);
+                    pl.facingRight = (side === -1);
+                    pl.vx = 0;
+                    pl.vy = 0;
+                    pl.attackTimer = 0;
+                    pl.holdingScrollWeapon = true;
+
+                    if (typeof spawnImpactParticles === 'function') {
+                        spawnImpactParticles(1918, storyState.mireScrollHealY, { count: 16, color: '#7dd3fc', coreColor: '#ffffff', speed: 3.8, dirY: -1.5, kind: 'spark' });
+                    }
                     if (typeof playSound === 'function') {
                         playSound('slash');
+                        playSound('parry');
                         playSound('lightChime');
                     }
                     if (typeof triggerShake === 'function') triggerShake(5, 10);
@@ -7924,14 +8080,52 @@ function updateStoryMire() {
                 }
             }
         } else if (storyState.healRitualStage === 'PROMPT_HEAL') {
+            if (!storyState.mireScrollSettled) {
+                storyState.healPromptTimer = (storyState.healPromptTimer || 0) + 1;
+            }
+            // Build intense scroll glow once weapon is embedded
+            storyState.healStabGlow = Math.min(1.0, (storyState.healStabGlow || 0) + 0.035);
+
+            // Keep stabbing hero cleanly anchored beside scroll holding the sword hilt
+            let stabHero = players.find(pl => pl && pl.id === storyState.healRitualHeroId) || players[0];
+            if (stabHero) {
+                let side = storyState.healRitualSide || -1;
+                let targetX = (side === -1) ? (1918 - 16 - (stabHero.width || 30)) : (1918 + 16);
+                let targetY = 4890 - (stabHero.height || 45);
+                stabHero.x += (targetX - stabHero.x) * 0.25;
+                stabHero.y = targetY;
+                stabHero.facingRight = (side === -1);
+                stabHero.vx = 0;
+                stabHero.vy = 0;
+                stabHero.holdingScrollWeapon = true;
+            }
+
             let pLeader = players[0];
-            let healKey = (pLeader && pLeader.keys && checkKeyInput(pLeader.keys, 'heal')) ||
-                          keys['KeyA'] || keys['KeyQ'] || (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.heal);
-            if (healKey) {
-                storyState.healHoldTimer = (storyState.healHoldTimer || 0) + 1;
-                if (storyState.healHoldTimer >= 50) {
+            let gpHeal = false;
+            if (typeof getGamepadInput === 'function') {
+                let g0 = getGamepadInput(0);
+                let g1 = getGamepadInput(1);
+                if ((g0 && g0.heal) || (g1 && g1.heal)) gpHeal = true;
+            }
+            let healKey = (stabHero && stabHero.keys && checkKeyInput(stabHero.keys, 'heal')) ||
+                          (pLeader && pLeader.keys && checkKeyInput(pLeader.keys, 'heal')) ||
+                          keys['KeyA'] || keys['KeyQ'] || keys['a'] || keys['A'] || keys['q'] || keys['Q'] ||
+                          keys['ф'] || keys['Ф'] || keys['й'] || keys['Й'] ||
+                          gpHeal || (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.heal);
+
+            // Single press OR hold of the Heal key ('A связаться') initiates & completes the bond cleanly!
+            if (healKey && !storyState.healBonding) {
+                storyState.healBonding = true;
+                if (typeof playSound === 'function') playSound('absorb');
+            }
+            if (storyState.healBonding) {
+                storyState.healHoldTimer = (storyState.healHoldTimer || 0) + (healKey ? 1.35 : 1.0);
+                if (storyState.healHoldTimer >= 30) {
                     flashAlpha = 1.0;
                     storyState.healUnlocked = true;
+                    storyState.healBonding = false;
+                    storyState.healRitualHeroId = null;
+                    for (let pl of players) { if (pl) pl.holdingScrollWeapon = false; }
                     sharedHeals = 3;
                     maxSharedHeals = 3;
                     sharedHitCount = 0;
@@ -7940,20 +8134,18 @@ function updateStoryMire() {
                         id: 'scroll_heal',
                         name: 'Свиток Исцеления',
                         icon: '⚜️',
-                        desc: 'Древний свиток из Болотного Замка. Позволяет исцеляться клавишей [A] / [Q]!'
+                        desc: 'Древний свиток из Болотного Замка. Позволяет исцеляться в любой момент.'
                     });
+                    if (typeof spawnImpactParticles === 'function') {
+                        spawnImpactParticles(1918, storyState.mireScrollHealY, { count: 28, color: '#e0f2fe', coreColor: '#ffffff', speed: 5.2, dirY: -2.0, kind: 'spark' });
+                    }
                     if (typeof playSound === 'function') {
                         playSound('lightChime');
                         playSound('absorb');
                     }
-                    if (typeof showStoryBanner === 'function') {
-                        showStoryBanner("⚜️ СВИТОК ИСЦЕЛЕНИЯ ПОЛУЧЕН! Выход наверх открыт ▲");
-                    }
                     if (typeof triggerShake === 'function') triggerShake(8, 16);
                     autoSaveStoryProgress();
                 }
-            } else {
-                storyState.healHoldTimer = Math.max(0, (storyState.healHoldTimer || 0) - 1);
             }
         }
     }
@@ -8057,15 +8249,6 @@ function drawStoryMireWorld() {
                 ctx.fill();
             }
 
-            // Ominous prompt in center (Monolith Room 5: center X = 1920, floor Y = 4890)
-            let pLead = players[0];
-            if (pLead && pLead.x < 1800) {
-                let pBob = Math.sin(now / 220) * 3;
-                ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-                ctx.font = "bold 11px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText("Встаньте в центр арены...", 1920, 4862 + pBob);
-            }
             ctx.restore();
         }
 
@@ -8168,6 +8351,7 @@ function drawStoryMireWorld() {
         if (storyState.currentRoom === 5 && !plat.isRoom5) continue;
         if (plat.x + plat.w < camX - 100 || plat.x > camX + GAME_WIDTH + 100) continue;
         if (plat.isMireHoleBlock && storyState.mireLockUnlocked) continue; // Open hole!
+        if (plat.isMireBossSeal) continue; // Drawn as bespoke Silksong iron/shadow seal barrier
         if (typeof window.drawProPlatform === 'function' && window.drawProPlatform(ctx, plat)) continue;
 
         let pw = plat.w;
@@ -8491,11 +8675,6 @@ function drawStoryMireWorld() {
             ctx.beginPath();
             ctx.arc(3440, ly, 5, 0, Math.PI * 2);
             ctx.fill();
-
-            ctx.fillStyle = "#e0f2fe";
-            ctx.font = "bold 11px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("⚪ +1 Макс. ОЗ", 3440, ly - 18);
             ctx.restore();
         }
     }
@@ -8546,7 +8725,7 @@ function drawStoryMireWorld() {
             ctx.restore();
         }
 
-        // Stranger NPC under Canopy (Monolith Room 3: X = 3020, Y = 3590) — ALWAYS visible!
+        // Stranger NPC under Canopy (Monolith Room 3: X = 3020, Y = 3590) — clean, zero floating boxes!
         {
             ctx.save();
             let lanternGlow = ctx.createRadialGradient(3040, 3495, 8, 3040, 3530, 150);
@@ -8607,38 +8786,19 @@ function drawStoryMireWorld() {
             ctx.arc(sx + 3, sy - 42 + breathe, 2.2, 0, Math.PI * 2);
             ctx.fill();
             ctx.shadowBlur = 0;
-
-            if (!storyState.spokeToStranger) {
-                let qBob = Math.sin(now / 200) * 4;
-                ctx.fillStyle = "#facc15";
-                ctx.shadowColor = "#facc15"; ctx.shadowBlur = 12;
-                ctx.font = "900 18px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText("❗", sx, sy - 64 + qBob);
-                ctx.shadowBlur = 0;
-            }
             ctx.restore();
 
             let pLeader = players[0];
-            if (pLeader && Math.abs(pLeader.x - sx) < 130 && Math.abs(pLeader.y - sy) < 110 && !storyDialogue.active) {
-                let bob = Math.sin(now / 200) * 3;
-                ctx.save();
-                ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
-                ctx.strokeStyle = "#38bdf8";
-                ctx.lineWidth = 1.5;
-                ctx.shadowColor = "#38bdf8";
-                ctx.shadowBlur = 8;
-                ctx.beginPath();
-                ctx.roundRect(sx - 72, sy - 92 + bob, 144, 24, 8);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = "#ffffff";
-                ctx.font = "bold 11px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText("[E / X / ↑] Незнакомец", sx, sy - 76 + bob);
-                ctx.restore();
+            if (pLeader && Math.abs(pLeader.x - sx) < 115 && Math.abs(pLeader.y - sy) < 95 && !storyDialogue.active) {
+                storyState._strangerNearTick = (storyState._strangerNearTick || 0) + 1;
+                window._PENDING_SILKSONG_PROMPT = {
+                    actionId: 'up',
+                    word: 'говорить',
+                    elapsed: storyState._strangerNearTick,
+                    delay: 35
+                };
+            } else {
+                storyState._strangerNearTick = 0;
             }
         }
 
@@ -8686,7 +8846,6 @@ function drawStoryMireWorld() {
         let lockY = 4510;
 
         if (!storyState.mireLockUnlocked) {
-            // Iron Trapdoor Covering the Chasm (1850..2000, Y = 4510)
             ctx.fillStyle = "#1e293b";
             ctx.fillRect(1850, 4510, 150, 35);
             ctx.strokeStyle = "#475569";
@@ -8704,7 +8863,6 @@ function drawStoryMireWorld() {
                 ctx.fill();
             }
 
-            // Heavy Ancient Padlock in Center
             ctx.save();
             ctx.shadowColor = "#facc15";
             ctx.shadowBlur = 8;
@@ -8732,27 +8890,17 @@ function drawStoryMireWorld() {
             let pLeader = players[0];
             let isNearLock = pLeader && Math.abs(pLeader.x - lockX) < 95 && Math.abs(pLeader.y - lockY) < 75;
             if (isNearLock && (!storyState.mireLockInspectState || storyState.mireLockInspectState === 'NONE')) {
-                let promptBob = Math.sin(now / 220) * 3;
-                ctx.save();
-                ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-                ctx.strokeStyle = "#38bdf8";
-                ctx.lineWidth = 1.5;
-                ctx.shadowColor = "#38bdf8";
-                ctx.shadowBlur = 10;
-                ctx.beginPath();
-                ctx.roundRect(lockX - 52, lockY - 46 + promptBob, 104, 24, 8);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = "#ffffff";
-                ctx.font = "bold 11px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText("[▼] Осмотреть", lockX, lockY - 30 + promptBob);
-                ctx.restore();
+                storyState._lockNearTick = (storyState._lockNearTick || 0) + 1;
+                window._PENDING_SILKSONG_PROMPT = {
+                    actionId: 'down',
+                    word: 'осмотреть',
+                    elapsed: storyState._lockNearTick,
+                    delay: 35
+                };
+            } else {
+                storyState._lockNearTick = 0;
             }
         } else {
-            // Open Chasm Hole in the Floor (1850..2000, Y = 4510)
             let holeGrad = ctx.createLinearGradient(lockX, 4510, lockX, 4560);
             holeGrad.addColorStop(0, "#020617");
             holeGrad.addColorStop(1, "#000000");
@@ -8787,23 +8935,6 @@ function drawStoryMireWorld() {
                 ctx.arc(mx, my, 2.5, 0, Math.PI * 2);
                 ctx.fill();
             }
-
-            let pLeader = players[0];
-            if (pLeader && Math.abs(pLeader.x - lockX) < 130 && pLeader.y < 4540) {
-                let arrowBob = Math.sin(now / 200) * 4;
-                ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-                ctx.strokeStyle = "#00e5ff";
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.roundRect(lockX - 60, lockY - 44 + arrowBob, 120, 24, 8);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = "#38bdf8";
-                ctx.font = "bold 11px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText("▼ Прыжок к Боссу", lockX, lockY - 28 + arrowBob);
-            }
             ctx.restore();
         }
     }
@@ -8812,13 +8943,11 @@ function drawStoryMireWorld() {
     // 6C. ROOM 5 BOSS ARENA ARCHITECTURE (MONOLITH: X: 1420..2420, Y: 4530..4930)
     // =========================================================================
     if (storyState.currentRoom === 5) {
-        // --- 1. Diagonal Support Struts beneath Ledges ---
         ctx.save();
         ctx.fillStyle = "#0c1829";
         ctx.strokeStyle = "#1e293b";
         ctx.lineWidth = 2.5;
 
-        // Left Ledge Strut: (1640, 4780) down-left to wall (1450, 4880)
         ctx.beginPath();
         ctx.moveTo(1640, 4780);
         ctx.lineTo(1610, 4780);
@@ -8829,7 +8958,6 @@ function drawStoryMireWorld() {
         ctx.fill();
         ctx.stroke();
 
-        // Right Ledge Strut: (2200, 4780) down-right to wall (2390, 4880)
         ctx.beginPath();
         ctx.moveTo(2200, 4780);
         ctx.lineTo(2230, 4780);
@@ -8840,13 +8968,11 @@ function drawStoryMireWorld() {
         ctx.fill();
         ctx.stroke();
 
-        // Carved stone corbel brackets under the ledges
         ctx.fillStyle = "#1e293b";
         ctx.fillRect(1450, 4780, 24, 18);
         ctx.fillRect(2366, 4780, 24, 18);
         ctx.restore();
 
-        // --- 2. Wall Sconces with Spectral Cold Blue Flames ---
         let torches = [
             { x: 1462, y: 4630 },
             { x: 1462, y: 4790 },
@@ -8880,10 +9006,10 @@ function drawStoryMireWorld() {
         }
         ctx.restore();
 
-        // --- 3. Ceiling Gap Opening (Monolith X: 1840..2000, Y = 4530..4890) ---
+        // Ceiling Gap Light Shaft & rising light motes when boss is defeated (zero ugly button/label!)
         ctx.save();
         let shaftGrad = ctx.createLinearGradient(1920, 4530, 1920, 4890);
-        shaftGrad.addColorStop(0, "rgba(56, 189, 248, 0.14)");
+        shaftGrad.addColorStop(0, storyState.mireBossDefeated ? "rgba(56, 189, 248, 0.24)" : "rgba(56, 189, 248, 0.12)");
         shaftGrad.addColorStop(0.6, "rgba(56, 189, 248, 0.05)");
         shaftGrad.addColorStop(1, "rgba(56, 189, 248, 0.0)");
         ctx.fillStyle = shaftGrad;
@@ -8894,33 +9020,45 @@ function drawStoryMireWorld() {
         ctx.lineTo(1760, 4890);
         ctx.closePath();
         ctx.fill();
-        ctx.restore();
 
-        // --- 4. Ascending Exit Portal at Ceiling Opening when Boss Defeated (Monolith: 1840..2000, Y = 4540) ---
-        if (storyState.mireBossDefeated) {
-            ctx.save();
-            let px = 1840;
-            let py = 4540;
-            let pw = 160;
-            let ph = 24;
-
-            ctx.fillStyle = "rgba(0, 229, 255, 0.25)";
-            ctx.strokeStyle = "#38bdf8";
-            ctx.lineWidth = 2.5;
-            ctx.shadowColor = "#00e5ff";
-            ctx.shadowBlur = 18;
+        if (!storyState.mireBossDefeated && (storyState.mireBoss || storyState.mireBossTriggered)) {
+            // Sealed iron & void barrier blocking exit during boss fight
+            let sealPulse = 0.55 + 0.35 * Math.sin(now * 0.008);
+            ctx.fillStyle = "rgba(15, 10, 28, 0.92)";
+            ctx.fillRect(1840, 4530, 160, 24);
+            ctx.strokeStyle = `rgba(168, 85, 247, ${sealPulse})`;
+            ctx.shadowColor = "#a855f7";
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
-            ctx.roundRect(px, py, pw, ph, 10);
-            ctx.fill();
+            ctx.moveTo(1840, 4554);
+            ctx.lineTo(2000, 4554);
             ctx.stroke();
 
+            // Wrought-iron vertical spikes & bars sealing the shaft
             ctx.shadowBlur = 0;
-            ctx.fillStyle = "#e0f2fe";
-            ctx.font = "bold 11px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("▲ Выход в Топь", px + pw / 2, py + ph + 16);
-            ctx.restore();
+            for (let bx = 1852; bx <= 1988; bx += 22) {
+                ctx.fillStyle = "#1e1b2e";
+                ctx.fillRect(bx - 3, 4530, 6, 26);
+                ctx.fillStyle = "#64748b";
+                ctx.beginPath();
+                ctx.moveTo(bx - 4, 4554);
+                ctx.lineTo(bx, 4565);
+                ctx.lineTo(bx + 4, 4554);
+                ctx.closePath();
+                ctx.fill();
+            }
+        } else if (storyState.mireBossDefeated) {
+            ctx.fillStyle = "rgba(186, 230, 253, 0.65)";
+            for (let ui = 0; ui < 8; ui++) {
+                let ux = 1852 + ((ui * 19 + Math.sin(now * 0.002 + ui) * 8) % 136);
+                let uy = 4630 - ((now * 0.05 + ui * 18) % 95);
+                ctx.beginPath();
+                ctx.arc(ux, uy, 2.1, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
+        ctx.restore();
     }
 
     // =========================================================================
@@ -9006,14 +9144,6 @@ function drawStoryMireWorld() {
                 ctx.fill();
                 ctx.restore();
 
-                // Overhead health bar
-                if (en.hp < en.maxHp) {
-                    ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
-                    ctx.fillRect(cx + 2, cy - 12, cw - 4, 4);
-                    ctx.fillStyle = "#22c55e";
-                    ctx.fillRect(cx + 2, cy - 12, (cw - 4) * (en.hp / en.maxHp), 4);
-                }
-
             } else if (en.type === 'DEMON') {
                 // --- БОЛОТНЫЙ ДЕМОН (FLYING SWAMP DEMON) ---
                 let dw = en.w || 34;
@@ -9022,13 +9152,11 @@ function drawStoryMireWorld() {
                 let dy = en.y;
 
                 ctx.save();
-                // 1. Membranous flapping wings (Indigo/Magenta glow)
                 let wingAngle = Math.sin(now * 0.025 + dx * 0.1) * 0.7;
                 ctx.fillStyle = "rgba(147, 51, 234, 0.45)";
                 ctx.strokeStyle = "#c084fc";
                 ctx.lineWidth = 1.5;
 
-                // Left wing
                 ctx.beginPath();
                 ctx.moveTo(dx + 10, dy + 10);
                 ctx.quadraticCurveTo(dx - 18, dy - 8 + wingAngle * 18, dx - 8, dy + 20 + wingAngle * 10);
@@ -9036,7 +9164,6 @@ function drawStoryMireWorld() {
                 ctx.fill();
                 ctx.stroke();
 
-                // Right wing
                 ctx.beginPath();
                 ctx.moveTo(dx + dw - 10, dy + 10);
                 ctx.quadraticCurveTo(dx + dw + 18, dy - 8 - wingAngle * 18, dx + dw + 8, dy + 20 - wingAngle * 10);
@@ -9044,7 +9171,6 @@ function drawStoryMireWorld() {
                 ctx.fill();
                 ctx.stroke();
 
-                // 2. Demon Body (Deep violet/obsidian)
                 ctx.fillStyle = (en.hitTimer > 0) ? "#ffffff" : "#1e1b4b";
                 ctx.strokeStyle = (en.hitTimer > 0) ? "#ec4899" : "#6b21a8";
                 ctx.lineWidth = 1.8;
@@ -9053,22 +9179,18 @@ function drawStoryMireWorld() {
                 ctx.fill();
                 ctx.stroke();
 
-                // 3. Horns
                 ctx.fillStyle = (en.hitTimer > 0) ? "#ffffff" : "#0f172a";
                 ctx.strokeStyle = "#c084fc";
                 ctx.lineWidth = 1.2;
-                // Left horn
                 ctx.beginPath();
                 ctx.moveTo(dx + 8, dy + 6);
                 ctx.quadraticCurveTo(dx + 4, dy - 8, dx + 2, dy - 12);
                 ctx.stroke();
-                // Right horn
                 ctx.beginPath();
                 ctx.moveTo(dx + dw - 8, dy + 6);
                 ctx.quadraticCurveTo(dx + dw - 4, dy - 8, dx + dw - 2, dy - 12);
                 ctx.stroke();
 
-                // 4. Piercing glowing eyes (Crimson / Yellow)
                 ctx.shadowColor = "#f43f5e";
                 ctx.shadowBlur = 10;
                 ctx.fillStyle = "#fde047";
@@ -9079,7 +9201,6 @@ function drawStoryMireWorld() {
                 ctx.fill();
                 ctx.restore();
 
-                // 5. Acid projectiles spit by demons
                 if (en.spitProjectiles && en.spitProjectiles.length > 0) {
                     ctx.save();
                     ctx.shadowColor = "#22c55e";
@@ -9096,232 +9217,443 @@ function drawStoryMireWorld() {
                     }
                     ctx.restore();
                 }
-
-                // Overhead health bar
-                if (en.hp < en.maxHp) {
-                    ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
-                    ctx.fillRect(dx + 2, dy - 12, dw - 4, 4);
-                    ctx.fillStyle = "#a855f7";
-                    ctx.fillRect(dx + 2, dy - 12, (dw - 4) * (en.hp / en.maxHp), 4);
-                }
             }
         }
     }
 
     // =========================================================================
-    // 8. CASTLE BOSS: «ТЕНЕВОЙ ЛОВЧИЙ» (SHADOW HUNTER - 40 HP)
+    // 8. CASTLE BOSS: «ТЕНЕВОЙ ЛОВЧИЙ» — BESPOKE SILKSONG / HOLLOW KNIGHT MODEL
     // =========================================================================
     if (storyState.mireBoss) {
         let b = storyState.mireBoss;
         let bx = b.x;
         let by = b.y;
-        let bw = b.w || 48;
-        let bh = b.h || 64;
-
-        ctx.save();
+        let bw = b.w || 52;
+        let bh = b.h || 78;
+        let cx = bx + bw * 0.5;
+        let cy = by + bh * 0.5;
         let isPhase2 = (b.phase === 2);
+        let flash = (b.hitTimer > 0);
+        let dir = b.facingRight ? 1 : -1;
+        let accent = isPhase2 ? "#fb7185" : "#38bdf8";
+        let deepGlow = isPhase2 ? "#e11d48" : "#0284c7";
 
-        // 1. Shadow mist aura & velocity wind trails
-        ctx.shadowColor = isPhase2 ? "#d946ef" : "#00e5ff";
-        ctx.shadowBlur = isPhase2 ? 28 : 16;
+        // --- A) CLEAR VISUAL ATTACK TELEGRAPHS IN WORLD SPACE ---
+        ctx.save();
+        if (b.state === 'TELEGRAPH_LUNGE') {
+            let tAlpha = 0.25 + 0.35 * Math.sin(now * 0.03);
+            let lg = ctx.createLinearGradient(cx, by + bh - 12, cx + (b.dashDir || dir) * 320, by + bh - 12);
+            lg.addColorStop(0, isPhase2 ? `rgba(251, 113, 133, ${tAlpha})` : `rgba(56, 189, 248, ${tAlpha})`);
+            lg.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.strokeStyle = lg;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(cx, by + bh - 18);
+            ctx.lineTo(cx + (b.dashDir || dir) * 320, by + bh - 18);
+            ctx.stroke();
+        } else if (b.state === 'TELEGRAPH_CLEAVE') {
+            let prog = Math.max(0, Math.min(1, 1 - (b.stateTimer || 0) / 24));
+            let ringR = 98 - prog * 34;
+            ctx.strokeStyle = isPhase2 ? `rgba(251, 113, 133, ${0.25 + prog * 0.55})` : `rgba(56, 189, 248, ${0.25 + prog * 0.55})`;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (b.state === 'TELEGRAPH_DIVE') {
+            let dg = ctx.createLinearGradient(cx, by + bh, cx, 4890);
+            dg.addColorStop(0, isPhase2 ? "rgba(251, 113, 133, 0.55)" : "rgba(56, 189, 248, 0.55)");
+            dg.addColorStop(1, "rgba(0, 0, 0, 0.08)");
+            ctx.strokeStyle = dg;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(cx, by + bh * 0.5);
+            ctx.lineTo(cx, 4890);
+            ctx.stroke();
+        }
+        ctx.restore();
 
-        // Flowing dark cloak with wind animation
-        let cloakWave = Math.sin(now / 180) * 6 - (b.vx || 0) * 2;
-        let cloakDir = b.facingRight ? -1 : 1;
-        ctx.fillStyle = (b.hitTimer > 0) ? "#ffffff" : (isPhase2 ? "#1e1035" : "#070c18");
-        ctx.strokeStyle = (b.hitTimer > 0) ? "#38bdf8" : (isPhase2 ? "#c084fc" : "#0284c7");
-        ctx.lineWidth = 2.0;
+        // --- B) HAND-CRAFTED SILKSONG HUNTER ANATOMY ---
+        ctx.save();
+        ctx.translate(cx, by + bh); // Origin at feet center (0, 0), top of head near -78
 
+        let crouch = 0;
+        let bodyLean = 0;
+        if (b.state === 'TELEGRAPH_LUNGE') { crouch = 10; bodyLean = -dir * 0.18; }
+        else if (b.state === 'LUNGE') { crouch = 6; bodyLean = (b.dashDir || dir) * 0.32; }
+        else if (b.state === 'TELEGRAPH_CLEAVE') { crouch = 5; bodyLean = -dir * 0.12; }
+        else if (b.state === 'RECOVER') { crouch = 8; bodyLean = dir * 0.14; }
+        else if (b.state === 'INTRO_ROAR' || b.state === 'PHASE2_ROAR') { crouch = -3; }
+
+        let floorDist = Math.max(0, 4890 - (by + bh));
+        if (floorDist < 160) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0.1, 0.55 - floorDist / 260);
+            ctx.fillStyle = "#020617";
+            ctx.beginPath();
+            ctx.ellipse(0, floorDist, 28 - floorDist * 0.08, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        ctx.rotate(bodyLean);
+
+        // 1. Articulated insectoid knight legs
+        let walkPhase = (b.state === 'STALK') ? Math.sin(now * 0.014) * 9 : 0;
+        let airborne = (by + bh < 4882);
+        ctx.strokeStyle = flash ? "#ffffff" : "#0f172a";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 4.5;
         ctx.beginPath();
-        ctx.moveTo(bx + bw / 2, by + 16);
-        ctx.lineTo(bx + bw / 2 + cloakDir * (bw * 0.7) + cloakWave, by + bh);
-        ctx.lineTo(bx + bw / 2, by + bh - 4);
-        ctx.lineTo(bx + (b.facingRight ? 4 : bw - 4), by + bh);
+        ctx.moveTo(-dir * 5, -28 + crouch);
+        if (airborne) {
+            ctx.lineTo(-dir * 12, -16);
+            ctx.lineTo(-dir * 6, -6);
+        } else {
+            ctx.lineTo(-dir * 11 - walkPhase * 0.5, -14 + crouch * 0.5);
+            ctx.lineTo(-dir * 9 - walkPhase, 0);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = flash ? "#ffffff" : "#1e293b";
+        ctx.beginPath();
+        ctx.moveTo(dir * 5, -28 + crouch);
+        if (airborne) {
+            ctx.lineTo(dir * 13, -18);
+            ctx.lineTo(dir * 7, -7);
+        } else {
+            ctx.lineTo(dir * 12 + walkPhase * 0.5, -14 + crouch * 0.5);
+            ctx.lineTo(dir * 11 + walkPhase, 0);
+        }
+        ctx.stroke();
+
+        // 2. Multi-layered tattered shadow cloak (7 living void feathers/ribbons)
+        let windPush = Math.max(-26, Math.min(26, -(b.vx || 0) * 2.1));
+        for (let ci = 0; ci < 7; ci++) {
+            let spread = (ci - 3) * 5.2;
+            let wave = Math.sin(now * 0.008 + ci * 0.85) * (isPhase2 ? 7 : 4.5);
+            let tipX = -dir * (14 + ci * 2.2) + spread + windPush + wave;
+            let tipY = -4 + (ci % 2 === 0 ? 3 : -3) + crouch * 0.3;
+            ctx.fillStyle = flash ? "#ffffff" : (ci % 2 === 0 ? (isPhase2 ? "#1f0924" : "#081121") : (isPhase2 ? "#31103a" : "#0f1d36"));
+            ctx.strokeStyle = flash ? "#bae6fd" : (isPhase2 ? "rgba(244, 63, 94, 0.45)" : "rgba(56, 189, 248, 0.35)");
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(-dir * 3 + spread * 0.25, -52 + crouch);
+            ctx.quadraticCurveTo(tipX * 0.65, -26 + crouch * 0.6, tipX, tipY);
+            ctx.quadraticCurveTo(tipX * 0.4 + dir * 4, -22 + crouch * 0.5, dir * 3 + spread * 0.2, -48 + crouch);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        // 3. Slender armored chitin thorax & shoulder pauldrons
+        ctx.fillStyle = flash ? "#ffffff" : "#0b1324";
+        ctx.strokeStyle = flash ? "#ffffff" : "#475569";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-10, -52 + crouch);
+        ctx.lineTo(10, -52 + crouch);
+        ctx.lineTo(7, -27 + crouch);
+        ctx.lineTo(-7, -27 + crouch);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // 2. Hunter Torso & Horned Helm
-        ctx.fillStyle = (b.hitTimer > 0) ? "#ffffff" : "#0b1329";
+        ctx.fillStyle = flash ? "#ffffff" : "#1e293b";
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.roundRect(bx + 10, by + 16, bw - 20, bh - 24, 6);
+        ctx.ellipse(-9, -51 + crouch, 7, 4.5, -0.35, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(9, -51 + crouch, 7, 4.5, 0.35, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+
+        // 4. Sculpted Pale-Bone Horned Mask (True Hollow Knight / Silksong vessel-hunter silhouette!)
+        ctx.save();
+        ctx.translate(dir * 2, -62 + crouch);
+        if (dir < 0) ctx.scale(-1, 1);
+
+        ctx.fillStyle = flash ? "#ffffff" : "#cbd5e1";
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-5, -6);
+        ctx.bezierCurveTo(-18, -20, -22, -32, -11, -38);
+        ctx.bezierCurveTo(-15, -28, -11, -17, -1, -7);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = flash ? "#ffffff" : "#f1f5f9";
+        ctx.beginPath();
+        ctx.moveTo(4, -7);
+        ctx.bezierCurveTo(-4, -24, -4, -35, 7, -40);
+        ctx.bezierCurveTo(1, -30, 3, -18, 9, -6);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        let maskGrad = ctx.createLinearGradient(-10, -10, 11, 10);
+        maskGrad.addColorStop(0, flash ? "#ffffff" : "#94a3b8");
+        maskGrad.addColorStop(0.45, flash ? "#ffffff" : "#e2e8f0");
+        maskGrad.addColorStop(1, flash ? "#ffffff" : "#ffffff");
+        ctx.fillStyle = maskGrad;
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -8);
+        ctx.quadraticCurveTo(2, -13, 10, -6);
+        ctx.quadraticCurveTo(13, 2, 7, 11);
+        ctx.lineTo(1, 13);
+        ctx.lineTo(-6, 9);
+        ctx.quadraticCurveTo(-11, 1, -8, -8);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Mask / Helm (Pale bone-silver with stag horns)
-        let maskX = b.facingRight ? bx + bw / 2 + 2 : bx + bw / 2 - 14;
-        ctx.fillStyle = (b.hitTimer > 0) ? "#ffffff" : "#f1f5f9";
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.ellipse(maskX + 6, by + 18, 9, 12, 0, 0, Math.PI * 2);
+        ctx.moveTo(4, -9);
+        ctx.lineTo(2, -3);
+        ctx.lineTo(4, 5);
+        ctx.stroke();
+
+        ctx.fillStyle = "#020617";
+        ctx.beginPath();
+        ctx.ellipse(5.5, 0, 4.2, 2.5, -0.18, 0, Math.PI * 2);
         ctx.fill();
 
-        // Stag horns sweeping back
-        ctx.strokeStyle = (b.hitTimer > 0) ? "#ffffff" : "#94a3b8";
-        ctx.lineWidth = 2.5;
-        let hornDir = b.facingRight ? -1 : 1;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = isPhase2 ? "#ffe4e6" : "#e0f2fe";
         ctx.beginPath();
-        ctx.moveTo(maskX + 4, by + 10);
-        ctx.quadraticCurveTo(maskX + hornDir * 16, by - 4, maskX + hornDir * 24, by - 12);
-        ctx.stroke();
+        ctx.ellipse(6, 0, 3.0, 1.5, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+
+        // 5. Giant Curved Shadow Glaive (Dynamic pose per combat state!)
+        ctx.save();
+        ctx.translate(dir * 8, -42 + crouch);
+        let glaiveAngle = dir > 0 ? 0.25 : (Math.PI - 0.25);
+        if (b.state === 'TELEGRAPH_LUNGE') {
+            glaiveAngle = dir > 0 ? -2.35 : (Math.PI + 2.35);
+        } else if (b.state === 'LUNGE') {
+            glaiveAngle = (b.dashDir || dir) > 0 ? 0.04 : Math.PI - 0.04;
+        } else if (b.state === 'TELEGRAPH_CLEAVE') {
+            glaiveAngle = dir > 0 ? -1.45 : (Math.PI + 1.45);
+        } else if (b.state === 'CLEAVE') {
+            let spin = (14 - (b.stateTimer || 0)) * 0.42 * dir;
+            glaiveAngle = (dir > 0 ? -1.4 : Math.PI + 1.4) + spin;
+        } else if (b.state === 'TELEGRAPH_DIVE' || b.state === 'DIVE_SLAM') {
+            glaiveAngle = Math.PI * 0.5;
+        } else if (b.state === 'RECOVER') {
+            glaiveAngle = dir > 0 ? 0.65 : (Math.PI - 0.65);
+        }
+        ctx.rotate(glaiveAngle);
+
+        ctx.strokeStyle = flash ? "#ffffff" : "#334155";
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
-        ctx.moveTo(maskX + 8, by + 10);
-        ctx.quadraticCurveTo(maskX + hornDir * 12, by - 2, maskX + hornDir * 20, by - 8);
+        ctx.moveTo(-22, 0);
+        ctx.lineTo(30, 0);
         ctx.stroke();
 
-        // Blazing spectral eye slits
-        ctx.fillStyle = isPhase2 ? "#f43f5e" : "#00e5ff";
-        ctx.shadowColor = isPhase2 ? "#f43f5e" : "#00e5ff";
-        ctx.shadowBlur = 12;
-        let eyeX = b.facingRight ? maskX + 5 : maskX + 1;
-        ctx.fillRect(eyeX, by + 16, 6, 3);
-
-        // 3. Dual Crescent Sickle Blades with glowing edge
-        let bladeDir = b.facingRight ? 1 : -1;
-        let bladeAng = (b.state === 'DASH' || b.state.startsWith('TWIN')) ? (now * 0.05) : 0;
-        ctx.strokeStyle = isPhase2 ? "#f43f5e" : "#38bdf8";
-        ctx.lineWidth = 3.0;
+        ctx.shadowColor = deepGlow;
+        ctx.shadowBlur = (b.state === 'LUNGE' || b.state === 'CLEAVE' || b.state === 'DIVE_SLAM') ? 18 : 8;
+        ctx.fillStyle = flash ? "#ffffff" : "#e2e8f0";
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        let handX = bx + bw / 2 + bladeDir * 14;
-        let handY = by + bh / 2 + 4;
-        ctx.arc(handX, handY, 22, bladeAng, bladeAng + Math.PI * 0.7);
+        ctx.moveTo(22, -2);
+        ctx.quadraticCurveTo(42, -9, 56, 2);
+        ctx.quadraticCurveTo(40, 6, 24, 3);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.restore();
 
-        // Slash Arc Trails when lunging
-        if (b.state === 'DASH' || b.state === 'TWIN_DASH_1' || b.state === 'TWIN_DASH_2') {
-            ctx.strokeStyle = isPhase2 ? "rgba(236, 72, 153, 0.65)" : "rgba(0, 229, 255, 0.65)";
-            ctx.lineWidth = 4;
+        if (b.state === 'CLEAVE' || b.state === 'LUNGE') {
+            ctx.save();
+            ctx.translate(0, -40 + crouch);
+            ctx.strokeStyle = isPhase2 ? "rgba(251, 113, 133, 0.78)" : "rgba(125, 211, 252, 0.78)";
+            ctx.shadowColor = accent;
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = (b.state === 'CLEAVE') ? 7 : 5;
             ctx.beginPath();
-            ctx.arc(bx + bw / 2, by + bh / 2, 36, -Math.PI / 4, Math.PI / 4);
+            if (b.state === 'CLEAVE') {
+                ctx.arc(0, 0, 66, -Math.PI * 0.85, Math.PI * 0.25);
+            } else {
+                let ld = (b.dashDir || dir);
+                if (ld < 0) ctx.scale(-1, 1);
+                ctx.moveTo(-10, -6);
+                ctx.lineTo(68, 0);
+                ctx.lineTo(-10, 6);
+            }
             ctx.stroke();
+            ctx.restore();
         }
 
         ctx.restore();
 
-        // Quills in flight
+        // --- C) ELONGATED SHADOW DAGGERS & GROUND SHOCKWAVE SPIKES ---
         if (b.quills && b.quills.length > 0) {
             ctx.save();
-            ctx.shadowColor = "#c084fc";
+            ctx.shadowColor = accent;
             ctx.shadowBlur = 12;
-            ctx.fillStyle = "#c084fc";
             for (let q of b.quills) {
+                let qAng = Math.atan2(q.vy, q.vx);
+                ctx.save();
+                ctx.translate(q.x, q.y);
+                ctx.rotate(qAng);
+                ctx.fillStyle = "#f8fafc";
+                ctx.strokeStyle = accent;
+                ctx.lineWidth = 1.4;
                 ctx.beginPath();
-                ctx.arc(q.x, q.y, 4.5, 0, Math.PI * 2);
+                ctx.moveTo(11, 0);
+                ctx.lineTo(-7, -3.2);
+                ctx.lineTo(-4, 0);
+                ctx.lineTo(-7, 3.2);
+                ctx.closePath();
                 ctx.fill();
+                ctx.stroke();
+                ctx.restore();
             }
             ctx.restore();
         }
 
-        // --- GRAND BOSS HEALTH BAR (HUD AT BOTTOM SCREEN) ---
-        ctx.save();
-        const dpr = window.devicePixelRatio || 1;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        let barW = 340;
-        let barH = 14;
-        let barX = (GAME_WIDTH - barW) / 2;
-        let barY = GAME_HEIGHT - 38;
-
-        // Dark filigree frame
-        ctx.fillStyle = "rgba(10, 15, 29, 0.88)";
-        ctx.fillRect(barX - 10, barY - 22, barW + 20, barH + 28);
-        ctx.strokeStyle = isPhase2 ? "#c084fc" : "#0284c7";
-        ctx.lineWidth = 2.0;
-        ctx.strokeRect(barX - 10, barY - 22, barW + 20, barH + 28);
-
-        // Boss Title
-        ctx.fillStyle = isPhase2 ? "#f43f5e" : "#e0f2fe";
-        ctx.font = "bold 12px sans-serif";
-        ctx.textAlign = "center";
-        let phaseText = isPhase2 ? " (ЯРОСТЬ БЕЗДНЫ)" : "";
-        ctx.fillText("⚜️ ТЕНЕВОЙ ЛОВЧИЙ — СТРАЖ БОЛОТНОГО ЗАМКА" + phaseText, GAME_WIDTH / 2, barY - 7);
-
-        // Background gauge trough
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(barX, barY, barW, barH);
-
-        // Animated Health Fill
-        let hpRatio = Math.max(0, Math.min(1.0, b.hp / b.maxHp));
-        let hpGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
-        if (isPhase2) {
-            hpGrad.addColorStop(0, "#db2777");
-            hpGrad.addColorStop(1, "#f43f5e");
-        } else {
-            hpGrad.addColorStop(0, "#0284c7");
-            hpGrad.addColorStop(1, "#38bdf8");
+        if (b.waves && b.waves.length > 0) {
+            ctx.save();
+            ctx.shadowColor = accent;
+            ctx.shadowBlur = 14;
+            for (let wv of b.waves) {
+                let wDir = wv.vx >= 0 ? 1 : -1;
+                ctx.fillStyle = isPhase2 ? "#1f0924" : "#081426";
+                ctx.strokeStyle = accent;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(wv.x - 14, wv.y);
+                ctx.lineTo(wv.x + wDir * 8, wv.y - wv.h);
+                ctx.lineTo(wv.x + 14, wv.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
         }
-        ctx.fillStyle = hpGrad;
-        ctx.fillRect(barX, barY, barW * hpRatio, barH);
 
-        // Gauge borders & notches
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.0;
-        ctx.strokeRect(barX, barY, barW, barH);
-
-        // Numeric HP
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 10px monospace";
-        ctx.textAlign = "center";
-        ctx.fillText(Math.ceil(b.hp) + " / " + b.maxHp, GAME_WIDTH / 2, barY + 11);
-        ctx.restore();
+        // --- D) ELEGANT SILKSONG BOSS HEALTH BAR ---
+        if (typeof window.drawElegantSilksongBossBar === 'function') {
+            window.drawElegantSilksongBossBar(ctx, "ТЕНЕВОЙ ЛОВЧИЙ", b.hp, b.maxHp, isPhase2);
+        }
     }
 
     // =========================================================================
-    // 9. HEAL SCROLL DESCENT & RITUAL (Monolith Room 5 Center Platform at 1920, 4680)
+    // 9. HEAL SCROLL DESCENT FROM EXACT (1918, 4720), GLOW ON STAB & 'СВЯЗАТЬСЯ'
     // =========================================================================
     if (storyState.mireScrollHealDropped && !storyState.healUnlocked) {
-        let hx = storyState.mireScrollHealX || 1920;
-        let hy = storyState.mireScrollHealY || 4645;
-        let ceilY = 4530;
+        let hx = storyState.mireScrollHealX || 1918;
+        let hy = storyState.mireScrollHealY || 4720;
+        let originY = 4700;
+        let isStabbed = (storyState.healRitualStage === 'PROMPT_HEAL');
+        let stabGlow = isStabbed ? Math.min(1, storyState.healStabGlow || 1) : 0;
+        let bondProg = isStabbed ? Math.min(1.0, (storyState.healHoldTimer || 0) / 30) : 0;
+        let pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+
         ctx.save();
-        ctx.shadowColor = "#00e5ff";
-        ctx.shadowBlur = 24;
+        ctx.shadowColor = isStabbed ? "#e0f2fe" : "#38bdf8";
+        ctx.shadowBlur = isStabbed ? (28 + pulse * 16 + bondProg * 20) : 22;
 
-        // Celestial light beam pouring from ceiling down to scroll
-        ctx.strokeStyle = "rgba(0, 229, 255, 0.32)";
-        ctx.lineWidth = 36;
-        ctx.beginPath();
-        ctx.moveTo(hx, ceilY);
-        ctx.lineTo(hx, hy);
-        ctx.stroke();
+        // Vertical beam from (1918, 4700)
+        let beamGrad = ctx.createLinearGradient(hx, originY, hx, hy + 24);
+        beamGrad.addColorStop(0, `rgba(125, 211, 252, ${0.04 + stabGlow * 0.14})`);
+        beamGrad.addColorStop(0.5, `rgba(186, 230, 253, ${0.22 + stabGlow * 0.30})`);
+        beamGrad.addColorStop(1, "rgba(125, 211, 252, 0.0)");
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(hx - (20 + stabGlow * 12), originY, (40 + stabGlow * 24), Math.max(24, hy - originY + 26));
 
-        // Shimmering white inner core
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.moveTo(hx, ceilY);
-        ctx.lineTo(hx, hy);
-        ctx.stroke();
+        // Intense radiant halo + rotating rays + floating motes once weapon is stabbed into the scroll!
+        if (isStabbed && stabGlow > 0.02) {
+            let haloR = 46 + pulse * 14 + bondProg * 28;
+            let haloGrad = ctx.createRadialGradient(hx, hy, 4, hx, hy, haloR);
+            haloGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.72 + bondProg * 0.25) * stabGlow})`);
+            haloGrad.addColorStop(0.35, `rgba(125, 211, 252, ${(0.48 + pulse * 0.2) * stabGlow})`);
+            haloGrad.addColorStop(0.75, `rgba(56, 189, 248, ${0.16 * stabGlow})`);
+            haloGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+            ctx.fillStyle = haloGrad;
+            ctx.beginPath();
+            ctx.arc(hx, hy, haloR, 0, Math.PI * 2);
+            ctx.fill();
 
-        // Golden-Azure Scroll Parchment
-        ctx.fillStyle = "#fef08a";
-        ctx.fillRect(hx - 15, hy - 12, 30, 24);
-        ctx.strokeStyle = "#00e5ff";
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(hx - 15, hy - 12, 30, 24);
+            // Soft rotating light rays radiating from the glowing scroll
+            ctx.save();
+            ctx.translate(hx, hy);
+            ctx.rotate(now * 0.0007);
+            ctx.strokeStyle = `rgba(224, 242, 254, ${(0.28 + pulse * 0.22) * stabGlow})`;
+            ctx.lineWidth = 1.6;
+            for (let ri = 0; ri < 8; ri++) {
+                let ra = (ri * Math.PI) / 4;
+                let rLen = 28 + (ri % 2) * 14 + pulse * 6 + bondProg * 16;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(ra) * 10, Math.sin(ra) * 10);
+                ctx.lineTo(Math.cos(ra) * rLen, Math.sin(ra) * rLen);
+                ctx.stroke();
+            }
+            ctx.restore();
 
-        // Ancient healing crest
-        ctx.fillStyle = "#0284c7";
-        ctx.font = "bold 14px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("⚜️", hx, hy + 5);
-
-        // Prompt text
-        if (storyState.healRitualStage === 'PROMPT_ATTACK') {
-            ctx.fillStyle = "#f8fafc";
-            ctx.font = "bold 12px sans-serif";
-            ctx.fillText("Ударьте по свитку [X]", hx, hy - 24);
-        } else if (storyState.healRitualStage === 'PROMPT_HEAL') {
-            let prog = Math.min(1.0, (storyState.healHoldTimer || 0) / 50);
-            ctx.fillStyle = "#38bdf8";
-            ctx.font = "bold 12px sans-serif";
-            ctx.fillText("Удерживайте [ИСЦЕЛЕНИЕ]", hx, hy - 28);
-            // Progress bar
-            ctx.strokeStyle = "#00e5ff";
-            ctx.strokeRect(hx - 40, hy - 22, 80, 8);
-            ctx.fillStyle = "#00e5ff";
-            ctx.fillRect(hx - 40, hy - 22, 80 * prog, 8);
+            // Rising luminous runic sparks around scroll & embedded blade
+            ctx.fillStyle = "#e0f2fe";
+            for (let si = 0; si < 7; si++) {
+                let spAng = now * 0.003 + si * 1.1;
+                let spX = hx + Math.cos(spAng) * (16 + (si % 3) * 7);
+                let spY = hy + 6 - ((now * 0.045 + si * 19) % 42);
+                ctx.globalAlpha = (0.45 + 0.45 * Math.sin(spAng)) * stabGlow;
+                ctx.beginPath();
+                ctx.arc(spX, spY, 1.8 + (si % 2) * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
         }
+
+        if (isStabbed && (storyState.healHoldTimer || 0) > 0) {
+            ctx.strokeStyle = `rgba(255, 255, 255, ${0.45 + bondProg * 0.55})`;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.arc(hx, hy, 50 * (1 - bondProg * 0.72), 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        // Scroll body (illuminates warmly & brightly when stabbed)
+        ctx.fillStyle = isStabbed ? "#fffbeb" : "#fef3c7";
+        ctx.strokeStyle = isStabbed ? "#e0f2fe" : "#7dd3fc";
+        ctx.lineWidth = isStabbed ? 2.4 : 1.8;
+        ctx.beginPath();
+        ctx.roundRect(hx - 14, hy - 10, 28, 20, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isStabbed ? "#f8fafc" : "#e2e8f0";
+        ctx.fillRect(hx - 16, hy - 12, 3.5, 24);
+        ctx.fillRect(hx + 12.5, hy - 12, 3.5, 24);
+
+        ctx.fillStyle = isStabbed ? "#38bdf8" : "#0284c7";
+        ctx.beginPath();
+        ctx.arc(hx, hy, isStabbed ? 5.2 : 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(hx, hy, isStabbed ? 2.6 : 1.8, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
+
+        if (typeof window.drawSilksongActionPrompt === 'function') {
+            let elapsed = storyState.healPromptTimer || 0;
+            if (storyState.healRitualStage === 'PROMPT_ATTACK') {
+                window.drawSilksongActionPrompt(ctx, 'attack', 'вонзить', elapsed, 60);
+            } else if (storyState.healRitualStage === 'PROMPT_HEAL') {
+                window.drawSilksongActionPrompt(ctx, 'heal', 'связаться', elapsed, 32);
+            }
+        }
     }
 
     // 10. Azure Wave Render
@@ -9630,14 +9962,6 @@ function drawStoryAirAndEarthNPCs() {
         window.storyAirNpcDummy.onGround = true;
         window.storyAirNpcDummy.vx = Math.sin(Date.now() * 0.002) * 0.15;
         drawPlayer(window.storyAirNpcDummy);
-
-        ctx.fillStyle = "#7dd3fc";
-        ctx.font = "bold 12px sans-serif";
-        ctx.textAlign = "center";
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 8;
-        ctx.fillText("💨 Воздух", ax, ay - 68 + bob);
-        ctx.shadowBlur = 0;
     }
 
     // 2. Earth NPC on Lower Underground Tier (X = 1100, Y = 850) before meeting
@@ -9655,14 +9979,6 @@ function drawStoryAirAndEarthNPCs() {
         window.storyEarthNpcDummy.y = ey - 50;
         window.storyEarthNpcDummy.onGround = true;
         drawPlayer(window.storyEarthNpcDummy);
-
-        ctx.fillStyle = "#86efac";
-        ctx.font = "bold 12px sans-serif";
-        ctx.textAlign = "center";
-        ctx.shadowColor = "#4ade80";
-        ctx.shadowBlur = 8;
-        ctx.fillText("🌿 Земля", ex, ey - 68 + bob);
-        ctx.shadowBlur = 0;
     }
 
     ctx.restore();
@@ -9671,9 +9987,6 @@ function drawStoryAirAndEarthNPCs() {
 // Draw Ancient Gates of the Trials at X = 1850, Y = 850
 function drawStoryTrialsGate(gx, floorY) {
     ctx.save();
-    let gateY = (typeof storyState !== 'undefined' && storyState.trialsGateY !== undefined) ? storyState.trialsGateY : 420;
-
-    // 1. Mystical Portal Mist in Archway Recess
     let runesActive = (storyState.airMet && storyState.earthMet);
     if (runesActive) {
         let portalGrad = ctx.createLinearGradient(gx, floorY - 260, gx, floorY);
@@ -9683,7 +9996,6 @@ function drawStoryTrialsGate(gx, floorY) {
         ctx.fillStyle = portalGrad;
         ctx.fillRect(gx - 4, floorY - 260, 64, 260);
 
-        // Swirling portal runes / particles
         ctx.fillStyle = "#38bdf8";
         let t = Date.now() * 0.003;
         for (let i = 0; i < 4; i++) {
@@ -9695,47 +10007,26 @@ function drawStoryTrialsGate(gx, floorY) {
         }
     }
 
-    // 2. Majestic Stone Gate Arch & Pillars
     ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#f59e0b";
+    ctx.strokeStyle = runesActive ? "#f59e0b" : "#475569";
     ctx.lineWidth = 2.5;
-    // Left Pillar
     ctx.fillRect(gx - 26, floorY - 260, 24, 260);
     ctx.strokeRect(gx - 26, floorY - 260, 24, 260);
-    // Right Pillar
     ctx.fillRect(gx + 58, floorY - 260, 24, 260);
     ctx.strokeRect(gx + 58, floorY - 260, 24, 260);
-    // Top Arch Lintel
     ctx.fillRect(gx - 32, floorY - 280, 120, 26);
     ctx.strokeRect(gx - 32, floorY - 280, 120, 26);
 
-    // Glowing Trial Runes
-    ctx.fillStyle = runesActive ? "#fbbf24" : "#64748b";
-    ctx.shadowColor = runesActive ? "#f59e0b" : "transparent";
-    ctx.shadowBlur = runesActive ? 12 : 0;
-    ctx.font = "bold 12.5px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("⛩️ ВРАТА ИСПЫТАНИЙ", gx + 28, floorY - 295);
-
-    if (!storyState.inTrials && (!storyTrials || !storyTrials.trialsCleared)) {
-        if (storyState.nearTrialsGate && runesActive) {
-            // Interactive prompt box when standing at gate
-            ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
-            ctx.strokeStyle = "#fbbf24";
-            ctx.lineWidth = 2;
-            let bw = 260, bh = 30;
-            ctx.beginPath();
-            ctx.roundRect(gx + 28 - bw / 2, floorY - 330, bw, bh, 8);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = "#fef08a";
-            ctx.font = "bold 12px sans-serif";
-            ctx.fillText("[ВНИЗ / S] Войти в Зал Испытаний ⛩️", gx + 28, floorY - 310);
-        } else {
-            ctx.font = "11px sans-serif";
-            ctx.fillStyle = runesActive ? "#86efac" : "#94a3b8";
-            ctx.fillText(runesActive ? "«Врата активны — подойдите и нажмите [Вниз]»" : "(Соберите команду на скамейке)", gx + 28, floorY - 312);
-        }
+    if (!storyState.inTrials && (!storyTrials || !storyTrials.trialsCleared) && storyState.nearTrialsGate && runesActive) {
+        storyState._trialsGateTick = (storyState._trialsGateTick || 0) + 1;
+        window._PENDING_SILKSONG_PROMPT = {
+            actionId: 'down',
+            word: 'войти',
+            elapsed: storyState._trialsGateTick,
+            delay: 30
+        };
+    } else {
+        storyState._trialsGateTick = 0;
     }
     ctx.restore();
 }
@@ -10881,53 +11172,10 @@ function drawStoryGuardianObj(g) {
         }
     }
 
-    // 10. Epic Boss Name & Status Bar
-    ctx.save();
-    let barW = 110;
-    let barH = 7;
-    let bx = gx - barW / 2;
-    let by = gy - 36;
-    let hpRatio = Math.max(0, g.hp / g.maxHp);
-
-    // Title banner
-    ctx.fillStyle = "#38bdf8";
-    ctx.shadowColor = "#0284c7";
-    ctx.shadowBlur = 6;
-    ctx.font = "bold 10px 'Segoe UI', Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("🌊 ХРАНИТЕЛЬ ВОДНЫХ ГЛУБИН", gx, by - 6);
-    ctx.shadowBlur = 0;
-
-    // Outer frame
-    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-    ctx.strokeStyle = "#0284c7";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(bx - 1, by - 1, barW + 2, barH + 2, 4);
-    ctx.fill();
-    ctx.stroke();
-
-    // HP Fill gradient
-    let hpGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
-    hpGrad.addColorStop(0, "#0284c7");
-    hpGrad.addColorStop(0.5, "#38bdf8");
-    hpGrad.addColorStop(1, "#bae6fd");
-    ctx.fillStyle = hpGrad;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, barW * hpRatio, barH, 3);
-    ctx.fill();
-
-    // Divider pips for each HP point
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.6)";
-    ctx.lineWidth = 1;
-    for (let p = 1; p < g.maxHp; p++) {
-        let px = bx + (barW * p) / g.maxHp;
-        ctx.beginPath();
-        ctx.moveTo(px, by);
-        ctx.lineTo(px, by + barH);
-        ctx.stroke();
+    // 10. Elegant Silksong Boss Health Bar (at bottom of screen, no overhead bar!)
+    if (typeof window.drawElegantSilksongBossBar === 'function' && g.hp > 0) {
+        window.drawElegantSilksongBossBar(ctx, "ХРАНИТЕЛЬ ГЛУБИН", g.hp, g.maxHp, false);
     }
-    ctx.restore();
 
     // 11. Dialogue Bubble
     if (g.dialogueTimer > 0 && g.dialogue) {
@@ -11066,104 +11314,73 @@ function drawStoryScreenHUD() {
         ctx.restore();
     }
 
-    let promptText = "";
     let p = players[0];
-
-    // Timur: "убери подсказки после встречи с землей"
-    if (!storyState.earthMet) {
-        switch (storyState.step) {
-            case 'DARK_FADE':
-            case 'WALK_PROMPT':
-                if (storyState.isLyingDown) {
-                    promptText = `✦ ${getControlPrompt('MOVE')} (нажмите, чтобы подняться)`;
-                } else {
-                    promptText = `✦ ${getControlPrompt('MOVE')} • Исследуйте лес`;
-                }
-                break;
-            case 'JUMP_PROMPT':
-                promptText = `✦ ${getControlPrompt('JUMP')} • Попробуйте прыгнуть`;
-                break;
-            case 'SEEK_ALTAR':
-                promptText = "✦ Идите направо вглубь леса → (найдите фиолетовое свечение)";
-                break;
-            case 'WAKE_DEMON':
-                promptText = `✦ Вы в форме Демона! ${getControlPrompt('ATTACK')}`;
-                break;
-            case 'SPAWN_GUARDIAN':
-            case 'GUARDIAN_FIGHT':
-                promptText = `⚔️ ${getControlPrompt('ATTACK')}  |  ${getControlPrompt('COMBO')}`;
-                break;
-            case 'GUARDIAN_DEFEATED':
-                promptText = `✦ Водяная Капля усилена (+0.5 урона)! ${getControlPrompt('STANCE')}`;
-                break;
-            case 'GO_TO_BENCH':
-                let inTrialsNow = (typeof storyState !== 'undefined' && storyState.inTrials) || (typeof storyTrials !== 'undefined' && storyTrials.active);
-                if (inTrialsNow) break;
-                if (storyState.guardianVineTimer > 0 || (storyState.guardianVineProgress < 1.0 && storyState.guardianVineRetracting)) {
-                    promptText = "✦ Древние лианы втягиваются в стены... 🌿";
-                    break;
-                }
-                if (p) {
-                    if (Math.abs(p.x - STORY_CONFIG.BENCH_X) < 85 && Math.abs(p.y - (STORY_CONFIG.FLOOR - 50)) < 75) {
-                        promptText = `✦ ${getDownPrompt()} — присесть на скамейку у костра (или идите направо к воде и паркуру →)`;
-                    } else if (p.x > 3750 && p.y > 100 && p.y < 460) {
-                        promptText = "✦ Заберитесь по зелёным моховым платформам наверх ↑ (снизу сквозь них прыгнуть нельзя!)";
-                    } else if (p.y < 40 && !storyState.airMet) {
-                        promptText = "✦ Идите налево по верхнему ярусу ← (навстречу новому союзнику 💨)";
-                    } else if (p.y < 40 && storyState.airMet) {
-                        promptText = "✦ Воздух 💨 в команде! Идите налево до края ← и прыгайте вместе вниз в обрыв!";
-                    } else if (p.y > 600 && !storyState.earthMet) {
-                        promptText = "✦ Идите направо по подземелью → (там вас ждёт Земля 🌿)";
-                    } else if (p.x < 3500) {
-                        promptText = "✦ Демон скрыт. Идите направо к костру и паркуру над водой →";
-                    }
-                }
-                break;
-            case 'BENCH_REST':
-                promptText = "🔥 Отдых у костра (Сохранено ✓) • [Tab / 🎒 / Select] Рюкзак | [Пробел / 👥 / Y] Отряд | [Движение / B] Встать | [Esc] Меню";
-                break;
-        }
-    }
-
-    // In 2P Local mode before Air is met, show a subtle top-right notice for Player 2
-    if (window.storyPlayerCount === 2 && !storyState.airMet) {
-        ctx.save();
-        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-        ctx.strokeStyle = "#ffaa00";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(canvas.width - 315, 12, 300, 26, 8);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#fde68a";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("👥 Игрок 2 вступит в игру при встрече с Воздухом 💨", canvas.width - 165, 29);
-        ctx.restore();
-    }
-
     let inTrialsGlobal = (typeof storyState !== 'undefined' && storyState.inTrials) || (typeof storyTrials !== 'undefined' && storyTrials.active);
-    if (promptText && !inTrialsGlobal && !storyState.earthMet) {
-        ctx.save();
-        let bannerW = Math.min(760, canvas.width - 28);
-        let bannerH = 34;
-        let bx = canvas.width / 2 - bannerW / 2;
-        let by = canvas.height - 42;
-        ctx.fillStyle = "rgba(10, 18, 32, 0.92)";
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 1.5;
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, bannerW, bannerH, 17);
-        ctx.fill();
-        ctx.stroke();
 
-        ctx.fillStyle = "#f0f9ff";
-        ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(promptText, canvas.width / 2, by + 22);
-        ctx.restore();
+    if (!inTrialsGlobal && typeof window.drawSilksongActionPrompt === 'function') {
+        let actId = null;
+        let word = null;
+        let delay = 75;
+
+        if (storyState.step === 'BENCH_REST') {
+            actId = 'TAB';
+            word = 'рюкзак';
+            delay = 45;
+        } else if (!storyState.earthMet) {
+            switch (storyState.step) {
+                case 'WALK_PROMPT':
+                    actId = 'right';
+                    word = storyState.isLyingDown ? 'встать' : 'идти';
+                    delay = 65;
+                    break;
+                case 'JUMP_PROMPT':
+                    actId = 'jump';
+                    word = 'прыжок';
+                    delay = 65;
+                    break;
+                case 'WAKE_DEMON':
+                case 'GUARDIAN_FIGHT':
+                    actId = 'attack';
+                    word = 'удар';
+                    delay = 80;
+                    break;
+                case 'GUARDIAN_DEFEATED':
+                    actId = 'stance';
+                    word = 'скрыть';
+                    delay = 65;
+                    break;
+                case 'GO_TO_BENCH':
+                    if (p && Math.abs(p.x - STORY_CONFIG.BENCH_X) < 85 && Math.abs(p.y - (STORY_CONFIG.FLOOR - 50)) < 75) {
+                        actId = 'down';
+                        word = 'отдых';
+                        delay = 35;
+                    }
+                    break;
+            }
+        } else if (p && storyState.step !== 'BENCH_REST') {
+            // Subtle bench prompt at any of the 3 campfires
+            let nearB1 = Math.abs(p.x - STORY_CONFIG.BENCH_X) < 80 && Math.abs(p.y - (STORY_CONFIG.FLOOR - 50)) < 75;
+            let nearB2 = Math.abs(p.x - STORY_CONFIG.BENCH_2_X) < 80 && Math.abs(p.y - (STORY_CONFIG.BENCH_2_Y - 50)) < 75;
+            let nearB3 = storyState.mireArenaCleared && Math.abs(p.x - STORY_CONFIG.BENCH_3_X) < 80 && Math.abs(p.y - (STORY_CONFIG.BENCH_3_Y - 50)) < 75;
+            if (nearB1 || nearB2 || nearB3) {
+                actId = 'down';
+                word = 'отдых';
+                delay = 35;
+            }
+        }
+
+        const promptKey = actId ? (actId + ':' + word) : '';
+        if (promptKey) {
+            if (storyState._hudPromptKey !== promptKey) {
+                storyState._hudPromptKey = promptKey;
+                storyState._hudPromptTick = 0;
+            }
+            storyState._hudPromptTick = (storyState._hudPromptTick || 0) + 1;
+            window.drawSilksongActionPrompt(ctx, actId, word, storyState._hudPromptTick, delay);
+        } else {
+            storyState._hudPromptKey = '';
+            storyState._hudPromptTick = 0;
+        }
     }
 
     // Universal Story Dialogue & Ancient Ritual Cutscene on top of screen
@@ -13172,10 +13389,6 @@ function drawStoryTrials() {
             ctx.beginPath();
             ctx.moveTo(5535, 715); ctx.lineTo(5550, 722); ctx.lineTo(5565, 728);
             ctx.stroke();
-            ctx.fillStyle = "#f8fafc";
-            ctx.font = "bold 9px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("🧱 СТЕНА", 5550, 726);
         } else {
             // Open glowing water channel entrance
             ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
@@ -13192,22 +13405,13 @@ function drawStoryTrials() {
             ctx.beginPath();
             ctx.arc(tgtX, tgtY, 14, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 10px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("✨", tgtX, tgtY + 4);
         } else {
-            // Red Bullseye
             ctx.fillStyle = "#ef4444";
             ctx.beginPath(); ctx.arc(tgtX, tgtY, 14, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = "#ffffff";
             ctx.beginPath(); ctx.arc(tgtX, tgtY, 9, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = "#ef4444";
             ctx.beginPath(); ctx.arc(tgtX, tgtY, 5, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#fef08a";
-            ctx.font = "bold 10px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("🎯", tgtX, tgtY - 18);
         }
         ctx.restore();
         ctx.restore();
@@ -13390,23 +13594,8 @@ function drawStoryTrials() {
                 ctx.arc(wpx, wpy, 2, 0, Math.PI * 2);
                 ctx.fill();
             }
-            ctx.fillStyle = "#38bdf8";
-            ctx.font = "bold 11px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("🌪️ Связан!", 0, -74);
             ctx.restore();
         }
-
-        // Mannequin Health Bar
-        let bw = 45;
-        let hpW = Math.max(0, (m.hp / m.maxHp) * bw);
-        ctx.fillStyle = "rgba(0,0,0,0.65)";
-        ctx.fillRect(-bw / 2, -70, bw, 5);
-        ctx.fillStyle = "#c084fc";
-        ctx.fillRect(-bw / 2, -70, hpW, 5);
-        ctx.strokeStyle = "rgba(255,255,255,0.3)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(-bw / 2, -70, bw, 5);
 
         ctx.restore();
     }
@@ -13567,10 +13756,6 @@ function drawStoryTrials() {
                 ctx.ellipse(rxOff, ry, 34, 10, Math.sin(tiedTime * 2 + ring) * 0.3, 0, Math.PI * 2);
                 ctx.stroke();
             }
-            ctx.fillStyle = "#38bdf8";
-            ctx.font = "bold 13px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("🌪️ СВЯЗАН ЛОВУШКОЙ!", 0, -38);
             ctx.restore();
         }
 
@@ -13595,12 +13780,10 @@ function drawStoryTrials() {
             ctx.beginPath();
             ctx.ellipse(d.teleportTargetX, 850 - 4, glowRad, 14, 0, 0, Math.PI * 2);
             ctx.stroke();
-            // Subtle dark purple rift particles at teleport target (no text)
             ctx.shadowColor = "#a855f7";
             ctx.shadowBlur = 12;
         }
 
-        // Interrupted by Air trap (Visual Stagger stars over head, no text!)
         if (d.interruptedTimer > 0) {
             ctx.save();
             let staggerAngle = now * 0.008;
@@ -13616,7 +13799,6 @@ function drawStoryTrials() {
             ctx.restore();
         }
 
-        // Recovery / Vulnerable breathing embers
         if (d.state === 'RECOVER' && Math.random() < 0.25) {
             storyTrials.particles.push({
                 x: d.x + (Math.random() - 0.5) * 24,
@@ -13629,7 +13811,6 @@ function drawStoryTrials() {
             });
         }
 
-        // Boss Leap Windup telegraph (Crouch posture & ground dust gathering, NO red carpet, NO text)
         if (d.state === 'WINDUP_LEAP') {
             let prog = 1 - (d.stateTimer / 48);
             ctx.save();
@@ -13642,7 +13823,6 @@ function drawStoryTrials() {
             ctx.restore();
         }
 
-        // Draw Shockwaves
         ctx.fillStyle = "#9333ea";
         ctx.shadowColor = "#c084fc";
         ctx.shadowBlur = 12;
@@ -13652,7 +13832,6 @@ function drawStoryTrials() {
             ctx.fill();
         }
 
-        // Draw Power Waves
         for (let pw of d.powerWaves) {
             ctx.fillStyle = "#dc2626";
             ctx.shadowColor = "#ef4444";
@@ -13673,66 +13852,37 @@ function drawStoryTrials() {
     }
     ctx.restore();
 
-    // 8. Trials Screen HUD (Warnings Counter & Stage 3 Timer & Notice)
+    // 8. Trials Screen HUD (Minimalist Warnings Dots, Stage 3 Timer & Elegant Boss Bar)
     if (storyTrials.active) {
         ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-        // Warnings Display (top left)
-        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = (storyTrials.warnings > 0) ? "#f59e0b" : "#38bdf8";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(16, 48, 220, 36, 10);
-        ctx.fill();
-        ctx.stroke();
+        // Minimalist 3-pip warning indicator (no wordy box!)
+        for (let wi = 0; wi < 3; wi++) {
+            ctx.beginPath();
+            ctx.arc(32 + wi * 16, 56, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = (wi < storyTrials.warnings) ? "#f59e0b" : "rgba(148, 163, 184, 0.25)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(226, 232, 240, 0.5)";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
 
-        ctx.fillStyle = (storyTrials.warnings > 0) ? "#fbbf24" : "#f1f5f9";
-        ctx.font = "bold 13px sans-serif";
-        ctx.textAlign = "left";
-        let warnDots = (storyTrials.warnings === 0) ? "⚪⚪⚪" : (storyTrials.warnings === 1) ? "🟡⚪⚪" : "🟡🟡⚪";
-        ctx.fillText(`⚠️ Предупреждения: ${storyTrials.warnings}/3  ${warnDots}`, 28, 71);
-
-
-
-        // Stage 3 10-Second Timer (top center)
         if (storyTrials.stage === 3) {
             let remSec = Math.max(0, storyTrials.targetTimer / 60).toFixed(1);
             let isUrgent = storyTrials.targetTimer < 180;
-            ctx.fillStyle = isUrgent ? "rgba(127, 29, 29, 0.95)" : "rgba(15, 23, 42, 0.95)";
-            ctx.strokeStyle = isUrgent ? "#ef4444" : "#f59e0b";
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.roundRect(canvas.width / 2 - 110, 48, 220, 42, 12);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.fillStyle = isUrgent ? "#fecaca" : "#fef08a";
-            ctx.font = "900 18px 'Segoe UI', Arial, sans-serif";
+            ctx.fillStyle = isUrgent ? "#fca5a5" : "#f8fafc";
+            ctx.shadowColor = "rgba(0,0,0,0.9)";
+            ctx.shadowBlur = 8;
+            ctx.font = "700 18px Georgia, 'Times New Roman', serif";
             ctx.textAlign = "center";
-            ctx.fillText(`⏱️ ${remSec} сек  [${storyTrials.targets.length}/5]`, canvas.width / 2, 75);
+            ctx.fillText(`${remSec}`, canvas.width / 2, 42);
+            ctx.shadowBlur = 0;
         }
 
-        // Stage 4 Boss Health Bar (top center)
-        if (storyTrials.stage === 4 && storyTrials.demon) {
+        if (storyTrials.stage === 4 && storyTrials.demon && typeof window.drawElegantSilksongBossBar === 'function') {
             let d = storyTrials.demon;
-            let barW = 380, barH = 22;
-            let bx = canvas.width / 2 - barW / 2, by = 48;
-            let hpW = Math.max(0, (d.hp / d.maxHp) * barW);
-
-            ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
-            ctx.strokeStyle = "#dc2626";
-            ctx.lineWidth = 2.5;
-            ctx.fillRect(bx, by, barW, barH);
-            ctx.strokeRect(bx, by, barW, barH);
-
-            ctx.fillStyle = "#dc2626";
-            ctx.fillRect(bx, by, hpW, barH);
-
-            ctx.fillStyle = "#fef2f2";
-            ctx.font = "bold 12px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText(`⚔️ ИСПЫТАТЕЛЬНЫЙ ДЕМОН  [${d.hp.toFixed(1)} / ${d.maxHp}]`, canvas.width / 2, by + 16);
+            window.drawElegantSilksongBossBar(ctx, "СТРАЖ ИСПЫТАНИЙ", d.hp, d.maxHp, d.hp <= d.maxHp * 0.5);
         }
 
         // In-game notices (e.g. heal forbidden)

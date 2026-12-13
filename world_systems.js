@@ -188,34 +188,20 @@
             c.shadowBlur = 0;
         }
 
-        // Reward exclamation beacon if NPC has an unclaimed gift
-        if (n.rewardType && n.rewardType !== 'none' && !n.rewardGiven) {
-            const qBob = Math.sin(now * 0.006) * 3;
-            c.fillStyle = '#facc15';
-            c.font = 'bold 14px sans-serif';
-            c.textAlign = 'center';
-            c.fillText('❗', cx, y - 10 + qBob);
-        }
-
-        // Interaction prompt when player is nearby
+        // Clean minimalist Silksong prompt trigger when player stands nearby
         if (typeof players !== 'undefined' && players && players[0] && !(window.WORLD_EDITOR && window.WORLD_EDITOR.active)) {
             const lead = players[0];
             const dist = Math.hypot((lead.x + 15) - cx, (lead.y + 22) - (y + h * 0.5));
-            if (dist < 82 && !(typeof storyDialogue !== 'undefined' && storyDialogue && storyDialogue.active)) {
-                const bob = Math.sin(now * 0.005) * 3;
-                const label = (n.kind === 'tablet' ? '[E / ↑] Читать: ' : '[E / ↑] ') + (n.name || (n.kind === 'tablet' ? 'Табличка' : 'Говорить'));
-                c.font = 'bold 11px sans-serif';
-                const tw = Math.max(96, c.measureText(label).width + 20);
-                c.fillStyle = 'rgba(15, 23, 42, 0.90)';
-                c.strokeStyle = glow;
-                c.lineWidth = 1.4;
-                c.beginPath();
-                c.roundRect(cx - tw * 0.5, y - 34 + bob, tw, 22, 7);
-                c.fill();
-                c.stroke();
-                c.fillStyle = '#f8fafc';
-                c.textAlign = 'center';
-                c.fillText(label, cx, y - 19 + bob);
+            if (dist < 78 && !(typeof storyDialogue !== 'undefined' && storyDialogue && storyDialogue.active)) {
+                n._nearFrames = (n._nearFrames || 0) + 1;
+                window._PENDING_SILKSONG_PROMPT = {
+                    actionId: 'up',
+                    word: (n.kind === 'tablet' ? 'читать' : 'говорить'),
+                    elapsed: n._nearFrames,
+                    delay: 35
+                };
+            } else {
+                n._nearFrames = 0;
             }
         }
         c.restore();
@@ -376,107 +362,220 @@
     }
 
     // -------------------------------------------------------------------------
-    // 3. CUSTOM BOSS HP BAR + COLLECTED KEYS HUD + ZONE BANNER
+    // 3. ELEGANT SILKSONG BOSS BAR + MINIMALIST FADE-IN ACTION PROMPTS
     // -------------------------------------------------------------------------
+    const _bossTrailMap = {};
+
+    function drawElegantSilksongBossBar(ctx, title, hp, maxHp, isPhase2 = false) {
+        if (!ctx || hp <= 0 || maxHp <= 0) return;
+        const gw = (typeof GAME_WIDTH !== 'undefined') ? GAME_WIDTH : 1000;
+        const gh = (typeof GAME_HEIGHT !== 'undefined') ? GAME_HEIGHT : 400;
+        const key = String(title || 'BOSS');
+        const ratio = Math.max(0, Math.min(1, hp / maxHp));
+        if (_bossTrailMap[key] === undefined || _bossTrailMap[key] < ratio) {
+            _bossTrailMap[key] = ratio;
+        } else {
+            _bossTrailMap[key] += (ratio - _bossTrailMap[key]) * 0.08;
+        }
+        const trail = _bossTrailMap[key];
+
+        ctx.save();
+        const dpr = window.devicePixelRatio || 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const bw = Math.min(360, gw - 180);
+        const bh = 4.5;
+        const bx = (gw - bw) * 0.5;
+        const by = gh - 26;
+
+        // Soft ambient vignette behind filigree line (no boxy rectangle!)
+        const vig = ctx.createRadialGradient(gw * 0.5, by, 10, gw * 0.5, by, bw * 0.65);
+        vig.addColorStop(0, 'rgba(2, 6, 23, 0.62)');
+        vig.addColorStop(1, 'rgba(2, 6, 23, 0)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(bx - 60, by - 26, bw + 120, 44);
+
+        // Clean serif Boss Name (spaced, understated, zero emojis, zero numbers)
+        const cleanTitle = String(title || '').replace(/[^\p{L}\p{N}\s\-—]/gu, '').trim().toUpperCase();
+        ctx.fillStyle = isPhase2 ? '#fecdd3' : '#f1f5f9';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+        ctx.shadowBlur = 8;
+        ctx.font = '600 12.5px Georgia, "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(cleanTitle.split('').join(' '), gw * 0.5, by - 9);
+        ctx.shadowBlur = 0;
+
+        // Delicate recessed dark track
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(bx, by, bw, bh);
+
+        // White delayed damage trail
+        if (trail > ratio + 0.002) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+            ctx.fillRect(bx + bw * ratio, by, bw * (trail - ratio), bh);
+        }
+
+        // Elegant slender health fill
+        const grad = ctx.createLinearGradient(bx, by, bx + bw, by);
+        if (isPhase2) {
+            grad.addColorStop(0, '#be123c');
+            grad.addColorStop(0.5, '#fb7185');
+            grad.addColorStop(1, '#ffe4e6');
+        } else {
+            grad.addColorStop(0, '#cbd5e1');
+            grad.addColorStop(0.6, '#f8fafc');
+            grad.addColorStop(1, '#ffffff');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(bx, by, bw * ratio, bh);
+
+        // Fine silver filigree hairline & ornamental diamond endcaps
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.52)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx - 0.5, by - 0.5, bw + 1, bh + 1);
+
+        const drawEndDiamond = (dx, dy, dir) => {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
+            ctx.fillStyle = isPhase2 ? '#fb7185' : '#e2e8f0';
+            ctx.beginPath();
+            ctx.moveTo(dx, dy);
+            ctx.lineTo(dx + dir * 5, dy - 3.5);
+            ctx.lineTo(dx + dir * 10, dy);
+            ctx.lineTo(dx + dir * 5, dy + 3.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(dx + dir * 10, dy);
+            ctx.lineTo(dx + dir * 24, dy);
+            ctx.stroke();
+            ctx.restore();
+        };
+        drawEndDiamond(bx - 4, by + bh * 0.5, -1);
+        drawEndDiamond(bx + bw + 4, by + bh * 0.5, 1);
+
+        ctx.restore();
+    }
+    window.drawElegantSilksongBossBar = drawElegantSilksongBossBar;
+
+    function getCleanBoundKeyLabel(actionId) {
+        const isTouch = (typeof p1InputType !== 'undefined' && p1InputType === 'TOUCH');
+        const isGamepad = (typeof p1InputType !== 'undefined' && p1InputType === 'GAMEPAD');
+        if (isTouch) {
+            const tMap = { attack: 'ATK', heal: 'HEAL', jump: 'JMP', dash: 'DASH', special: 'SPEC', stance: 'S', up: '▲', down: '▼', left: '◄', right: '►', TAB: '🎒' };
+            return tMap[actionId] || 'TAP';
+        }
+        if (isGamepad) {
+            const gMap = { attack: 'X', heal: 'B', jump: 'A', dash: 'RT', special: 'RB', stance: 'LB', up: '▲', down: '▼', left: '◄', right: '►', TAB: 'SELECT' };
+            return gMap[actionId] || 'A';
+        }
+        if (actionId === 'TAB') return 'TAB';
+        let code = '';
+        try {
+            let scheme = 'SCHEME_1';
+            if (typeof p1InputType !== 'undefined' && (p1InputType === 'KEYBOARD_2' || p1InputType === 'KEYBOARD_SHOOTER')) {
+                scheme = 'SCHEME_2';
+            }
+            if (typeof userControls !== 'undefined' && userControls && userControls[scheme] && userControls[scheme][actionId]) {
+                code = userControls[scheme][actionId];
+            } else if (typeof DEFAULT_CONTROLS !== 'undefined' && DEFAULT_CONTROLS[scheme] && DEFAULT_CONTROLS[scheme][actionId]) {
+                code = DEFAULT_CONTROLS[scheme][actionId];
+            }
+        } catch (e) {}
+        if (!code) {
+            const fb = { attack: 'KeyX', heal: 'KeyA', jump: 'KeyZ', dash: 'KeyC', special: 'KeyF', stance: 'KeyS', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+            code = fb[actionId] || String(actionId);
+        }
+        if (code.startsWith('Key')) return code.slice(3).toUpperCase();
+        if (code.startsWith('Digit')) return code.slice(5);
+        const specialNames = {
+            ArrowUp: '▲', ArrowDown: '▼', ArrowLeft: '◄', ArrowRight: '►',
+            Space: 'SPACE', ShiftLeft: 'SHIFT', ShiftRight: 'SHIFT',
+            MouseLeft: 'ЛКМ', MouseRight: 'ПКМ',
+            Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'"
+        };
+        return specialNames[code] || code.toUpperCase();
+    }
+    window.getCleanBoundKeyLabel = getCleanBoundKeyLabel;
+
+    // Minimalist Hollow Knight / Silksong prompt: "<KEY>  <одно слово>" smoothly fading in after delayFrames
+    function drawSilksongActionPrompt(ctx, actionId, verbWord, elapsedFrames = 999, delayFrames = 70) {
+        if (!ctx || elapsedFrames < delayFrames) return;
+        const fade = Math.max(0, Math.min(1, (elapsedFrames - delayFrames) / 52));
+        if (fade <= 0.01) return;
+
+        const gw = (typeof GAME_WIDTH !== 'undefined') ? GAME_WIDTH : 1000;
+        const gh = (typeof GAME_HEIGHT !== 'undefined') ? GAME_HEIGHT : 400;
+        const keyLabel = getCleanBoundKeyLabel(actionId);
+        const word = String(verbWord || '').trim().toLowerCase();
+        const breathe = 0.9 + 0.1 * Math.sin(Date.now() * 0.004);
+
+        ctx.save();
+        const dpr = window.devicePixelRatio || 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalAlpha = fade * breathe;
+
+        const py = gh - 24;
+        ctx.font = '900 23px Georgia, "Times New Roman", serif';
+        const keyW = ctx.measureText(keyLabel).width;
+        ctx.font = '700 19px Georgia, "Times New Roman", serif';
+        const wordW = ctx.measureText(word).width;
+        const gap = 14;
+        const totalW = keyW + gap + wordW;
+        const startX = (gw - totalW) * 0.5;
+
+        // Soft dark halo for legibility over dark stone without any box/border
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+        ctx.shadowBlur = 10;
+        ctx.textBaseline = 'alphabetic';
+        ctx.textAlign = 'left';
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 23px Georgia, "Times New Roman", serif';
+        ctx.fillText(keyLabel, startX, py);
+
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+        ctx.font = '700 19px Georgia, "Times New Roman", serif';
+        ctx.fillText(word, startX + keyW + gap, py - 1);
+
+        ctx.restore();
+    }
+    window.drawSilksongActionPrompt = drawSilksongActionPrompt;
+
     function drawCustomBossAndKeysHUD(ctx) {
         if (!ctx) return;
         const gw = (typeof GAME_WIDTH !== 'undefined') ? GAME_WIDTH : 1000;
-        const gh = (typeof GAME_HEIGHT !== 'undefined') ? GAME_HEIGHT : 400;
 
-        // A) Custom Boss Bottom HP Bar (Silksong / Hollow Knight style)
+        // A) Custom Boss Bottom HP Bar (unified elegant Silksong style)
         const boss = window._ACTIVE_CUSTOM_BOSS;
         if (boss && !boss.dead && boss.hp > 0) {
-            ctx.save();
-            const bw = Math.min(480, gw - 120);
-            const bh = 14;
-            const bx = (gw - bw) * 0.5;
-            const by = gh - 34;
-            const ratio = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp || 20)));
-            const isP2 = (boss.bossPhase === 2);
-
-            ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
-            ctx.strokeStyle = isP2 ? '#f43f5e' : (boss.glowColor || '#a855f7');
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.roundRect(bx - 4, by - 4, bw + 8, bh + 8, 6);
-            ctx.fill();
-            ctx.stroke();
-
-            const grad = ctx.createLinearGradient(bx, by, bx + bw * ratio, by);
-            if (isP2) {
-                grad.addColorStop(0, '#9f1239');
-                grad.addColorStop(1, '#fb7185');
-            } else {
-                grad.addColorStop(0, '#6d28d9');
-                grad.addColorStop(1, boss.glowColor || '#c084fc');
-            }
-            ctx.fillStyle = grad;
-            ctx.fillRect(bx, by, bw * ratio, bh);
-
-            ctx.fillStyle = '#f8fafc';
-            ctx.font = '900 12.5px sans-serif';
-            ctx.textAlign = 'center';
-            const tag = (boss.isDemon ? '😈 ' : '👑 ') + (boss.name || 'БОСС') + (isP2 ? ' • ФАЗА II' : '');
-            ctx.fillText(tag, gw * 0.5, by - 9);
-            ctx.restore();
+            drawElegantSilksongBossBar(ctx, boss.name || 'СТРАЖ', boss.hp, Math.max(1, boss.maxHp || 20), boss.bossPhase === 2);
         }
 
-        // B) Collected Keys HUD Pill (Top-Right, unobtrusive & super clear!)
-        if (typeof storyState !== 'undefined' && storyState) {
-            const heldKeys = [];
-            const seen = {};
-            if (storyState.mireKeyCollected) {
-                seen['mire_key'] = true;
-                seen['key_qwah'] = true;
-                heldKeys.push('Золотой Ключ');
-            }
-            if (storyState.customKeys) {
-                for (let kid in storyState.customKeys) {
-                    if (!storyState.customKeys[kid] || seen[kid]) continue;
-                    seen[kid] = true;
-                    let pkMatch = (window.STORY_PICKUPS || []).find(p => p && p.kind === 'key' && (p.keyId === kid || p.id === kid));
-                    heldKeys.push((pkMatch && pkMatch.name) || kid);
-                }
-            }
-            if (heldKeys.length > 0) {
-                ctx.save();
-                ctx.font = 'bold 11px sans-serif';
-                let yOff = 12;
-                for (let i = 0; i < Math.min(3, heldKeys.length); i++) {
-                    const txt = '🔑 ' + heldKeys[i];
-                    const w = Math.max(90, ctx.measureText(txt).width + 18);
-                    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-                    ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
-                    ctx.lineWidth = 1.3;
-                    ctx.beginPath();
-                    ctx.roundRect(gw - w - 12, yOff, w, 22, 6);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.fillStyle = '#fef08a';
-                    ctx.textAlign = 'right';
-                    ctx.fillText(txt, gw - 20, yOff + 15);
-                    yOff += 26;
-                }
-                ctx.restore();
-            }
+        // B) Pending minimalist NPC / Tablet prompt (only if no boss bar occupies bottom center)
+        if (window._PENDING_SILKSONG_PROMPT && !(boss && !boss.dead && boss.hp > 0)) {
+            const pr = window._PENDING_SILKSONG_PROMPT;
+            drawSilksongActionPrompt(ctx, pr.actionId, pr.word, pr.elapsed, pr.delay);
         }
+        window._PENDING_SILKSONG_PROMPT = null;
 
-        // C) Atmospheric Location Banner when entering a named Weather/Music Zone
+        // C) Understated Location Title when entering a named Zone
         if (zoneBannerTimer > 0 && zoneBannerText) {
-            const alpha = Math.min(1, zoneBannerTimer / 25, (150 - zoneBannerTimer + 1) / 20);
+            const alpha = Math.min(1, zoneBannerTimer / 28, (150 - zoneBannerTimer + 1) / 24);
             ctx.save();
             ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-            ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
-            ctx.fillRect(gw * 0.5 - 190, 48, 380, 40);
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+            ctx.shadowBlur = 12;
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(gw * 0.5 - 160, 52); ctx.lineTo(gw * 0.5 + 160, 52);
-            ctx.moveTo(gw * 0.5 - 160, 84); ctx.lineTo(gw * 0.5 + 160, 84);
+            ctx.moveTo(gw * 0.5 - 120, 82);
+            ctx.lineTo(gw * 0.5 + 120, 82);
             ctx.stroke();
             ctx.fillStyle = '#f8fafc';
-            ctx.font = '900 17px serif';
+            ctx.font = '600 18px Georgia, "Times New Roman", serif';
             ctx.textAlign = 'center';
-            ctx.fillText(zoneBannerText, gw * 0.5, 73);
+            ctx.fillText(zoneBannerText, gw * 0.5, 72);
             ctx.restore();
         }
     }
@@ -611,11 +710,13 @@
             renderWorldMap();
         }, { passive: false });
 
-        // Floating Story Mode quick-open Map button (bottom-right)
+        // Floating Story Mode quick-open Map button (bottom-right, subtle until hovered)
         const pill = document.createElement('button');
         pill.id = 'story-world-map-btn';
-        pill.textContent = '🗺️ КАРТА [M]';
-        pill.style.cssText = 'display:none; position:fixed; bottom:14px; right:14px; z-index:8999; background:linear-gradient(135deg,#0f172a,#1e293b); border:1.5px solid #38bdf8; color:#bae6fd; padding:7px 12px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer; box-shadow:0 0 14px rgba(56,189,248,0.3); font-family:sans-serif;';
+        pill.textContent = 'M • Карта';
+        pill.style.cssText = 'display:none; position:fixed; bottom:12px; right:12px; z-index:8999; background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.35); color:#cbd5e1; padding:5px 10px; border-radius:6px; font-weight:700; font-size:11px; cursor:pointer; font-family:sans-serif; opacity:0.22; transition:opacity 0.2s ease;';
+        pill.onmouseenter = () => { pill.style.opacity = '0.95'; };
+        pill.onmouseleave = () => { pill.style.opacity = '0.22'; };
         pill.onclick = toggleWorldMap;
         document.body.appendChild(pill);
     }

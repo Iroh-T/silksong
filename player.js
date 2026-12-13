@@ -66,7 +66,7 @@ function createPlayer(id, type, keysObj, inputType, startX) {
         dodgeFlashTimer: 0, crackedBreakFlash: 0,
         dashBurstTimer: 0, dashDir: 0, airDashed: false, fireLungeTimer: 0, fireLungeHit: false,
         // v74 fields
-        jumpHoldTimer: 0, waterDrop: null, waterDropActive: false, isSilkRunning: false, silkRunTimer: 0,
+        jumpHoldTimer: 0, waterDrop: null, waterDropActive: false, waterDropCooldown: 0, holdingScrollWeapon: false, isSilkRunning: false, silkRunTimer: 0,
         ropeUltAttempts: 3, staminaUltAttempts: 2, halberdVaultTimer: 0, halberdVaultSwinging: false,
         airAttackTimer: 0, fireBlastTimer: 0, fireBadgeSlot: null,
         earthFlipTimer: 0, earthFlipDir: 0, holdingBossRope: false, ropeHarpoon: null,
@@ -1117,6 +1117,23 @@ function updatePlayers() {
             continue;
         }
 
+        // Heal Scroll interactive ritual: stabbing hero holds weapon embedded in the scroll and cannot move
+        if (window.isStoryMode && typeof storyState !== 'undefined' && storyState &&
+            storyState.currentRoom === 5 && storyState.healRitualStage === 'PROMPT_HEAL' &&
+            storyState.healRitualHeroId === p.id) {
+            p.holdingScrollWeapon = true;
+            p.vx = 0;
+            p.vy = 0;
+            p.attackTimer = 0;
+            p.isDashing = false;
+            p.dashTimer = 0;
+            p.waterDropActive = false;
+            p.waterDrop = null;
+            continue;
+        } else {
+            p.holdingScrollWeapon = false;
+        }
+
         let kLeft=false, kRight=false, kDown=false, kUp=false, kJump=false, kAttack=false, kHeal=false, kSpec=false, kDash=false, kLight=false, kStance=false, kUlt=false, kWaterDrop=false;
 
         let isDuoKeyboard = (typeof p1InputType !== 'undefined' && typeof p2InputType !== 'undefined' && (p1InputType === 'DUO_KEYBOARD_P1' || p2InputType === 'DUO_KEYBOARD_P2')) || (p.inputType === 'DUO_KEYBOARD_P1' || p.inputType === 'DUO_KEYBOARD_P2');
@@ -1878,9 +1895,12 @@ function updatePlayers() {
             // Тело героя стоит на месте, игрок рулит полетом капли стрелками.
             // Двойная концентрация: Z или X заставляет тело реагировать, расходуя 1 очко хила.
             // Капля: босс -> 1.0 урона (без накопления хита шкалы хила); союзник -> +0.5 HP; пол/стена -> брызги.
+            if (p.waterDropCooldown > 0 && !p.waterDropActive) {
+                p.waterDropCooldown--;
+            }
             if ((p.type === 'WATER' && (p.stance === 'LIGHT' || window.isStoryMode)) || (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && (storyState.guardianDefeated || storyState.bluePowerUnlocked))) {
                 if (p.waterDropActive && !p.waterDrop) p.waterDropActive = false;
-                if (kWaterDrop && !p.prevWaterDropKey && !p.waterDropActive && !p.isHealing) {
+                if (kWaterDrop && !p.prevWaterDropKey && !p.waterDropActive && (p.waterDropCooldown || 0) <= 0 && !p.isHealing) {
                     let cost = window.isStoryMode ? 0 : 3;
                     let canAfford = window.isStoryMode ? true : (isLimited ? (sharedHealPoints >= cost) : ((sharedHeals * 8 + sharedHitCount) >= cost));
                     if (canAfford) {
@@ -1910,6 +1930,7 @@ function updatePlayers() {
             p.prevWaterDropKey = kWaterDrop;
 
             // Обновление Капельки воды
+            let wasWaterDropActive = !!p.waterDropActive;
             if (p.waterDropActive && p.waterDrop) {
                 slowMoTimer = Math.max(slowMoTimer, 2);
                 p.waterDrop.timer--;
@@ -2112,6 +2133,9 @@ function updatePlayers() {
                     p.waterDropActive = false;
                     p.waterDrop = null;
                 }
+            }
+            if (wasWaterDropActive && !p.waterDropActive) {
+                p.waterDropCooldown = 120; // 2.0 seconds at 60 FPS
             }
 
             // Вода с тросом: Ультимейт на Q (Кинжал с тросом и захват босса)
@@ -6014,6 +6038,158 @@ function drawPlayer(p) {
         }
         ctx.restore();
     }
+    // Hero holding weapon stabbed directly into the Heal Scroll (two-handed ritual grip)
+    if (p.holdingScrollWeapon && typeof storyState !== 'undefined' && storyState && storyState.healRitualStage === 'PROMPT_HEAL') {
+        let now = Date.now();
+        let hx = storyState.mireScrollHealX || 1918;
+        let hy = storyState.mireScrollHealY || 4846;
+        let glow = Math.min(1, storyState.healStabGlow || 1);
+        let bondProg = Math.min(1, (storyState.healHoldTimer || 0) / 30);
+        let pxCenter = p.x + (p.width || 30) * 0.5;
+        let dir = (hx >= pxCenter) ? 1 : -1;
+        let shoulderX = pxCenter + dir * 4;
+        let shoulderY = p.y + 18;
+
+        // Hilt sits slightly above and toward the hero from the scroll center so blade plunges straight into scroll
+        let hiltX = hx - dir * 13;
+        let hiltY = hy - 22;
+        let tipX = hx;
+        let tipY = hy + 3;
+
+        let bladeColor = (p.type === 'WATER') ? '#38bdf8'
+            : (p.type === 'AIR') ? '#facc15'
+            : (p.type === 'EARTH') ? '#4ade80'
+            : (p.type === 'FIRE' || p.type === 'FIRE_HALBERD') ? '#fb923c'
+            : '#e2e8f0';
+        let armColor = p.color || '#cbd5e1';
+
+        ctx.save();
+        // 1. Blade plunged straight into the scroll
+        ctx.shadowColor = bladeColor;
+        ctx.shadowBlur = 12 + glow * 14 + bondProg * 14;
+        ctx.strokeStyle = bladeColor;
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(hiltX, hiltY);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+
+        // Bright silver-white core along the blade
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(hiltX, hiltY);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+
+        // Crossguard perpendicular to blade
+        let ang = Math.atan2(tipY - hiltY, tipX - hiltX);
+        let perpX = -Math.sin(ang);
+        let perpY = Math.cos(ang);
+        let guardX = hiltX + Math.cos(ang) * 5;
+        let guardY = hiltY + Math.sin(ang) * 5;
+        let pommelX = hiltX - Math.cos(ang) * 9;
+        let pommelY = hiltY - Math.sin(ang) * 9;
+
+        ctx.shadowBlur = 6;
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(guardX - perpX * 8, guardY - perpY * 8);
+        ctx.lineTo(guardX + perpX * 8, guardY + perpY * 8);
+        ctx.stroke();
+
+        // Handle grip
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(guardX, guardY);
+        ctx.lineTo(pommelX, pommelY);
+        ctx.stroke();
+
+        // Pommel jewel
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath();
+        ctx.arc(pommelX, pommelY, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Hero's two arms reaching forward and gripping the hilt with both hands!
+        ctx.shadowBlur = 0;
+        let hand1X = hiltX - Math.cos(ang) * 2;
+        let hand1Y = hiltY - Math.sin(ang) * 2;
+        let hand2X = hiltX - Math.cos(ang) * 6.5;
+        let hand2Y = hiltY - Math.sin(ang) * 6.5;
+
+        // Back arm
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 5.0;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX - dir * 3, shoulderY + 1);
+        ctx.quadraticCurveTo((shoulderX + hand2X) * 0.5, shoulderY + 7, hand2X, hand2Y);
+        ctx.stroke();
+        ctx.strokeStyle = armColor;
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+
+        // Front arm
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 5.2;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX + dir * 2, shoulderY + 2);
+        ctx.quadraticCurveTo((shoulderX + hand1X) * 0.5, shoulderY + 9, hand1X, hand1Y);
+        ctx.stroke();
+        ctx.strokeStyle = armColor;
+        ctx.lineWidth = 3.0;
+        ctx.stroke();
+
+        // Both hands clasped tightly around the sword handle
+        ctx.fillStyle = "#f1f5f9";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(hand2X, hand2Y, 3.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(hand1X, hand1Y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Luminous energy flowing from the scroll up the blade into the hero's hands
+        let pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
+        ctx.strokeStyle = `rgba(224, 242, 254, ${(0.35 + pulse * 0.35 + bondProg * 0.3) * glow})`;
+        ctx.lineWidth = 1.8 + bondProg * 1.4;
+        ctx.shadowColor = "#7dd3fc";
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        let midX = (tipX + hand1X) * 0.5 + perpX * Math.sin(now * 0.018) * 5;
+        let midY = (tipY + hand1Y) * 0.5 + perpY * Math.sin(now * 0.018) * 5;
+        ctx.quadraticCurveTo(midX, midY, hand1X, hand1Y);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Subtle minimal water droplet cooldown indicator arc (no text, Silksong minimal)
+    if (p.waterDropCooldown > 0 && !p.waterDropActive && p.hp > 0 && !p.isDowned) {
+        let ratio = 1 - Math.min(1, p.waterDropCooldown / 120);
+        let cx = p.x + (p.width || 30) * 0.5;
+        let cy = p.y - 10;
+        ctx.save();
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+        ctx.stroke();
+        ctx.restore();
+    }
+
     if (hasSquash) {
         ctx.restore();
     }

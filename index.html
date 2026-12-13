@@ -34,9 +34,6 @@
                     <button class="spectator-reaction-btn" onclick="sendBroadcastReaction('👑')">👑</button>
                 </div>
             </div>
-
-            <!-- Discreet Corner Version Tag -->
-            <div class="game-version-display" style="position: absolute; bottom: 5px; right: 8px; font-size: 10px; color: rgba(255, 255, 255, 0.22); font-family: monospace; pointer-events: none; z-index: 5; user-select: none;">v92.1</div>
         </div>
         <div id="mobile-ui">
             <div id="joy-base"><div id="joy-stick"></div></div>
@@ -600,7 +597,7 @@
         </div>
     </div>
     
-    <div id="controls-container">
+    <div id="controls-container" style="display: none !important;">
         <div class="keyboard-hint">
             <b>Nintendo/Bluetooth:</b> D-Pad/Стик - Движение, B - Прыжок, Y - Атака (Вверх: Вверх+Y), A - Хил, R/RB - Спец, ZR - Рывок, R3 - Спец. Нить, L/LB - Стойка/Оружие (S)<br>
             <b>Silksong (Клав):</b> Стрелки-Бег, Z-Прыжок, X-Удар (Вверх: Вверх+X), F-Спец, A-Хил, C-Рывок, S-Стойка/Оружие, L-Спец. Нить<br>
@@ -1072,21 +1069,21 @@
     </div>
 
     <!-- Modular Game Scripts-->
-    <script src="constants.js?v=96.2"></script>
+    <script src="constants.js?v=97.3"></script>
     <script src="audio.js?v=96.1"></script>
-    <script src="controls.js?v=92.2"></script>
+    <script src="controls.js?v=97.2"></script>
     <script src="ai.js?v=92.0"></script>
-    <script src="player.js?v=96.2"></script>
+    <script src="player.js?v=97.1"></script>
     <script src="gfx_vfx.js?v=92.0"></script>
     <script src="lighting.js?v=92.0"></script>
-    <script src="pro_assets.js?v=94.4"></script>
-    <script src="story.js?v=96.4"></script>
+    <script src="pro_assets.js?v=97.1"></script>
+    <script src="story.js?v=97.3"></script>
     <script src="boss.js?v=92.0"></script>
     <script src="game.js?v=96.2"></script>
-    <script src="world_custom.js?v=96.1"></script>
-    <script src="world_systems.js?v=96.0"></script>
+    <script src="world_custom.js?v=97.1"></script>
+    <script src="world_systems.js?v=97.0"></script>
     <script src="official_map.js?v=96.0"></script>
-    <script src="editor.js?v=96.1"></script>
+    <script src="editor.js?v=97.1"></script>
     <script src="silksong_gfx.js?v=94.5"></script>
     <script src="cpp_bridge.js?v=93.2"></script>
     <script src="birthday_event.js?v=96.5"></script>

@@ -788,6 +788,9 @@
             }
         }
 
+        // --- A2. SPECIAL LOCKED & VINE WALLS (Key-Locked, Boss-Locked, Vine Barriers) ---
+        updateCustomSpecialWalls();
+
         // --- B. CUSTOM ENEMIES & MULTI-PHASE CUSTOM BOSSES ---
         let enemies = window.STORY_CUSTOM_ENEMIES || [];
         let plats = (typeof platforms !== 'undefined' && platforms) ? platforms : [];
@@ -1420,14 +1423,6 @@
             if (!en || en.dead) continue;
             if (en.x + (en.w || 36) >= cx - 80 && en.x <= cx + gw + 80 && en.y + (en.h || 28) >= cy - 80 && en.y <= cy + gh + 80) {
                 drawEnemySprite(ctx, en, now);
-                // Health bar when damaged
-                if (en.hp < (en.maxHp || 3)) {
-                    let bw = Math.max(28, en.w || 36);
-                    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-                    ctx.fillRect(en.x, en.y - 10, bw, 4);
-                    ctx.fillStyle = en.glowColor || '#4ade80';
-                    ctx.fillRect(en.x, en.y - 10, bw * Math.max(0, en.hp / (en.maxHp || 3)), 4);
-                }
             }
             if (en.projectiles && en.projectiles.length > 0) {
                 ctx.save();
@@ -1444,4 +1439,342 @@
         }
     }
     window.drawCustomWorldObjects = drawCustomWorldObjects;
+
+    // =========================================================================
+    // 4. SPECIAL EDITOR WALLS: KEY-LOCKED, BOSS-LOCKED & VINE WALLS
+    // =========================================================================
+    function isStoryBossDefeated(bossId) {
+        if (!bossId || bossId === 'none') return false;
+        if (typeof storyState !== 'undefined' && storyState) {
+            if (bossId === 'mire_boss' || bossId === 'mireBossDefeated') return !!storyState.mireBossDefeated;
+            if (bossId === 'guardian' || bossId === 'guardianDefeated') return !!storyState.guardianDefeated;
+            if (bossId === 'trials_demon' || bossId === 'trialsCleared') return !!storyState.trialsCleared;
+        }
+        let cleanId = bossId.startsWith('boss:') ? bossId.slice(5) : (bossId.startsWith('custom:') ? bossId.slice(7) : bossId);
+        let list = window.STORY_CUSTOM_ENEMIES || [];
+        let target = list.find(e => e && e.id === cleanId);
+        if (target) return !!target.dead;
+        return false;
+    }
+    window.isStoryBossDefeated = isStoryBossDefeated;
+
+    function getCustomWallKey(plat) {
+        if (plat.wallId) return plat.wallId;
+        return `w_${Math.round(plat.x)}_${Math.round(plat.y)}_${Math.round(plat.w || 0)}_${Math.round(plat.h || 0)}`;
+    }
+
+    function updateCustomSpecialWalls() {
+        if (typeof platforms === 'undefined' || !Array.isArray(platforms)) return;
+        let hasPlayers = (typeof players !== 'undefined' && Array.isArray(players) && players.length > 0);
+        if (typeof storyState !== 'undefined' && storyState && !storyState.unlockedCustomWalls) {
+            storyState.unlockedCustomWalls = {};
+        }
+
+        for (let i = 0; i < platforms.length; i++) {
+            let p = platforms[i];
+            if (!p) continue;
+            let lt = p.lockType || 'none';
+            if (lt === 'none' && !p.isVineWall) continue;
+
+            if (p._lockPulse > 0) p._lockPulse--;
+            if (p._openProg === undefined) p._openProg = 0;
+
+            let shouldBeOpen = false;
+            let wid = getCustomWallKey(p);
+
+            if (lt === 'boss') {
+                shouldBeOpen = isStoryBossDefeated(p.lockBossId || 'mire_boss');
+            } else if (lt === 'key') {
+                let already = (typeof storyState !== 'undefined' && storyState && storyState.unlockedCustomWalls && !!storyState.unlockedCustomWalls[wid]);
+                if (already) {
+                    shouldBeOpen = true;
+                } else if (hasPlayers) {
+                    let pw = p.w || 30, ph = p.h || 80;
+                    let nearBox = { x: p.x - 36, y: p.y - 24, w: pw + 72, h: ph + 48 };
+                    let touched = false;
+                    for (let pl of players) {
+                        if (!pl || pl.hp <= 0 || pl.isDowned) continue;
+                        let hBox = { x: pl.x, y: pl.y, w: pl.width || 30, h: pl.height || 45 };
+                        if (rectHit(hBox, nearBox)) { touched = true; break; }
+                    }
+                    if (touched) {
+                        let reqKey = p.lockKeyId || 'key_qwah';
+                        if (typeof window.hasStoryKey === 'function' && window.hasStoryKey(reqKey)) {
+                            shouldBeOpen = true;
+                            if (typeof storyState !== 'undefined' && storyState) {
+                                storyState.unlockedCustomWalls[wid] = true;
+                            }
+                            if (typeof playSound === 'function') {
+                                playSound('parry');
+                                playSound('lightChime');
+                            }
+                            if (typeof spawnImpactParticles === 'function') {
+                                spawnImpactParticles(p.x + pw * 0.5, p.y + ph * 0.5, {
+                                    count: 20, color: p.isVineWall ? '#4ade80' : '#facc15', coreColor: '#ffffff', speed: 4.0, dirY: -1.2, kind: 'spark'
+                                });
+                            }
+                            if (typeof triggerShake === 'function') triggerShake(4, 10);
+                            if (typeof autoSaveStoryProgress === 'function') autoSaveStoryProgress();
+                        } else {
+                            p._lockPulse = Math.max(p._lockPulse || 0, 22);
+                        }
+                    }
+                }
+            }
+
+            if (shouldBeOpen) {
+                let wasClosed = (p._openProg < 0.05 && p.solid !== false);
+                p._openProg = Math.min(1, p._openProg + 0.032);
+                if (p._openProg >= 0.45) p.solid = false;
+                if (wasClosed && lt === 'boss') {
+                    let pw = p.w || 30, ph = p.h || 80;
+                    if (typeof playSound === 'function') playSound('lightChime');
+                    if (typeof spawnImpactParticles === 'function') {
+                        spawnImpactParticles(p.x + pw * 0.5, p.y + ph * 0.5, {
+                            count: 22, color: p.isVineWall ? '#4ade80' : '#c084fc', coreColor: '#ffffff', speed: 4.5, dirY: -1.5, kind: 'spark'
+                        });
+                    }
+                }
+            } else if (lt === 'key' || lt === 'boss') {
+                p._openProg = Math.max(0, p._openProg - 0.05);
+                p.solid = true;
+            }
+        }
+    }
+    window.updateCustomSpecialWalls = updateCustomSpecialWalls;
+
+    function drawCustomSpecialWall(c, plat, isEditorPreview) {
+        if (!c || !plat) return false;
+        let lt = plat.lockType || 'none';
+        let isVine = !!plat.isVineWall;
+        if (!isVine && lt === 'none') return false;
+
+        let x = plat.x, y = plat.y, w = plat.w || 30, h = plat.h || 80;
+        let prog = isEditorPreview ? 0 : Math.max(0, Math.min(1, plat._openProg || 0));
+        let now = Date.now();
+        let isHorizontal = (w > h * 1.35);
+
+        c.save();
+
+        // Fully opened: show subtle open archway / clinging moss roots so player sees where barrier used to be
+        if (prog >= 0.99) {
+            if (isVine) {
+                c.globalAlpha = 0.45;
+                c.fillStyle = '#14532d';
+                if (!isHorizontal) {
+                    c.beginPath(); c.moveTo(x - 4, y); c.quadraticCurveTo(x + w * 0.5, y + 14, x + w + 4, y); c.fill();
+                    c.beginPath(); c.moveTo(x - 4, y + h); c.quadraticCurveTo(x + w * 0.5, y + h - 14, x + w + 4, y + h); c.fill();
+                } else {
+                    c.beginPath(); c.moveTo(x, y - 4); c.quadraticCurveTo(x + 14, y + h * 0.5, x, y + h + 4); c.fill();
+                    c.beginPath(); c.moveTo(x + w, y - 4); c.quadraticCurveTo(x + w - 14, y + h * 0.5, x + w, y + h + 4); c.fill();
+                }
+            }
+            c.restore();
+            return true;
+        }
+
+        let pulse = (plat._lockPulse || 0) > 0 ? (0.4 + 0.6 * Math.sin(now * 0.035)) : (0.5 + 0.25 * Math.sin(now * 0.005));
+
+        if (isVine) {
+            // --- LUSH SILKSONG VINE WALL (Organic interwoven tendrils, thorns & leaves) ---
+            let halfSpan = (isHorizontal ? w : h) * 0.5;
+            let curLen = halfSpan * (1 - prog);
+            let strands = Math.max(3, Math.min(7, Math.floor((isHorizontal ? h : w) / 9) + 2));
+
+            // Deep organic mossy shadow core inside the vine tangle
+            c.fillStyle = (lt === 'boss') ? 'rgba(20, 12, 32, 0.72)' : 'rgba(6, 26, 18, 0.76)';
+            if (!isHorizontal) {
+                c.fillRect(x + 2, y, w - 4, curLen);
+                c.fillRect(x + 2, y + h - curLen, w - 4, curLen);
+            } else {
+                c.fillRect(x, y + 2, curLen, h - 4);
+                c.fillRect(x + w - curLen, y + 2, curLen, h - 4);
+            }
+
+            let darkCol = (lt === 'boss') ? '#1e1033' : '#0b291c';
+            let midCol  = (lt === 'boss') ? '#4c1d95' : '#14532d';
+            let hiCol   = (lt === 'boss') ? '#c084fc' : (lt === 'key' ? '#86efac' : '#22c55e');
+            let leafCol = (lt === 'boss') ? '#a855f7' : '#4ade80';
+
+            for (let s = 0; s < strands; s++) {
+                let frac = (s + 0.5) / strands;
+                let sway = Math.sin(now * 0.0022 + s * 1.4 + x * 0.03) * 3.5;
+
+                if (!isHorizontal) {
+                    let ox = x + frac * w;
+                    // Top half tendril
+                    if (curLen > 4) {
+                        c.strokeStyle = (s % 2 === 0) ? midCol : darkCol;
+                        c.lineWidth = 4.5 + (s % 2) * 1.8;
+                        c.lineCap = 'round';
+                        c.beginPath();
+                        c.moveTo(ox, y);
+                        c.quadraticCurveTo(ox + sway + Math.sin(s * 2.1) * 7, y + curLen * 0.5, ox - sway * 0.6, y + curLen);
+                        c.stroke();
+
+                        c.strokeStyle = hiCol;
+                        c.lineWidth = 1.4;
+                        c.stroke();
+                    }
+                    // Bottom half tendril
+                    if (curLen > 4) {
+                        c.strokeStyle = (s % 2 === 0) ? darkCol : midCol;
+                        c.lineWidth = 4.5 + (s % 2) * 1.8;
+                        c.beginPath();
+                        c.moveTo(ox, y + h);
+                        c.quadraticCurveTo(ox - sway - Math.sin(s * 2.1) * 7, y + h - curLen * 0.5, ox + sway * 0.6, y + h - curLen);
+                        c.stroke();
+
+                        c.strokeStyle = hiCol;
+                        c.lineWidth = 1.4;
+                        c.stroke();
+                    }
+                } else {
+                    let oy = y + frac * h;
+                    if (curLen > 4) {
+                        c.strokeStyle = (s % 2 === 0) ? midCol : darkCol;
+                        c.lineWidth = 4.5 + (s % 2) * 1.8;
+                        c.lineCap = 'round';
+                        c.beginPath();
+                        c.moveTo(x, oy);
+                        c.quadraticCurveTo(x + curLen * 0.5, oy + sway + Math.sin(s * 2.1) * 7, x + curLen, oy - sway * 0.6);
+                        c.stroke();
+                        c.strokeStyle = hiCol;
+                        c.lineWidth = 1.4;
+                        c.stroke();
+
+                        c.strokeStyle = (s % 2 === 0) ? darkCol : midCol;
+                        c.lineWidth = 4.5 + (s % 2) * 1.8;
+                        c.beginPath();
+                        c.moveTo(x + w, oy);
+                        c.quadraticCurveTo(x + w - curLen * 0.5, oy - sway - Math.sin(s * 2.1) * 7, x + w - curLen, oy + sway * 0.6);
+                        c.stroke();
+                        c.strokeStyle = hiCol;
+                        c.lineWidth = 1.4;
+                        c.stroke();
+                    }
+                }
+            }
+
+            // Leaves & small organic thorns along the vine barrier
+            let step = 22;
+            c.fillStyle = leafCol;
+            if (!isHorizontal) {
+                for (let ly = y + 10; ly < y + h - 8; ly += step) {
+                    if (ly > y + curLen && ly < y + h - curLen) continue;
+                    let side = (Math.floor(ly / step) % 2 === 0) ? 1 : -1;
+                    let lx = x + w * 0.5 + side * (w * 0.35);
+                    c.beginPath();
+                    c.ellipse(lx, ly, 5.2, 2.4, side * 0.55, 0, Math.PI * 2);
+                    c.fill();
+                }
+            } else {
+                for (let lx = x + 10; lx < x + w - 8; lx += step) {
+                    if (lx > x + curLen && lx < x + w - curLen) continue;
+                    let side = (Math.floor(lx / step) % 2 === 0) ? 1 : -1;
+                    let ly = y + h * 0.5 + side * (h * 0.35);
+                    c.beginPath();
+                    c.ellipse(lx, ly, 2.4, 5.2, side * 0.55, 0, Math.PI * 2);
+                    c.fill();
+                }
+            }
+        } else {
+            // --- ORNATE STONE / IRON SEALED GATE (KEY-LOCKED OR BOSS-LOCKED) ---
+            let slideY = isHorizontal ? 0 : (h * prog);
+            let slideX = isHorizontal ? (w * prog) : 0;
+            let drawW = Math.max(0, w - slideX);
+            let drawH = Math.max(0, h - slideY);
+
+            let isBossLock = (lt === 'boss');
+            let baseGrad = c.createLinearGradient(x, y, x + w, y + h);
+            if (isBossLock) {
+                baseGrad.addColorStop(0, '#160b24');
+                baseGrad.addColorStop(0.5, '#0b0816');
+                baseGrad.addColorStop(1, '#1e0b2e');
+            } else {
+                baseGrad.addColorStop(0, '#1e2430');
+                baseGrad.addColorStop(0.5, '#111622');
+                baseGrad.addColorStop(1, '#1d222e');
+            }
+            c.fillStyle = baseGrad;
+            c.fillRect(x, y, drawW, drawH);
+
+            // Vertical wrought-iron bars / forged bands
+            c.strokeStyle = isBossLock ? 'rgba(168, 85, 247, 0.38)' : 'rgba(250, 204, 21, 0.32)';
+            c.lineWidth = 1.6;
+            c.strokeRect(x + 1, y + 1, Math.max(0, drawW - 2), Math.max(0, drawH - 2));
+
+            c.fillStyle = isBossLock ? 'rgba(192, 132, 252, 0.14)' : 'rgba(253, 224, 71, 0.12)';
+            if (!isHorizontal) {
+                for (let by = y + 16; by < y + drawH - 10; by += 28) {
+                    c.fillRect(x + 3, by, Math.max(0, drawW - 6), 3);
+                }
+            } else {
+                for (let bx = x + 16; bx < x + drawW - 10; bx += 28) {
+                    c.fillRect(bx, y + 3, 3, Math.max(0, drawH - 6));
+                }
+            }
+        }
+
+        // --- CENTER SEAL EMBLEM (Subtle keyhole for Key Lock, Horned Crest for Boss Lock) ---
+        if (lt !== 'none' && prog < 0.65) {
+            let cx = x + w * 0.5;
+            let cy = y + h * 0.5;
+            let sealAlpha = (1 - prog / 0.65);
+            c.globalAlpha = sealAlpha;
+
+            if (lt === 'key') {
+                // Warm golden keyhole sigil
+                c.shadowColor = '#facc15';
+                c.shadowBlur = 8 + pulse * 10;
+                c.fillStyle = '#0f172a';
+                c.strokeStyle = `rgba(250, 204, 21, ${0.65 + pulse * 0.35})`;
+                c.lineWidth = 2;
+                c.beginPath();
+                c.arc(cx, cy, 10, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                c.fillStyle = '#fde047';
+                c.beginPath();
+                c.arc(cx, cy - 2, 2.7, 0, Math.PI * 2);
+                c.fill();
+                c.beginPath();
+                c.moveTo(cx - 1.5, cy);
+                c.lineTo(cx + 1.5, cy);
+                c.lineTo(cx + 2.4, cy + 5.5);
+                c.lineTo(cx - 2.4, cy + 5.5);
+                c.closePath();
+                c.fill();
+            } else if (lt === 'boss') {
+                // Ominous Silksong horned boss crest sigil
+                c.shadowColor = '#c084fc';
+                c.shadowBlur = 10 + pulse * 10;
+                c.fillStyle = '#0c0618';
+                c.strokeStyle = `rgba(192, 132, 252, ${0.65 + pulse * 0.35})`;
+                c.lineWidth = 2;
+                c.beginPath();
+                c.arc(cx, cy, 11, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                // Minimalist horned mask emblem
+                c.strokeStyle = '#e9d5ff';
+                c.lineWidth = 1.8;
+                c.beginPath();
+                c.moveTo(cx - 5, cy - 2); c.quadraticCurveTo(cx - 8, cy - 9, cx - 3, cy - 11);
+                c.moveTo(cx + 5, cy - 2); c.quadraticCurveTo(cx + 8, cy - 9, cx + 3, cy - 11);
+                c.stroke();
+                c.fillStyle = '#f43f5e';
+                c.beginPath();
+                c.arc(cx - 3, cy + 1, 1.8, 0, Math.PI * 2);
+                c.arc(cx + 3, cy + 1, 1.8, 0, Math.PI * 2);
+                c.fill();
+            }
+        }
+
+        c.restore();
+        return true;
+    }
+    window.drawCustomSpecialWall = drawCustomSpecialWall;
 })();

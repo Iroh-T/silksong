@@ -1481,7 +1481,7 @@ async function openStorySlotsScreen() {
     let canFull = (typeof isFullGameAllowed === 'function') ? isFullGameAllowed(cur) : (typeof isCreatorUser === 'function' && isCreatorUser(cur));
     if (!canFull) {
         if (typeof showTutorialAlert === 'function') {
-            showTutorialAlert("🔒 Режим «Полная игра» доступен Создателю (РЫБа) и друзьям (Ярослав, Даша)!");
+            showTutorialAlert("🔒 Режим «Полная игра» доступен Создателю (РЫБа) и друзьям (Ярослав, Даша, Никита)!");
         }
         openScreen('mode-select');
         return;
