@@ -6032,9 +6032,14 @@ function startCodexPreviewAnimation() {
     // No-op: Full text encyclopedia layout active
 }
 
-// Global Escape listener to close codex modal
+// Global Escape listener to close codex & story handbook modals
 window.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
+        let hbModal = document.getElementById('story-handbook-modal');
+        if (hbModal && hbModal.style.display !== 'none' && typeof closeStoryHandbookModal === 'function') {
+            closeStoryHandbookModal();
+            return;
+        }
         let modal = document.getElementById('hero-codex-modal');
         if (modal && modal.style.display !== 'none') {
             closeHeroCodexModal();

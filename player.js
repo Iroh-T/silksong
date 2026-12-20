@@ -75,6 +75,7 @@ function createPlayer(id, type, keysObj, inputType, startX) {
         // v98 Story Energy & Solid-Light Weapon fields
         energy: 100, maxEnergy: 100,
         lightWeaponActive: false, weaponSummonTimer: 0, weaponDissolveTimer: 0, _justDespawnedWeapon: false,
+        _xDoubleTapTimer: 0,
         isUnarmedStrike: false,
         demonCalmed: false, demonCalmIdleTimer: 0, demonRelapseDashes: 0, demonRelapseDrops: 0
     };
@@ -95,16 +96,16 @@ function createPlayer(id, type, keysObj, inputType, startX) {
 // STORY MODE ENERGY, SOLID-LIGHT WEAPONS & WATER DEMON THRESHOLD HELPERS
 // =============================================================================
 function isStoryEnergyActive() {
-    return !!(typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState && storyState.stanceUnlocked);
+    return !!(typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && storyState && storyState.bluePowerUnlocked);
 }
 window.isStoryEnergyActive = isStoryEnergyActive;
 
 function usesSolidLightWeapon(p) {
     if (!p) return false;
     if (p.type === 'WATER') return p.stance !== 'DEMON';
-    if (p.type === 'AIR' || p.type === 'EARTH' || p.type === 'WATER_ROPE' || p.type === 'FIRE_HALBERD') return true;
+    if (p.type === 'EARTH' || p.type === 'WATER_ROPE' || p.type === 'FIRE_HALBERD') return true;
     if (p.type === 'STAMINA') return p.weaponMode === 'BLUE'; // 4th hero: metal sword in mode 1, solid-light daggers in mode 2
-    return false; // FIRE uses metal rapier
+    return false; // AIR uses weighted trap (no S toggle), FIRE uses metal rapier
 }
 window.usesSolidLightWeapon = usesSolidLightWeapon;
 
@@ -112,10 +113,228 @@ function hasStoryActiveWeapon(p) {
     if (!p) return false;
     if (!isStoryEnergyActive()) return true;
     if (p.type === 'WATER' && p.stance === 'DEMON') return true; // Uses Demonic Dagger
-    if (!usesSolidLightWeapon(p)) return true; // Metal weapon is always physical
+    if (!usesSolidLightWeapon(p)) return true; // Air weighted trap or metal weapon is always ready
     return !!p.lightWeaponActive;
 }
 window.hasStoryActiveWeapon = hasStoryActiveWeapon;
+
+// Determines how a hero's held weapon is rendered in Story Mode vs Arena:
+// - 'CLASSIC': Arena/non-story modes (standard physical weapons)
+// - 'TRIAL': Story Mode strictly during active Trials (physical trial sword / twin hunting daggers)
+// - 'SOLID_LIGHT': Story Mode after Blue Power when lightWeaponActive === true
+// - 'DEMON_DAGGER': Story Mode WATER in DEMON stance
+// - 'NONE': Story Mode unarmed (before Trials, or after Blue Power when weapon is put away, or AIR)
+function getStoryHeroWeaponVisualMode(p) {
+    if (!p) return 'NONE';
+    if (typeof window === 'undefined' || !window.isStoryMode) return 'CLASSIC';
+    if (p.type === 'AIR') return 'NONE';
+    if (p.type === 'WATER' && p.stance === 'DEMON') return 'DEMON_DAGGER';
+
+    if (isStoryEnergyActive()) {
+        if (usesSolidLightWeapon(p)) {
+            return p.lightWeaponActive ? 'SOLID_LIGHT' : 'NONE';
+        }
+        return 'CLASSIC';
+    }
+
+    // Before Blue Power in Story Mode: physical steel sword / hunting daggers ONLY during active Trials!
+    let inActiveTrial = !!(typeof storyTrials !== 'undefined' && storyTrials && storyTrials.active && !storyTrials.trialsCleared && typeof storyState !== 'undefined' && storyState && storyState.trialsWeaponGranted);
+    if (p.type === 'WATER' || p.type === 'EARTH') {
+        return inActiveTrial ? 'TRIAL' : 'NONE';
+    }
+    return 'CLASSIC';
+}
+window.getStoryHeroWeaponVisualMode = getStoryHeroWeaponVisualMode;
+
+// Story Mode Air Hero [F]: Forward Wind Gust — 0.5 dmg, strong knockback, blows projectiles, costs 5% energy after Blue Power
+function triggerStoryAirWindGust(p) {
+    if (!p) return;
+    p.airAttackTimer = 18;
+    p.attackCooldown = 26;
+    let facing = p.facingRight ? 1 : -1;
+    let reach = 220;
+    let windBox = {
+        x: p.facingRight ? p.x + p.width : p.x - reach,
+        y: p.y - 22,
+        width: reach,
+        height: p.height + 44
+    };
+
+    if (typeof playSound === 'function') {
+        playSound('wind');
+        playSound('throw');
+    }
+    if (typeof triggerVibration === 'function') triggerVibration('attack');
+    if (typeof triggerShake === 'function') triggerShake(4, 8);
+    if (typeof applyPhysicsPushToLeaves === 'function') {
+        applyPhysicsPushToLeaves(p.x + (p.facingRight ? reach * 0.5 : -reach * 0.5), p.y + p.height * 0.5, 22);
+    }
+
+    let hitAny = false;
+    const spawnWindHitFx = (ex, ey) => {
+        if (typeof voidExplosions !== 'undefined') {
+            voidExplosions.push({ x: ex, y: ey, timer: 14, isWhite: true, isOrange: false, r: 24 });
+        }
+    };
+
+    if (typeof storyState !== 'undefined' && storyState) {
+        // Blow away spore projectiles in front of Air
+        if (Array.isArray(storyState.sporeProjectiles)) {
+            for (let i = storyState.sporeProjectiles.length - 1; i >= 0; i--) {
+                let pr = storyState.sporeProjectiles[i];
+                if (pr && rectIntersect(windBox, { x: pr.x - 8, y: pr.y - 8, width: 16, height: 16 })) {
+                    spawnWindHitFx(pr.x, pr.y);
+                    storyState.sporeProjectiles.splice(i, 1);
+                }
+            }
+        }
+        // 1. Moss Crawlers
+        if (Array.isArray(storyState.mossCrawlers)) {
+            for (let mc of storyState.mossCrawlers) {
+                if (!mc || mc.hp <= 0) continue;
+                if (rectIntersect(windBox, { x: mc.x, y: mc.y, width: mc.w, height: mc.h })) {
+                    mc.hp -= 0.5;
+                    mc.hitTimer = 14;
+                    let pushedX = mc.x + facing * 48;
+                    if (mc.startX !== undefined && mc.endX !== undefined) {
+                        pushedX = Math.max(mc.startX, Math.min(mc.endX, pushedX));
+                    }
+                    mc.x = pushedX;
+                    mc.vx = facing * Math.abs(mc.vx || 1.2);
+                    mc.facingRight = facing > 0;
+                    spawnWindHitFx(mc.x + mc.w * 0.5, mc.y + mc.h * 0.5);
+                    hitAny = true;
+                }
+            }
+        }
+        // 2. Silk Flies
+        if (Array.isArray(storyState.silkFlies)) {
+            for (let sf of storyState.silkFlies) {
+                if (!sf || sf.hp <= 0) continue;
+                if (rectIntersect(windBox, { x: sf.x, y: sf.y, width: sf.w, height: sf.h })) {
+                    sf.hp -= 0.5;
+                    sf.hitTimer = 14;
+                    sf.x += facing * 55;
+                    sf.vx = facing * 6;
+                    spawnWindHitFx(sf.x + sf.w * 0.5, sf.y + sf.h * 0.5);
+                    hitAny = true;
+                }
+            }
+        }
+        // 3. Spore Spitters
+        if (Array.isArray(storyState.sporeSpitters)) {
+            for (let sp of storyState.sporeSpitters) {
+                if (!sp || sp.hp <= 0) continue;
+                if (rectIntersect(windBox, { x: sp.x, y: sp.y, width: sp.w, height: sp.h })) {
+                    sp.hp -= 0.5;
+                    sp.hitTimer = 14;
+                    sp.x += facing * 34;
+                    spawnWindHitFx(sp.x + sp.w * 0.5, sp.y + sp.h * 0.5);
+                    hitAny = true;
+                }
+            }
+        }
+        // 4. Mire Arena Enemies & their projectiles
+        if (Array.isArray(storyState.mireArenaEnemies)) {
+            for (let en of storyState.mireArenaEnemies) {
+                if (!en || en.hp <= 0) continue;
+                if (Array.isArray(en.spitProjectiles)) {
+                    for (let j = en.spitProjectiles.length - 1; j >= 0; j--) {
+                        let spP = en.spitProjectiles[j];
+                        if (spP && rectIntersect(windBox, { x: spP.x - 8, y: spP.y - 8, width: 16, height: 16 })) {
+                            spawnWindHitFx(spP.x, spP.y);
+                            en.spitProjectiles.splice(j, 1);
+                        }
+                    }
+                }
+                if (rectIntersect(windBox, { x: en.x, y: en.y, width: en.w, height: en.h })) {
+                    en.hp -= 0.5;
+                    en.hitTimer = 14;
+                    en.vx = facing * 10;
+                    en.x += facing * 36;
+                    spawnWindHitFx(en.x + en.w * 0.5, en.y + en.h * 0.5);
+                    hitAny = true;
+                }
+            }
+        }
+        // 5. Mire Boss
+        if (storyState.mireBoss && storyState.mireBoss.hp > 0 && (storyState.mireBoss.invuln || 0) <= 0) {
+            let b = storyState.mireBoss;
+            if (rectIntersect(windBox, { x: b.x, y: b.y, width: b.w, height: b.h })) {
+                b.hp -= 0.5;
+                b.hitTimer = 14;
+                b.vx = facing * 7;
+                b.x += facing * 26;
+                spawnWindHitFx(b.x + b.w * 0.5, b.y + b.h * 0.5);
+                hitAny = true;
+            }
+        }
+        // 6. Prologue Guardian
+        if (storyState.guardian && storyState.guardian.hp > 0) {
+            let g = storyState.guardian;
+            if (rectIntersect(windBox, { x: g.x - g.w / 2, y: g.y, width: g.w, height: g.h })) {
+                g.hp -= 0.5;
+                g.hitFlash = 14;
+                g.x += facing * 34;
+                spawnWindHitFx(g.x, g.y + g.h * 0.5);
+                hitAny = true;
+            }
+        }
+    }
+
+    // 7. Trials Enemies (Mannequins, Stage 3 Targets, Stage 4 Demon)
+    if (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.active) {
+        if (Array.isArray(storyTrials.mannequins)) {
+            for (let m of storyTrials.mannequins) {
+                if (!m || m.hp <= 0) continue;
+                let mBox = { x: m.x - 18, y: m.y - 50, width: 36, height: 50 };
+                if (rectIntersect(windBox, mBox)) {
+                    m.hp -= 0.5;
+                    m.hitFlash = 14;
+                    m.vx = facing * 10;
+                    m.x = Math.max(4850, Math.min(6250, m.x + facing * 44));
+                    spawnWindHitFx(m.x, m.y - 25);
+                    hitAny = true;
+                }
+            }
+        }
+        if (storyTrials.stage === 3 && Array.isArray(storyTrials.targets)) {
+            for (let i = storyTrials.targets.length - 1; i >= 0; i--) {
+                let trg = storyTrials.targets[i];
+                let tBox = { x: trg.x - trg.r, y: trg.y - trg.r, width: trg.r * 2, height: trg.r * 2 };
+                if (rectIntersect(windBox, tBox)) {
+                    spawnWindHitFx(trg.x, trg.y);
+                    storyTrials.targets.splice(i, 1);
+                    hitAny = true;
+                }
+            }
+        }
+        if (storyTrials.stage === 4 && storyTrials.demon && storyTrials.demon.hp > 0) {
+            let d = storyTrials.demon;
+            let dBox = { x: d.x - 30, y: d.y, width: 60, height: 85 };
+            if (rectIntersect(windBox, dBox)) {
+                d.hp -= 0.5;
+                d.hitFlash = 14;
+                d.x = Math.max(4860, Math.min(6240, d.x + facing * 36));
+                spawnWindHitFx(d.x, d.y + 40);
+                hitAny = true;
+            }
+        }
+    }
+
+    // 8. Custom World Enemies (world_custom.js)
+    if (typeof window.applyStoryWindGustToCustomEnemies === 'function') {
+        if (window.applyStoryWindGustToCustomEnemies(windBox, facing, p)) {
+            hitAny = true;
+        }
+    }
+
+    if (hitAny) {
+        if (typeof grantStoryTeamHealHit === 'function') grantStoryTeamHealHit();
+        if (typeof playSound === 'function') playSound('hitBoss');
+    }
+}
+window.triggerStoryAirWindGust = triggerStoryAirWindGust;
 
 function getStoryMaxHealPoints() {
     let n = (typeof players !== 'undefined' && Array.isArray(players)) ? players.filter(Boolean).length : 1;
@@ -1345,8 +1564,8 @@ function updatePlayers() {
                 else if (p.comboBufferSpecTimer > 0) p.comboBufferSpecTimer--;
 
                 let canDoComboQ = (p.type === 'WATER_ROPE') || (p.type === 'STAMINA' && p.weaponMode === 'PINK');
-                let isStoryDropletUnlocked = (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && (storyState.guardianDefeated || storyState.bluePowerUnlocked));
-                let canDoWaterDrop = (p.type === 'WATER' && (p.stance === 'LIGHT' || window.isStoryMode)) || isStoryDropletUnlocked;
+                let isStoryDropletUnlocked = (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && (storyState.comboUnlocked || storyState.guardianDefeated || storyState.bluePowerUnlocked));
+                let canDoWaterDrop = (p.type === 'WATER') && (p.stance === 'LIGHT' || isStoryDropletUnlocked);
 
                 // Прямые одноклавишные шорткаты:
                 // - В сюжетке: Капелька воды на одну кнопку F (kSpec / KeyF)
@@ -1411,6 +1630,7 @@ function updatePlayers() {
         // + 1%/sec Passive Upkeep + Water <33% Purple Energy Demon & 4s Stillness Calm
         // =========================================================================
         if (p.weaponDissolveTimer > 0) p.weaponDissolveTimer--;
+        if (p.airAttackTimer > 0) p.airAttackTimer--;
 
         if (isStoryEnergyActive()) {
             let inBenchOrCutscene = (typeof storyState !== 'undefined' && storyState &&
@@ -1459,6 +1679,9 @@ function updatePlayers() {
                             p.weaponDissolveTimer = 18;
                             p.weaponSummonTimer = 0;
                             p._justDespawnedWeapon = true;
+                            if (typeof storyState !== 'undefined' && storyState && storyState.solidLightWeaponSummonedOnce) {
+                                storyState.solidLightPromptActive = false;
+                            }
                             if (typeof playSound === 'function') playSound('lightChime');
                         }
                     } else if (!p._justDespawnedWeapon) {
@@ -1469,6 +1692,7 @@ function updatePlayers() {
                                 p._justDespawnedWeapon = true;
                                 spendStoryEnergy(p, 2.0);
                                 p.lightWeaponActive = true;
+                                if (typeof storyState !== 'undefined' && storyState) storyState.solidLightWeaponSummonedOnce = true;
                                 if (typeof playSound === 'function') {
                                     playSound('lightChime');
                                     playSound('slash');
@@ -1529,6 +1753,34 @@ function updatePlayers() {
                             }
                         }
                     }
+                }
+
+                // 5. Breather / Rest Mechanic (Передышка): standing still 2s (120f) without Solid-Light Weapon restores +1% Energy every 0.33s (20f)
+                let breatherStill = !p.lightWeaponActive && !p.isDowned && p.hp > 0 &&
+                    !kLeft && !kRight && !kJump && !kAttack && !kDash &&
+                    !kWaterDrop && !kHeal && !kStance &&
+                    Math.abs(p.vx) < 0.35 && Math.abs(p.vy) < 1.2 &&
+                    p.attackTimer <= 0 && !p.waterDropActive && !p.isHealing &&
+                    !(typeof storyState !== 'undefined' && storyState && storyState.step === 'BENCH_REST');
+                if (breatherStill) {
+                    p.breatherIdleTimer = (p.breatherIdleTimer || 0) + 1;
+                    if (p.breatherIdleTimer >= 120) {
+                        p.isBreatherActive = true;
+                        p.breatherTickTimer = (p.breatherTickTimer || 0) + 1;
+                        if (p.breatherTickTimer >= 20) { // 0.33 sec at 60 FPS
+                            p.breatherTickTimer = 0;
+                            if ((p.energy ?? 100) < (p.maxEnergy || 100)) {
+                                restoreStoryEnergy(p, 1);
+                            }
+                        }
+                    } else {
+                        p.isBreatherActive = false;
+                        p.breatherTickTimer = 0;
+                    }
+                } else {
+                    p.breatherIdleTimer = 0;
+                    p.breatherTickTimer = 0;
+                    p.isBreatherActive = false;
                 }
             }
             if (p.type === 'STAMINA' && kStance && !p.prevStanceKey && !p.lightWeaponActive) {
@@ -1594,7 +1846,7 @@ function updatePlayers() {
                     playSound('bladeSpin');
                     applyPhysicsPushToLeaves(p.x + 15, p.y + 25, 14);
                     actionTaken = true;
-                } else if (p.type === 'AIR') {
+                } else if (p.type === 'AIR' && !isStory) {
                     // Воздух S-способность: «Воздушные атаки» (урон 0.5, 3 очка хила, 1.75 алебарды = 227.5 px, отменяет атаки босса воздух/ветер, сбивает сюрикены, отбрасывает)
                     p.airAttackTimer = 18;
                     p.attackCooldown = 24;
@@ -2134,7 +2386,7 @@ function updatePlayers() {
             if (p.waterDropCooldown > 0 && !p.waterDropActive) {
                 p.waterDropCooldown--;
             }
-            if ((p.type === 'WATER' && (p.stance === 'LIGHT' || window.isStoryMode)) || (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && (storyState.guardianDefeated || storyState.bluePowerUnlocked))) {
+            if (p.type === 'WATER' && (p.stance === 'LIGHT' || (typeof window !== 'undefined' && window.isStoryMode && typeof storyState !== 'undefined' && (storyState.comboUnlocked || storyState.guardianDefeated || storyState.bluePowerUnlocked)))) {
                 if (p.waterDropActive && !p.waterDrop) p.waterDropActive = false;
                 if (kWaterDrop && !p.prevWaterDropKey && !p.waterDropActive && (p.waterDropCooldown || 0) <= 0 && !p.isHealing) {
                     let cost = window.isStoryMode ? 0 : 3;
@@ -2382,7 +2634,7 @@ function updatePlayers() {
                 }
             }
             if (wasWaterDropActive && !p.waterDropActive) {
-                p.waterDropCooldown = 120; // 2.0 seconds at 60 FPS
+                p.waterDropCooldown = 90; // 1.5 seconds at 60 FPS
             }
 
             // Вода с тросом: Ультимейт на Q (Кинжал с тросом и захват босса)
@@ -2627,6 +2879,19 @@ function updatePlayers() {
                     let ab = p.abilities[intendedSlot] || (intendedSlot === 'top' ? 'shuriken' : 'whirlwind');
                     if (ab && ab !== 'none') {
                         executeAbility(p, ab);
+                    }
+                    p.prevDaggerKey = true;
+                }
+            } else if (p.type === 'AIR' && typeof window !== 'undefined' && window.isStoryMode) {
+                // Story Mode Air [F]: Forward Wind Gust (0.5 dmg, strong knockback, costs 5% energy after Blue Power)
+                let airFKey = kSpec || ((p.inputType !== 'AI' && !p.isAi && p.inputType !== 'ONLINE_REMOTE' && !isDuoKeyboard) && isKeyPressed(['KeyF', 'KeyА', 'f', 'F', 'а', 'А']));
+                if (airFKey && !p.prevDaggerKey && !p.isHealing && p.attackCooldown <= 0 && (p.airAttackTimer || 0) <= 0) {
+                    let canAffordWind = !isStoryEnergyActive() || (p.energy ?? 100) >= 5.0;
+                    if (canAffordWind) {
+                        if (isStoryEnergyActive()) {
+                            spendStoryEnergy(p, 5.0);
+                        }
+                        triggerStoryAirWindGust(p);
                     }
                     p.prevDaggerKey = true;
                 }
@@ -3456,14 +3721,15 @@ function updatePlayers() {
                     let doUnarmedPunch = false;
                     if (isStoryEnergyActive()) {
                         let isDemonDagger = (p.type === 'WATER' && p.stance === 'DEMON');
-                        let canUseWeapon = isDemonDagger || (hasStoryActiveWeapon(p) && (p.energy ?? 100) >= 1.5);
-                        if (!isDemonDagger && p.lightWeaponActive && (p.energy ?? 100) < 1.5) {
+                        let atkEnergyCost = (p.type === 'EARTH') ? 0.75 : ((p.type === 'AIR') ? 4.0 : 1.5);
+                        let canUseWeapon = isDemonDagger || (hasStoryActiveWeapon(p) && (p.energy ?? 100) >= atkEnergyCost);
+                        if (!isDemonDagger && p.lightWeaponActive && usesSolidLightWeapon(p) && (p.energy ?? 100) < atkEnergyCost) {
                             p.lightWeaponActive = false;
                             p.weaponDissolveTimer = 14;
                         }
                         if (canUseWeapon) {
                             p.isUnarmedStrike = false;
-                            spendStoryEnergy(p, 1.5); // 1.5% energy per X attack
+                            spendStoryEnergy(p, atkEnergyCost);
                         } else {
                             p.isUnarmedStrike = true;
                             doUnarmedPunch = true;
@@ -4835,6 +5101,129 @@ function drawDetailedHalberd(ctx, x, y, angle, poleLen = 48) {
     ctx.restore();
 }
 
+// --- SOLID-LIGHT & DEMON WEAPON RENDERERS (Story Mode Post-Blue Power) ---
+function drawSolidLightSword(ctx, x, y, angle, len = 28, glowColor = "#38bdf8") {
+    let shimmer = 0.78 + 0.22 * Math.sin(Date.now() * 0.009);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Pure condensed light diamond focus at grip (no metal hilt/crossguard!)
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 11 * shimmer;
+    ctx.fillStyle = "rgba(224, 242, 254, 0.9)";
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(1, -3.2);
+    ctx.lineTo(4.5, 0);
+    ctx.lineTo(1, 3.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Translucent faceted solid-light blade
+    ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(4, -3.4);
+    ctx.lineTo(len - 5, -2.0);
+    ctx.lineTo(len, 0);
+    ctx.lineTo(len - 5, 2.0);
+    ctx.lineTo(4, 3.4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Luminous edge outline
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Brilliant pure-white crystal core
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(len - 1.5, 0);
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Earth Hero's Twin Short Fast Solid-Light Daggers (distinct compact faceted emerald blades)
+function drawSolidLightDagger(ctx, x, y, angle, len = 14, glowColor = "#4ade80") {
+    let shimmer = 0.8 + 0.2 * Math.sin(Date.now() * 0.012);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 10 * shimmer;
+
+    // Tiny emerald light focus ring at palm
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 2.0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Short, sleek curved solid-light fang blade
+    ctx.fillStyle = "rgba(74, 222, 128, 0.65)";
+    ctx.beginPath();
+    ctx.moveTo(0, -1.8);
+    ctx.quadraticCurveTo(len * 0.55, -3.2, len, -0.4);
+    ctx.quadraticCurveTo(len * 0.55, 2.4, 0, 1.8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    // Crisp mint-white razor core
+    ctx.strokeStyle = "#f0fdf4";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(1, 0);
+    ctx.quadraticCurveTo(len * 0.5, -0.6, len - 1, -0.3);
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Water Hero in Demon Form: Curved Violet Demonic Dagger
+function drawDemonDagger(ctx, x, y, angle, len = 18) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.shadowColor = "#d946ef";
+    ctx.shadowBlur = 11;
+
+    // Dark violet hilt nub
+    ctx.strokeStyle = "#701a75";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(1, 0);
+    ctx.stroke();
+
+    // Wicked curved demonic blade
+    ctx.fillStyle = "rgba(192, 132, 252, 0.72)";
+    ctx.strokeStyle = "#d946ef";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(1, -2.2);
+    ctx.quadraticCurveTo(len * 0.55, -4.4, len, -1.5);
+    ctx.quadraticCurveTo(len * 0.58, 1.8, 1, 2.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#fae8ff";
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(2, -0.3);
+    ctx.quadraticCurveTo(len * 0.55, -2.0, len - 1, -1.3);
+    ctx.stroke();
+    ctx.restore();
+}
+
 // --- ARTICULATED STICKMAN HERO SYSTEM (v73) ---
 function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bodyColor) {
     ctx.save();
@@ -4842,6 +5231,34 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = bodyColor;
+
+    // Bare-handed close-quarters punch (when weapon is put away / 0 energy after Blue Power)
+    if (p.isUnarmedStrike) {
+        let punchReach = 8 + Math.sin(atkProg * Math.PI) * 12;
+        let handX = shX + facing * punchReach;
+        let handY = shY + 2;
+        if (p.attackType === 'UP') {
+            handX = shX + facing * 3;
+            handY = shY - 8 - Math.sin(atkProg * Math.PI) * 10;
+        } else if (p.attackType === 'DOWN') {
+            handX = shX + facing * 3;
+            handY = shY + 10 + Math.sin(atkProg * Math.PI) * 8;
+        }
+        // Rear guard arm
+        ctx.beginPath();
+        ctx.moveTo(shX, shY);
+        ctx.lineTo(shX - facing * 5, shY + 5);
+        ctx.stroke();
+        // Front punching arm
+        ctx.beginPath();
+        ctx.moveTo(shX, shY);
+        ctx.lineTo(handX, handY);
+        ctx.stroke();
+        ctx.restore();
+        return;
+    }
+
+    let wMode = getStoryHeroWeaponVisualMode(p);
 
     if (p.type === 'FIRE') {
         // Fire Rapier Thrust (Fencer lunge)
@@ -4868,7 +5285,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         drawDetailedRapier(ctx, handX, handY, facing > 0 ? 0 : Math.PI, 34, p.heatBladeTimer > 0);
 
     } else if (p.type === 'AIR') {
-        // Air Hero: Кидает ветряные ловушки! Меча у него нет!
+        // Air Hero: Кидает ветряные ловушки с грузиками! Меча у него нет!
         let throwAng = -Math.PI * 0.35 + atkProg * Math.PI * 0.65;
         let armReach = 16 + Math.sin(atkProg * Math.PI) * 4;
         let elX = shX + facing * Math.cos(throwAng - 0.2) * (armReach * 0.55);
@@ -4907,7 +5324,7 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.restore();
 
     } else if (p.type === 'EARTH') {
-        // Earth Hero: 2 detailed hunting daggers
+        // Earth Hero: 2 short fast daggers (Trial/Arena = physical hunting daggers; Post-Blue = twin short solid-light daggers)
         let isFirstStrike = atkProg < 0.5;
         let subProg = isFirstStrike ? (atkProg * 2) : ((atkProg - 0.5) * 2);
 
@@ -4921,7 +5338,12 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.lineTo(h1X, h1Y);
         ctx.stroke();
 
-        drawDetailedDagger(ctx, h1X, h1Y, facing > 0 ? ang1 : (Math.PI - ang1), 20, "#22c55e");
+        let d1Ang = facing > 0 ? ang1 : (Math.PI - ang1);
+        if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+            drawDetailedDagger(ctx, h1X, h1Y, d1Ang, 20, "#22c55e");
+        } else if (wMode === 'SOLID_LIGHT') {
+            drawSolidLightDagger(ctx, h1X, h1Y, d1Ang, 15, "#4ade80");
+        }
 
         // Arm 2 (Second dagger follow-up slash)
         let ang2 = 0.5 - (isFirstStrike ? 0 : subProg * 0.9);
@@ -4933,7 +5355,12 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
         ctx.lineTo(h2X, h2Y);
         ctx.stroke();
 
-        drawDetailedDagger(ctx, h2X, h2Y, facing > 0 ? ang2 : (Math.PI - ang2), 18, "#4ade80");
+        let d2Ang = facing > 0 ? ang2 : (Math.PI - ang2);
+        if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+            drawDetailedDagger(ctx, h2X, h2Y, d2Ang, 18, "#4ade80");
+        } else if (wMode === 'SOLID_LIGHT') {
+            drawSolidLightDagger(ctx, h2X, h2Y, d2Ang, 13.5, "#86efac");
+        }
 
     } else if (p.type === 'FIRE_HALBERD') {
         // Fire Halberd: Two-handed polearm sweep
@@ -5043,8 +5470,13 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
             ctx.lineTo(handX, handY);
             ctx.stroke();
 
-            // Sword plunged vertically downwards!
-            drawDetailedSword(ctx, handX, handY, Math.PI * 0.5, 30, (p.stance === 'DEMON'));
+            if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+                drawDetailedSword(ctx, handX, handY, Math.PI * 0.5, 30, (p.stance === 'DEMON'));
+            } else if (wMode === 'SOLID_LIGHT') {
+                drawSolidLightSword(ctx, handX, handY, Math.PI * 0.5, 29, "#38bdf8");
+            } else if (wMode === 'DEMON_DAGGER') {
+                drawDemonDagger(ctx, handX, handY, Math.PI * 0.5, 19);
+            }
 
         } else {
             // Horizontal / Upward Sword Slash (Меч Воды)
@@ -5062,9 +5494,14 @@ function drawStickmanWeaponStrike(p, shX, shY, facing, atkProg, patternColor, bo
             ctx.lineTo(handX, handY);
             ctx.stroke();
 
-            // Detailed Steel Needle-Sword model
             let sAng = facing > 0 ? swingAng : (Math.PI - swingAng);
-            drawDetailedSword(ctx, handX, handY, sAng, 30, (p.stance === 'DEMON'));
+            if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+                drawDetailedSword(ctx, handX, handY, sAng, 30, (p.stance === 'DEMON'));
+            } else if (wMode === 'SOLID_LIGHT') {
+                drawSolidLightSword(ctx, handX, handY, sAng, 29, "#38bdf8");
+            } else if (wMode === 'DEMON_DAGGER') {
+                drawDemonDagger(ctx, handX, handY, sAng, 19);
+            }
         }
     }
 
@@ -5082,6 +5519,7 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
     let walkPhase = (p.walkDist || 0) * 0.22;
     let armSwing = -Math.sin(walkPhase) * 6.5;
     let breath = Math.sin(Date.now() / 300) * 0.8;
+    let wMode = getStoryHeroWeaponVisualMode(p);
 
     if (p.isDashing) {
         // Ninja dash: arms swept back
@@ -5093,10 +5531,22 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
 
         // Weapon trailing behind during dash
         if (p.type === 'EARTH') {
-            drawDetailedDagger(ctx, shX - facing * 18, shY + 7, facing > 0 ? Math.PI * 0.9 : Math.PI * 0.1, 18, "#22c55e");
+            let dAng = facing > 0 ? Math.PI * 0.9 : Math.PI * 0.1;
+            if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+                drawDetailedDagger(ctx, shX - facing * 18, shY + 7, dAng, 18, "#22c55e");
+            } else if (wMode === 'SOLID_LIGHT') {
+                drawSolidLightDagger(ctx, shX - facing * 18, shY + 6, dAng, 14, "#4ade80");
+                drawSolidLightDagger(ctx, shX - facing * 14, shY + 10, dAng, 13, "#86efac");
+            }
         } else if (p.type !== 'AIR') {
             let swordAng = facing > 0 ? Math.PI * 0.85 : Math.PI * 0.15;
-            drawDetailedSword(ctx, shX - facing * 18, shY + 7, swordAng, 26, (p.stance === 'DEMON'));
+            if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+                drawDetailedSword(ctx, shX - facing * 18, shY + 7, swordAng, 26, (p.stance === 'DEMON'));
+            } else if (wMode === 'SOLID_LIGHT') {
+                drawSolidLightSword(ctx, shX - facing * 18, shY + 7, swordAng, 26, "#38bdf8");
+            } else if (wMode === 'DEMON_DAGGER') {
+                drawDemonDagger(ctx, shX - facing * 18, shY + 7, swordAng, 17);
+            }
         }
 
     } else if (p.lightCharge > 0) {
@@ -5124,16 +5574,19 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
         drawDetailedRapier(ctx, handX, handY, facing > 0 ? -0.15 : Math.PI + 0.15, 32, p.heatBladeTimer > 0);
 
     } else if (p.type === 'EARTH') {
-        // Earth Hero: holds 2 detailed hunting daggers in agile combat guard
+        // Earth Hero: agile combat guard (Trial/Arena = 2 hunting daggers; Post-Blue = 2 short solid-light daggers; Unarmed = empty hands)
         let h1X = shX + facing * 8, h1Y = shY + 6 + breath;
         let h2X = shX - facing * 5, h2Y = shY + 7 + breath;
         ctx.beginPath(); ctx.moveTo(shX, shY); ctx.lineTo(h1X, h1Y); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(shX, shY); ctx.lineTo(h2X, h2Y); ctx.stroke();
 
-        // Forward dagger (Primary)
-        drawDetailedDagger(ctx, h1X, h1Y, facing > 0 ? 0.35 : Math.PI - 0.35, 18, "#22c55e");
-        // Reverse guard dagger (Secondary)
-        drawDetailedDagger(ctx, h2X, h2Y, facing > 0 ? -Math.PI * 0.75 : -Math.PI * 0.25, 16, "#4ade80");
+        if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+            drawDetailedDagger(ctx, h1X, h1Y, facing > 0 ? 0.35 : Math.PI - 0.35, 18, "#22c55e");
+            drawDetailedDagger(ctx, h2X, h2Y, facing > 0 ? -Math.PI * 0.75 : -Math.PI * 0.25, 16, "#4ade80");
+        } else if (wMode === 'SOLID_LIGHT') {
+            drawSolidLightDagger(ctx, h1X, h1Y, facing > 0 ? 0.28 : Math.PI - 0.28, 14, "#4ade80");
+            drawSolidLightDagger(ctx, h2X, h2Y, facing > 0 ? -Math.PI * 0.78 : -Math.PI * 0.22, 13, "#86efac");
+        }
 
     } else if (p.type === 'FIRE') {
         // Fire Hero: holds rapier forward in fencing guard
@@ -5166,9 +5619,12 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
         ctx.stroke();
 
     } else {
-        // Water Hero (Default): proud ready stance with detailed steel sword!
+        // Water Hero (Default):
+        // - Arena / Active Trial: detailed steel sword
+        // - Story Post-Blue Power (weapon active): radiant solid-light sword
+        // - Story Demon form: curved violet demonic dagger
+        // - Story Unarmed (before Trial, or weapon put away after Blue Power): clean empty hands!
         if (isMoving) {
-            // Running arm swing holding sword
             let handX = shX + facing * 8 + armSwing * 1.4;
             let handY = shY + 11;
             ctx.beginPath();
@@ -5178,9 +5634,14 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
             ctx.stroke();
 
             let runSwordAng = facing > 0 ? (0.35 + armSwing * 0.04) : (Math.PI - 0.35 - armSwing * 0.04);
-            drawDetailedSword(ctx, handX, handY, runSwordAng, 26, (p.stance === 'DEMON'));
+            if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+                drawDetailedSword(ctx, handX, handY, runSwordAng, 26, (p.stance === 'DEMON'));
+            } else if (wMode === 'SOLID_LIGHT') {
+                drawSolidLightSword(ctx, handX, handY, runSwordAng, 27, "#38bdf8");
+            } else if (wMode === 'DEMON_DAGGER') {
+                drawDemonDagger(ctx, handX, handY, runSwordAng, 17);
+            }
         } else {
-            // Idle ready stance: sword held at hip ready to draw and strike!
             let handX = shX + facing * 7;
             let handY = shY + 9 + breath;
             ctx.beginPath();
@@ -5190,7 +5651,13 @@ function drawStickmanIdleArms(p, shX, shY, facing, bodyColor, patternColor) {
             ctx.stroke();
 
             let idleSwordAng = facing > 0 ? (0.42 + breath * 0.03) : (Math.PI - 0.42 - breath * 0.03);
-            drawDetailedSword(ctx, handX, handY, idleSwordAng, 28, (p.stance === 'DEMON'));
+            if (wMode === 'TRIAL' || wMode === 'CLASSIC') {
+                drawDetailedSword(ctx, handX, handY, idleSwordAng, 28, (p.stance === 'DEMON'));
+            } else if (wMode === 'SOLID_LIGHT') {
+                drawSolidLightSword(ctx, handX, handY, idleSwordAng, 28, "#38bdf8");
+            } else if (wMode === 'DEMON_DAGGER') {
+                drawDemonDagger(ctx, handX, handY, idleSwordAng, 18);
+            }
         }
     }
 
@@ -6144,30 +6611,35 @@ function drawPlayer(p) {
         ctx.restore();
     }
 
-    // 2. Air Hero Wind Cone (S-Ability)
+    // 2. Air Hero Wind Cone (Story [F] Forward Wind Gust & Arena S-Ability)
     if (p.airAttackTimer > 0) {
         ctx.save();
         let facing = p.facingRight ? 1 : -1;
-        let reach = 227.5;
+        let windAlpha = Math.min(1, p.airAttackTimer / 14);
+        let prog = 1 - Math.min(1, p.airAttackTimer / 18);
+        let reach = (window.isStoryMode ? 220 : 227.5) * (0.45 + 0.55 * Math.min(1, prog * 2.4));
         let originX = p.facingRight ? p.x + p.width : p.x;
         let originY = p.y + p.height / 2;
+        ctx.globalAlpha = windAlpha;
         ctx.beginPath();
         ctx.moveTo(originX, originY);
         ctx.lineTo(originX + facing * reach, originY - 40);
         ctx.lineTo(originX + facing * reach, originY + 40);
         ctx.closePath();
-        ctx.fillStyle = "rgba(255, 235, 100, 0.22)";
+        ctx.fillStyle = "rgba(255, 240, 140, 0.24)";
         ctx.shadowColor = "#ffea00";
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 14;
         ctx.fill();
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
         ctx.lineWidth = 2;
         ctx.stroke();
+        let baseA = p.facingRight ? 0 : Math.PI;
         for (let k = 1; k <= 3; k++) {
+            let rWave = reach * ((k + prog * 0.6) / 3.4);
             ctx.beginPath();
-            ctx.arc(originX, originY, reach * (k / 3), -0.28, 0.28, !p.facingRight);
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
-            ctx.lineWidth = 1.5;
+            ctx.arc(originX, originY, rWave, baseA - 0.26, baseA + 0.26);
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+            ctx.lineWidth = 1.8;
             ctx.stroke();
         }
         ctx.restore();
@@ -6495,9 +6967,9 @@ function drawPlayer(p) {
         ctx.restore();
     }
 
-    // Subtle minimal water droplet cooldown indicator arc (no text, Silksong minimal)
+    // Subtle minimal water droplet cooldown indicator arc (1.5s = 90 frames, Silksong minimal)
     if (p.waterDropCooldown > 0 && !p.waterDropActive && p.hp > 0 && !p.isDowned) {
-        let ratio = 1 - Math.min(1, p.waterDropCooldown / 120);
+        let ratio = 1 - Math.min(1, p.waterDropCooldown / 90);
         let cx = p.x + (p.width || 30) * 0.5;
         let cy = p.y - 10;
         ctx.save();
@@ -6515,51 +6987,66 @@ function drawPlayer(p) {
     }
 
     // =========================================================================
-    // SOLID-LIGHT WEAPON MATERIALIZATION CLOTS, HELD WEAPON & DEMONIC DAGGER
+    // SOLID-LIGHT WEAPON MATERIALIZATION CLOTS, DISSOLVE MOTES & WATER CALM RING
+    // (Held Solid-Light Sword / Twin Short Daggers / Demon Dagger are drawn directly in articulated arms)
     // =========================================================================
     if (isStoryEnergyActive() && !p.holdingScrollWeapon && p.hp > 0 && !p.isDowned) {
         let nowMs = Date.now();
         let dir = p.facingRight ? 1 : -1;
         let handX = p.x + (p.width || 30) * 0.5 + dir * 11;
         let handY = p.y + 24;
+        let offHandX = p.x + (p.width || 30) * 0.5 - dir * 7;
+        let offHandY = p.y + 25;
         let wCol = (p.type === 'WATER') ? '#38bdf8'
-            : (p.type === 'AIR') ? '#fde047'
             : (p.type === 'EARTH') ? '#4ade80'
             : (p.type === 'STAMINA') ? '#22d3ee'
             : '#7dd3fc';
 
-        // 1. Holding [S]: Clots of solid light ('сгустки света') swirl into hand and condense into weapon!
-        if (p.weaponSummonTimer > 0) {
+        // 1. Holding [S]: Clots of solid light ('сгустки света') swirl into hand(s) and condense into weapon!
+        if (p.weaponSummonTimer > 0 && usesSolidLightWeapon(p)) {
             let prog = Math.min(1, p.weaponSummonTimer / 22);
             ctx.save();
             ctx.shadowColor = wCol;
             ctx.shadowBlur = 12 + prog * 10;
             for (let ci = 0; ci < 6; ci++) {
+                let targetX = (p.type === 'EARTH' && ci % 2 === 1) ? offHandX : handX;
+                let targetY = (p.type === 'EARTH' && ci % 2 === 1) ? offHandY : handY;
                 let ang = nowMs * 0.016 + (ci * Math.PI * 2) / 6;
-                let dist = (1 - prog) * 24 + 2;
-                let cx = handX + Math.cos(ang) * dist;
-                let cy = handY + Math.sin(ang) * dist * 0.85 - prog * (ci * 2.2);
-                let r = 2.2 + (ci % 2) * 1.1 + prog * 0.8;
+                let dist = (1 - prog) * 22 + 2;
+                let cx = targetX + Math.cos(ang) * dist;
+                let cy = targetY + Math.sin(ang) * dist * 0.85 - prog * (ci * 1.6);
+                let r = 2.1 + (ci % 2) * 1.0 + prog * 0.7;
                 ctx.fillStyle = (ci % 2 === 0) ? '#ffffff' : wCol;
                 ctx.beginPath();
                 ctx.arc(cx, cy, r, 0, Math.PI * 2);
                 ctx.fill();
             }
-            // Emerging blade core forming out of the clots
+            // Emerging blade core(s) forming out of the clots
             if (prog > 0.3) {
                 let bProg = (prog - 0.3) / 0.7;
                 ctx.strokeStyle = wCol;
-                ctx.lineWidth = 3.2 * bProg;
                 ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(handX, handY);
-                ctx.lineTo(handX + dir * (16 * bProg), handY - 18 * bProg);
-                ctx.stroke();
+                if (p.type === 'EARTH') {
+                    // Two short emerging emerald solid-light daggers
+                    ctx.lineWidth = 2.6 * bProg;
+                    ctx.beginPath();
+                    ctx.moveTo(handX, handY);
+                    ctx.lineTo(handX + dir * (11 * bProg), handY - 9 * bProg);
+                    ctx.moveTo(offHandX, offHandY);
+                    ctx.lineTo(offHandX - dir * (9 * bProg), offHandY - 8 * bProg);
+                    ctx.stroke();
+                } else {
+                    ctx.lineWidth = 3.2 * bProg;
+                    ctx.beginPath();
+                    ctx.moveTo(handX, handY);
+                    ctx.lineTo(handX + dir * (16 * bProg), handY - 18 * bProg);
+                    ctx.stroke();
+                }
             }
             ctx.restore();
         }
 
-        // 2. Despawning [S]: Dissolving light motes drifting away from hand
+        // 2. Despawning [S]: Dissolving light motes drifting away from hand(s)
         if (p.weaponDissolveTimer > 0) {
             let dProg = 1 - (p.weaponDissolveTimer / 18);
             ctx.save();
@@ -6567,10 +7054,12 @@ function drawPlayer(p) {
             ctx.fillStyle = wCol;
             ctx.shadowColor = wCol;
             ctx.shadowBlur = 10;
-            for (let di = 0; di < 5; di++) {
-                let ang = di * 1.25 + 0.4;
-                let mx = handX + Math.cos(ang) * (4 + dProg * 18);
-                let my = handY + Math.sin(ang) * (4 + dProg * 14) - dProg * 10;
+            for (let di = 0; di < 6; di++) {
+                let ox = (p.type === 'EARTH' && di % 2 === 1) ? offHandX : handX;
+                let oy = (p.type === 'EARTH' && di % 2 === 1) ? offHandY : handY;
+                let ang = di * 1.15 + 0.4;
+                let mx = ox + Math.cos(ang) * (4 + dProg * 18);
+                let my = oy + Math.sin(ang) * (4 + dProg * 14) - dProg * 10;
                 ctx.beginPath();
                 ctx.arc(mx, my, 2.2 * (1 - dProg * 0.5), 0, Math.PI * 2);
                 ctx.fill();
@@ -6578,63 +7067,40 @@ function drawPlayer(p) {
             ctx.restore();
         }
 
-        // 3. Materialized Solid-Light Weapon gleaming in hero's hand (1%/sec passive upkeep)
-        if (p.lightWeaponActive && usesSolidLightWeapon(p) && p.attackTimer === 0) {
-            let shimmer = 0.75 + 0.25 * Math.sin(nowMs * 0.008);
+        // 3. Water in Demon Form (<33% purple energy): 4s stillness calm ring
+        if (p.type === 'WATER' && p.stance === 'DEMON' && (p.demonCalmIdleTimer || 0) > 15) {
+            let cRatio = Math.min(1, p.demonCalmIdleTimer / 240);
+            let cx = p.x + (p.width || 30) * 0.5;
+            let cy = p.y + (p.height || 45) - 2;
             ctx.save();
-            ctx.shadowColor = wCol;
-            ctx.shadowBlur = 10 * shimmer;
-            ctx.lineCap = 'round';
-
-            let tipX = handX + dir * (p.type === 'EARTH' ? 13 : 18);
-            let tipY = handY - (p.type === 'EARTH' ? 14 : 20);
-            ctx.strokeStyle = wCol;
-            ctx.lineWidth = 3.4;
+            ctx.strokeStyle = `rgba(192, 132, 252, ${0.35 + cRatio * 0.55})`;
+            ctx.lineWidth = 2.0;
             ctx.beginPath();
-            ctx.moveTo(handX - dir * 3, handY + 3);
-            ctx.lineTo(tipX, tipY);
-            ctx.stroke();
-
-            // Faceted white crystal core (3D solid-light gleam)
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.3;
-            ctx.beginPath();
-            ctx.moveTo(handX, handY);
-            ctx.lineTo(tipX, tipY);
+            ctx.ellipse(cx, cy, 16 * (1 - cRatio * 0.35), 4.5, 0, 0, Math.PI * 2 * cRatio);
             ctx.stroke();
             ctx.restore();
         }
 
-        // 4. Water in Demon Form (<33% purple energy): Demonic Dagger in hand + 4s stillness calm ring
-        if (p.type === 'WATER' && p.stance === 'DEMON') {
-            if (p.attackTimer === 0) {
-                ctx.save();
-                ctx.shadowColor = '#d946ef';
-                ctx.shadowBlur = 12;
-                ctx.strokeStyle = '#c084fc';
-                ctx.lineWidth = 3.0;
-                ctx.lineCap = 'round';
+        // 4. Breather (Передышка) subtle calm light motes when regenerating energy
+        if (p.isBreatherActive && (p.energy ?? 100) < (p.maxEnergy || 100)) {
+            let cx = p.x + (p.width || 30) * 0.5;
+            let cy = p.y + (p.height || 45) * 0.5;
+            let nowT = Date.now() * 0.004;
+            ctx.save();
+            for (let m = 0; m < 3; m++) {
+                let phase = (nowT + m * 2.1) % (Math.PI * 2);
+                let prog = phase / (Math.PI * 2);
+                let mx = cx + Math.sin(phase * 1.5 + m) * 14;
+                let my = (p.y + (p.height || 45) - 4) - prog * 34;
+                let alpha = Math.sin(prog * Math.PI) * 0.65;
+                ctx.fillStyle = (p.type === 'WATER' && (p.energy ?? 100) < 33)
+                    ? `rgba(192, 132, 252, ${alpha})`
+                    : `rgba(125, 211, 252, ${alpha})`;
                 ctx.beginPath();
-                ctx.moveTo(handX - dir * 2, handY + 2);
-                ctx.quadraticCurveTo(handX + dir * 8, handY - 3, handX + dir * 13, handY - 11);
-                ctx.stroke();
-                ctx.strokeStyle = '#fae8ff';
-                ctx.lineWidth = 1.1;
-                ctx.stroke();
-                ctx.restore();
+                ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+                ctx.fill();
             }
-            if ((p.demonCalmIdleTimer || 0) > 15) {
-                let cRatio = Math.min(1, p.demonCalmIdleTimer / 240);
-                let cx = p.x + (p.width || 30) * 0.5;
-                let cy = p.y + (p.height || 45) - 2;
-                ctx.save();
-                ctx.strokeStyle = `rgba(192, 132, 252, ${0.35 + cRatio * 0.55})`;
-                ctx.lineWidth = 2.0;
-                ctx.beginPath();
-                ctx.ellipse(cx, cy, 16 * (1 - cRatio * 0.35), 4.5, 0, 0, Math.PI * 2 * cRatio);
-                ctx.stroke();
-                ctx.restore();
-            }
+            ctx.restore();
         }
     }
 

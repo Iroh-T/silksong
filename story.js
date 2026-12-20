@@ -70,7 +70,7 @@ let storyState = {
     inTrials: false,
     trialsStage: 0,
     trialsWarnings: 0,
-    trialsWeaponGranted: true,
+    trialsWeaponGranted: false,
     trialsGateY: 420,
     trialsGateOpen: false,
     explored: {
@@ -91,6 +91,9 @@ let storyState = {
     bluePowerUnlocked: false,
     tetyaSceneStarted: false,
     tetyaDialogueTriggered: false,
+    solidLightPromptActive: false,
+    solidLightPromptTick: 0,
+    solidLightWeaponSummonedOnce: false,
     checkpoint: { x: 120, y: 350, stance: 'WATER', hp: 5, benchId: 0 },
     leaves: [],
     grassBlades: [],
@@ -706,7 +709,7 @@ function finishAncientRitual() {
     maxSharedHeals = 3;
     sharedHealPoints = 12;
 
-    // Fully heal all party members and reset any active droplet!
+    // Fully heal all party members, grant full initial Energy (100%), sheathe weapons, and reset any active droplet!
     for (let pl of players) {
         if (pl) {
             pl.hp = pl.maxHp || 5;
@@ -714,8 +717,17 @@ function finishAncientRitual() {
             pl.downedTimer = 0;
             pl.waterDropActive = false;
             pl.waterDrop = null;
+            pl.maxEnergy = 100;
+            pl.energy = 100;
+            pl.lightWeaponActive = false;
+            pl.weaponSummonTimer = 0;
+            pl.weaponDissolveTimer = 0;
         }
     }
+    storyState.savedHeroEnergies = { WATER: 100, AIR: 100, EARTH: 100 };
+    storyState.solidLightPromptActive = false;
+    storyState.solidLightPromptTick = 0;
+    storyState.solidLightWeaponSummonedOnce = false;
 
     if (typeof playSound === 'function') playSound('lightChime');
     if (typeof triggerShake === 'function') triggerShake(3, 6);
@@ -746,9 +758,14 @@ function startPostRitualDialogue() {
         { speaker: 'EARTH', name: 'Земля', text: 'Значит, скамейка у костра теперь наше убежище?' },
         { speaker: 'TETYA', name: 'Тётя', text: 'Да. Огонь костра стабилизирует силу. Но будьте осторожны: если один из вас окажется на волоске от гибели, сила попытается спасти его, забрав энергию у остальных. Берегите друг друга.' },
         { speaker: 'AIR', name: 'Воздух', text: 'А что дальше? Испытание пройдено, монстров здесь больше нет...' },
-        { speaker: 'TETYA', name: 'Тётя', text: 'Впереди, в конце зала, открылся портал возвращения. Ступайте через него. Наш мир огромен, и где-то там настоящие демоны уже пробуждаются ото сна. А если вам понадобится совет — возвращайтесь сюда, я всегда буду ждать вас в этом зале.' }
+        { speaker: 'TETYA', name: 'Тётя', text: 'Впереди, в конце зала, открылся портал возвращения. Ступайте через него. Наш мир огромен, и где-то там настоящие демоны уже пробуждаются ото сна.' },
+        { speaker: 'TETYA', name: 'Тётя', text: 'И последнее, но очень важное: отныне ваше испытательное оружие осталось позади — теперь вы сами создаёте оружие из твёрдого света своей энергией. Но пока оно призвано, оно постоянно расходует силы.' },
+        { speaker: 'TETYA', name: 'Тётя', text: 'Экономьте энергию и убирайте оружие, когда рядом нет врагов! Восстановить силы всегда можно на скамейке у костра. А если понадобится совет — возвращайтесь, я всегда буду ждать вас в этом зале.' }
     ], () => {
         storyState.tetyaPostRitualTalkDone = true;
+        storyState.solidLightPromptActive = true;
+        storyState.solidLightPromptTick = 0;
+        storyState.solidLightWeaponSummonedOnce = false;
     });
 }
 
@@ -1491,9 +1508,8 @@ function getStoryMaxHp() {
 window.getStoryMaxHp = getStoryMaxHp;
 
 function isStoryBenchWithFire(benchId) {
-    // Bench 1 (Forest Campfire) & Bench 2 (Underground Campfire) have blazing fires -> instant 100% restore!
-    // Bench 3 (Gloomy Mire in the rain) has NO fire -> recovers 1% Energy every 0.05s!
-    return benchId === 1 || benchId === 2;
+    // All 3 main Story Benches (Forest, Underground, Gloomy Mire Arena) have campfires -> instant 100% restore + save!
+    return benchId === 1 || benchId === 2 || benchId === 3;
 }
 window.isStoryBenchWithFire = isStoryBenchWithFire;
 
@@ -1555,7 +1571,9 @@ function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
         pl.maxEnergy = 100;
         pl.energy = (oldEnergies[hType] !== undefined) ? oldEnergies[hType] : 100;
         pl.lightWeaponActive = false;
-        pl.stance = (hType === 'WATER') ? ((pl.energy < 33) ? (oldStances.WATER || 'DEMON') : 'LIGHT') : 'LIGHT';
+        pl.stance = (hType === 'WATER')
+            ? (storyState.bluePowerUnlocked ? ((pl.energy < 33) ? (oldStances.WATER || 'DEMON') : 'LIGHT') : (oldStances.WATER || 'LIGHT'))
+            : 'LIGHT';
         pl.abilities = { top: 'shuriken', mid: 'shuriken', bot: 'shuriken' };
         pl.x = anchorX - 18 + spawnedCount * 22;
         pl.y = anchorFloorY - 24;
@@ -2014,8 +2032,28 @@ function initStoryPrologue(slotData) {
             if (pk.kind === 'mask' && storyState.collectedMasks && storyState.collectedMasks[pk.id]) {
                 alreadyPicked = true;
             } else if (pk.kind === 'key') {
-                if (storyState.customKeys && storyState.customKeys[kid]) alreadyPicked = true;
-                if ((kid === 'key_qwah' || kid === 'mire_key') && (storyState.mireKeyCollected || storyState.mireLockUnlocked)) {
+                let hasKeyInState = !!(storyState.customKeys && storyState.customKeys[kid]);
+                if (kid === 'key_qwah' || kid === 'mire_key') {
+                    hasKeyInState = hasKeyInState || !!storyState.mireKeyCollected || !!(storyState.customKeys && (storyState.customKeys['key_qwah'] || storyState.customKeys['mire_key']));
+                    if (storyState.mireLockUnlocked) {
+                        alreadyPicked = true;
+                    } else if (!hasKeyInState) {
+                        // Anti-softlock: lock is still closed and player does not own the key -> keep key on ledge!
+                        alreadyPicked = false;
+                        if (storyState.collectedPickups) delete storyState.collectedPickups[pk.id];
+                    } else {
+                        alreadyPicked = true;
+                        // Ensure key is visible in backpack if owned
+                        if (Array.isArray(storyState.backpack) && !storyState.backpack.some(it => it && (it.id === 'key_qwah' || it.id === 'mire_key'))) {
+                            addStoryBackpackItem({
+                                id: 'key_qwah',
+                                name: pk.name || 'Золотой Ключ',
+                                icon: '🔑',
+                                desc: 'Открывает древний замок в Мрачной топи.'
+                            });
+                        }
+                    }
+                } else if (hasKeyInState) {
                     alreadyPicked = true;
                 }
             }
@@ -2107,6 +2145,18 @@ function initStoryPrologue(slotData) {
     if (slotData) {
         if (slotData.backpack && Array.isArray(slotData.backpack)) {
             storyState.backpack = slotData.backpack.map(it => Object.assign({}, it));
+        }
+        // If player owns the Mire/Golden Key and the lock is still closed, ensure it is visible in Backpack
+        if (!storyState.mireLockUnlocked && (storyState.mireKeyCollected || (storyState.customKeys && (storyState.customKeys['key_qwah'] || storyState.customKeys['mire_key'])))) {
+            if (!Array.isArray(storyState.backpack)) storyState.backpack = [];
+            if (!storyState.backpack.some(it => it && (it.id === 'key_qwah' || it.id === 'mire_key'))) {
+                storyState.backpack.push({
+                    id: 'key_qwah',
+                    name: 'Золотой Ключ',
+                    icon: '🔑',
+                    desc: 'Открывает древний замок в Мрачной топи.'
+                });
+            }
         }
         if (slotData.dashUnlocked) {
             storyState.dashUnlocked = true;
@@ -2530,6 +2580,7 @@ function updateStoryMode() {
                 p1.maxHp = 5;
                 p1.purpleHp = 0; // Pure 5 base HP with demonic purple styling, no extra phantom purple masks!
                 storyState.attackUnlocked = true;
+                storyState.comboUnlocked = true;
                 storyState.checkpoint = { x: STORY_CONFIG.ALTAR_X - 20, stance: 'DEMON', hp: 5 };
                 updateStoryTouchUIVisibility();
                 if (typeof playSound === 'function') playSound('demonRoar');
@@ -2827,14 +2878,15 @@ function updateStoryMode() {
             if (storyState.stepTimer <= 2 && typeof window.onStoryBenchRestBirthday === 'function') {
                 window.onStoryBenchRestBirthday();
             }
+            let cb = storyState.activeCustomBench;
             let bId = storyState.activeBenchId || 1;
-            let bx = (bId === 3) ? STORY_CONFIG.BENCH_3_X : ((bId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X);
-            let by = (bId === 3) ? STORY_CONFIG.BENCH_3_Y : ((bId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR);
-            if (bId === 3) storyState.currentRoom = 3;
+            let bx = cb ? cb.x : ((bId === 3) ? STORY_CONFIG.BENCH_3_X : ((bId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X));
+            let by = cb ? cb.y : ((bId === 3) ? STORY_CONFIG.BENCH_3_Y : ((bId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR));
+            if (!cb && bId === 3) storyState.currentRoom = 3;
 
             // Keep all party members seated peacefully on the bench
             // On a bench WITH fire: 100% instant restore; on a bench WITHOUT fire: +1% Energy every 0.05s (+1/3 per frame at 60 FPS)!
-            let hasFire = isStoryBenchWithFire(bId);
+            let hasFire = cb ? (cb.hasFire !== false) : isStoryBenchWithFire(bId);
             for (let idx = 0; idx < players.length; idx++) {
                 let pl = players[idx];
                 if (!pl) continue;
@@ -3305,15 +3357,18 @@ function respawnPlayerAtStoryCheckpoint() {
 }
 
 // Rest at Campfire / Fireless Bench (Group Sit for all party members!)
-function restAtCampfire(benchId = 1) {
+// Custom editor benches can be passed as second argument: { id, x, y, hasFire }
+function restAtCampfire(benchId = 1, customBench = null) {
     let p = players[0];
     if (!p) return;
 
-    storyState.activeBenchId = benchId;
-    let bx = (benchId === 3) ? STORY_CONFIG.BENCH_3_X : ((benchId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X);
-    let by = (benchId === 3) ? STORY_CONFIG.BENCH_3_Y : ((benchId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR);
-    storyState.currentRoom = (benchId === 3) ? 3 : 1;
-    storyState.checkpoint = { x: bx, y: by, benchId: benchId, stance: 'LIGHT' };
+    storyState.activeCustomBench = customBench || null;
+    let hasFire = customBench ? (customBench.hasFire !== false) : isStoryBenchWithFire(benchId);
+    let bx = customBench ? customBench.x : ((benchId === 3) ? STORY_CONFIG.BENCH_3_X : ((benchId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X));
+    let by = customBench ? customBench.y : ((benchId === 3) ? STORY_CONFIG.BENCH_3_Y : ((benchId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR));
+    if (!customBench) {
+        storyState.currentRoom = (benchId === 3) ? 3 : 1;
+    }
 
     storyState.restMenuOpen = false;
     storyState.backpackOpen = false;
@@ -3324,7 +3379,6 @@ function restAtCampfire(benchId = 1) {
     regrowStoryGrass();
     if (typeof window.resetCustomWorldOnBench === 'function') window.resetCustomWorldOnBench();
 
-    let hasFire = isStoryBenchWithFire(benchId);
     let maxPartyHp = getStoryMaxHp();
     for (let idx = 0; idx < players.length; idx++) {
         let pl = players[idx];
@@ -3359,9 +3413,20 @@ function restAtCampfire(benchId = 1) {
         maxSharedHeals = storyState.bluePowerUnlocked ? 2 : 0;
         sharedHealPoints = storyState.bluePowerUnlocked ? 8 : 0;
     }
-    storyState.checkpoint = { x: bx - 10, y: by, stance: p.stance || 'LIGHT', hp: maxPartyHp, benchId: benchId };
 
-    autoSaveStoryProgress();
+    // ONLY benches WITH fire save checkpoint & progress! Fireless benches only restore HP & Energy.
+    if (hasFire) {
+        storyState.activeBenchId = customBench ? (customBench.id || 'custom_fire') : benchId;
+        storyState.checkpoint = {
+            x: bx - 10,
+            y: by,
+            stance: p.stance || 'LIGHT',
+            hp: maxPartyHp,
+            benchId: storyState.activeBenchId,
+            room: storyState.currentRoom
+        };
+        autoSaveStoryProgress();
+    }
     if (typeof playSound === 'function') playSound('lightChime');
 }
 window.restAtCampfire = restAtCampfire;
@@ -3916,11 +3981,35 @@ function renderStoryHeroSelectList() {
     if (!listEl) return;
 
     let is2P = (window.storyPlayerCount === 2);
-    let trialsCleared = (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared);
+    let hasBlue = !!storyState.bluePowerUnlocked;
     let heroesMeta = [
-        { id: 'WATER', name: 'Вода 💧', unlocked: true, desc: 'Оружие Твёрдого Света [S] • Капелька [F] • Проклятие Демона (<33%)', color: '#38bdf8' },
-        { id: 'AIR',   name: 'Воздух 💨', unlocked: !!storyState.airMet, desc: 'Оружие Твёрдого Света [S] • Высокий прыжок и стремительный шаг', color: '#e2e8f0' },
-        { id: 'EARTH', name: 'Земля 🌿', unlocked: !!storyState.earthMet, desc: 'Оружие Твёрдого Света [S] • Страж подземелья', color: '#4ade80' }
+        {
+            id: 'WATER',
+            name: 'Вода 💧',
+            unlocked: true,
+            desc: hasBlue
+                ? 'Меч Твёрдого Света [S] (1.5%/удар) • Капелька [F] (10%) • Порог Демона (<33%)'
+                : 'Капелька воды [F] (КД 1.5с) • Проклятие Демона',
+            color: '#38bdf8'
+        },
+        {
+            id: 'AIR',
+            name: 'Воздух 💨',
+            unlocked: !!storyState.airMet,
+            desc: hasBlue
+                ? 'Ловушка с грузиками [X] (4%) • Поток ветра [F] (5%, 0.5 ур. + отброс) • Высокий прыжок'
+                : 'Ловушка с грузиками [X] • Поток ветра [F] (0.5 ур. + отброс) • Высокий прыжок',
+            color: '#e2e8f0'
+        },
+        {
+            id: 'EARTH',
+            name: 'Земля 🌿',
+            unlocked: !!storyState.earthMet,
+            desc: hasBlue
+                ? '2 коротких кинжала света [S] (0.75%/удар) • Сверхбыстрая серия и рывок-кувырок'
+                : '2 быстрых кинжала [X] • Высокая скорость и кувырок назад',
+            color: '#4ade80'
+        }
     ];
 
     let html = '';
@@ -7246,9 +7335,9 @@ function updateStoryMire() {
     // 4. Room 4 Castle Key Pickup (Monolith: 3570, 3485 on ledge 3400..3660, Y=3510)
     // Skip duplicate hardcoded key if Timur already placed a custom key pickup on this ledge!
     let hasCustomKeyAtR4Ledge = Array.isArray(window.STORY_PICKUPS) && window.STORY_PICKUPS.some(pk =>
-        pk && pk.kind === 'key' && Math.abs((pk.x || 0) - 3555) < 90 && Math.abs((pk.y || 0) - 3480) < 90
+        pk && !pk.collected && pk.kind === 'key' && Math.abs((pk.x || 0) - 3555) < 90 && Math.abs((pk.y || 0) - 3480) < 90
     );
-    if (!storyState.mireKeyCollected && !hasCustomKeyAtR4Ledge) {
+    if (!storyState.mireKeyCollected && !storyState.mireLockUnlocked && !hasCustomKeyAtR4Ledge) {
         let keyBox = { x: 3540, y: 3450, width: 60, height: 60 };
         for (let pl of players) {
             if (pl && rectIntersect(pl, keyBox)) {
@@ -7383,11 +7472,23 @@ function updateStoryMire() {
                             sp.x += sp.vx;
                             sp.y += sp.vy;
                             sp.life--;
-                            for (let pl of players) {
-                                if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: sp.x - 4, y: sp.y - 4, width: 8, height: 8 })) {
-                                    damagePlayer(1, pl, false, false);
-                                    sp.life = 0;
-                                    break;
+                            if (typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+                                let spBox = { x: sp.x - 4, y: sp.y - 4, width: 8, height: 8 };
+                                for (let plat of platforms) {
+                                    if (!plat || !plat.solid) continue;
+                                    if (rectIntersect(spBox, { x: plat.x, y: plat.y, width: plat.w, height: plat.h || 20 })) {
+                                        sp.life = 0;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (sp.life > 0) {
+                                for (let pl of players) {
+                                    if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: sp.x - 4, y: sp.y - 4, width: 8, height: 8 })) {
+                                        damagePlayer(1, pl, false, false);
+                                        sp.life = 0;
+                                        break;
+                                    }
                                 }
                             }
                             if (sp.life <= 0) en.spitProjectiles.splice(sIdx, 1);
@@ -7733,8 +7834,8 @@ function updateStoryMire() {
                 storyState.mireBoss = {
                     name: "Теневой Ловчий",
                     isDemon: true,
-                    hp: 45,
-                    maxHp: 45,
+                    hp: 35,
+                    maxHp: 35,
                     x: spawnX,
                     y: 4510,
                     w: 52,
@@ -7744,6 +7845,8 @@ function updateStoryMire() {
                     facingRight: (pLead.x > spawnX),
                     phase: 1,
                     phase2Triggered: false,
+                    stun1Triggered: false,
+                    stun2Triggered: false,
                     state: 'INTRO_DROP',
                     stateTimer: 60,
                     invuln: 55,
@@ -7797,8 +7900,8 @@ function updateStoryMire() {
         if (b.hitTimer > 0) b.hitTimer--;
         if (b.invuln > 0) b.invuln--;
 
-        // Phase 2 dramatic transition at <= 20 HP
-        if (!b.phase2Triggered && b.hp <= 20 && b.state !== 'INTRO_DROP' && b.state !== 'INTRO_ROAR') {
+        // Phase 2 dramatic transition at <= 14 HP (wait if currently staggered)
+        if (!b.phase2Triggered && b.hp <= 14 && b.state !== 'INTRO_DROP' && b.state !== 'INTRO_ROAR' && b.state !== 'STUNNED') {
             b.phase = 2;
             b.phase2Triggered = true;
             b.state = 'PHASE2_ROAR';
@@ -8054,6 +8157,22 @@ function updateStoryMire() {
                 b.state = 'STALK';
                 b.stateTimer = (b.phase === 2 ? 26 : 36);
             }
+        } else if (b.state === 'STUNNED') {
+            // Staggered for 5 seconds (300 frames): can take damage & still deals contact damage!
+            b.vx = (b.vx || 0) * 0.8;
+            b.x = Math.max(1458, Math.min(2330, b.x + b.vx));
+            if (b.y < FLOOR_BOSS_Y) {
+                b.vy = Math.min(18, (b.vy || 0) + 0.85);
+                b.y = Math.min(FLOOR_BOSS_Y, b.y + b.vy);
+            } else {
+                b.y = FLOOR_BOSS_Y;
+                b.vy = 0;
+            }
+            if (b.stateTimer <= 0) {
+                b.vx = 0;
+                b.state = 'STALK';
+                b.stateTimer = 24;
+            }
         }
 
         // --- CONTACT ("ENTRY") DAMAGE WHEN TOUCHING BOSS BODY ---
@@ -8076,14 +8195,31 @@ function updateStoryMire() {
                 q.x += q.vx;
                 q.y += q.vy;
                 q.life--;
-                if (q.y >= 4890 || q.x <= 1445 || q.x >= 2395) {
-                    q.life = 0;
+                let hitObstacle = (q.y >= 4890 || q.x <= 1445 || q.x >= 2395);
+                if (!hitObstacle && typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+                    let qBox = { x: q.x - 5, y: q.y - 5, width: 10, height: 10 };
+                    for (let plat of platforms) {
+                        if (!plat || !plat.solid) continue;
+                        let platBox = { x: plat.x, y: plat.y, width: plat.w, height: plat.h || 20 };
+                        if (rectIntersect(qBox, platBox)) {
+                            hitObstacle = true;
+                            break;
+                        }
+                    }
                 }
-                for (let pl of players) {
-                    if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: q.x - 6, y: q.y - 6, width: 12, height: 12 })) {
-                        damagePlayer(1, pl, false, false);
-                        q.life = 0;
-                        break;
+                if (hitObstacle) {
+                    q.life = 0;
+                    if (typeof voidExplosions !== 'undefined') {
+                        voidExplosions.push({ x: q.x, y: q.y, timer: 10, isWhite: false, isOrange: false, r: 16 });
+                    }
+                }
+                if (q.life > 0) {
+                    for (let pl of players) {
+                        if (pl && pl.hp > 0 && pl.invuln <= 0 && rectIntersect(pl, { x: q.x - 6, y: q.y - 6, width: 12, height: 12 })) {
+                            damagePlayer(1, pl, false, false);
+                            q.life = 0;
+                            break;
+                        }
                     }
                 }
                 if (q.life <= 0) b.quills.splice(qIdx, 1);
@@ -8145,6 +8281,31 @@ function updateStoryMire() {
                     if (typeof triggerShake === 'function') triggerShake(pl.isUnarmedStrike ? 2 : 4, 7);
                     if (typeof voidExplosions !== 'undefined') {
                         voidExplosions.push({ x: b.x + b.w * 0.5, y: b.y + b.h * 0.45, timer: 14, isWhite: true, r: pl.isUnarmedStrike ? 20 : 34 });
+                    }
+
+                    // Stagger thresholds: 1st stagger at <= 20 HP, 2nd stagger at <= 7 HP (5 seconds = 300 frames each, with bright flash!)
+                    let triggeredStun = false;
+                    if (!b.stun1Triggered && b.hp <= 20 && b.hp > 0) {
+                        b.stun1Triggered = true;
+                        triggeredStun = true;
+                    } else if (!b.stun2Triggered && b.hp <= 7 && b.hp > 0) {
+                        b.stun2Triggered = true;
+                        triggeredStun = true;
+                    }
+                    if (triggeredStun) {
+                        b.state = 'STUNNED';
+                        b.stateTimer = 300; // 5 seconds
+                        b.vx = ((b.x + b.w * 0.5) >= (pl.x + (pl.width || 30) * 0.5) ? 1 : -1) * 4.5;
+                        b.vy = -3.0;
+                        flashAlpha = 0.72;
+                        if (typeof triggerShake === 'function') triggerShake(9, 16);
+                        if (typeof playSound === 'function') {
+                            playSound('parry');
+                            playSound('groundSlam');
+                        }
+                        if (typeof voidExplosions !== 'undefined') {
+                            voidExplosions.push({ x: b.x + b.w * 0.5, y: b.y + b.h * 0.45, timer: 24, isWhite: true, r: 78 });
+                        }
                     }
                 }
             }
@@ -8800,9 +8961,9 @@ function drawStoryMireWorld() {
 
         // Room 4 Castle Key on Ledge (Monolith: 3570, 3485) — skip if custom key already placed here!
         let hasCustomR4KeyDraw = Array.isArray(window.STORY_PICKUPS) && window.STORY_PICKUPS.some(pk =>
-            pk && pk.kind === 'key' && Math.abs((pk.x || 0) - 3555) < 90 && Math.abs((pk.y || 0) - 3480) < 90
+            pk && !pk.collected && pk.kind === 'key' && Math.abs((pk.x || 0) - 3555) < 90 && Math.abs((pk.y || 0) - 3480) < 90
         );
-        if (!storyState.mireKeyCollected && !hasCustomR4KeyDraw) {
+        if (!storyState.mireKeyCollected && !storyState.mireLockUnlocked && !hasCustomR4KeyDraw) {
             let ky = 3485 + Math.sin(now / 200) * 4;
             ctx.save();
             ctx.shadowColor = "#facc15";
@@ -8830,7 +8991,7 @@ function drawStoryMireWorld() {
             ctx.beginPath();
             ctx.moveTo(3496, 3370); ctx.lineTo(3508, 3430); ctx.lineTo(3500, 3480);
             ctx.stroke();
-        } else if (!storyState.mireHpShardCollected) {
+        } else if (!storyState.mireHpShardCollected && !(Array.isArray(window.STORY_PICKUPS) && window.STORY_PICKUPS.some(pk => pk && pk.kind === 'mask' && Math.abs((pk.x || 0) - 3440) < 100 && Math.abs((pk.y || 0) - 3420) < 120))) {
             let ly = 3465 + Math.sin(now / 250) * 4;
             ctx.save();
             ctx.shadowColor = "#38bdf8";
@@ -8870,9 +9031,9 @@ function drawStoryMireWorld() {
             ctx.stroke();
         }
 
-        // Bench 3 (Fireless Bench in the rain) on Arena (Monolith: X = 1520, Y = 3940)
+        // Bench 3 Campfire on Arena (Monolith: X = 1520, Y = 3940)
         if (storyState.mireArenaCleared) {
-            drawStoryCampfireAndBench(STORY_CONFIG.BENCH_3_X, STORY_CONFIG.BENCH_3_Y, false);
+            drawStoryCampfireAndBench(STORY_CONFIG.BENCH_3_X, STORY_CONFIG.BENCH_3_Y, true);
         }
 
         // Glowing Staircase Signpost Lantern pointing up-right to the Stranger (X = 2810, Y = 3720)
@@ -9412,7 +9573,11 @@ function drawStoryMireWorld() {
 
         // --- A) CLEAR VISUAL ATTACK TELEGRAPHS IN WORLD SPACE ---
         ctx.save();
-        if (b.state === 'TELEGRAPH_LUNGE') {
+        if (b.state === 'STUNNED') {
+            if (typeof window.drawBossStunDizziness === 'function') {
+                window.drawBossStunDizziness(ctx, cx, by - 16);
+            }
+        } else if (b.state === 'TELEGRAPH_LUNGE') {
             let tAlpha = 0.25 + 0.35 * Math.sin(now * 0.03);
             let lg = ctx.createLinearGradient(cx, by + bh - 12, cx + (b.dashDir || dir) * 320, by + bh - 12);
             lg.addColorStop(0, isPhase2 ? `rgba(251, 113, 133, ${tAlpha})` : `rgba(56, 189, 248, ${tAlpha})`);
@@ -10800,18 +10965,6 @@ function drawLyingWaterPlayer(px, floorY) {
     ctx.beginPath();
     ctx.arc(6, 7, 7, 0, Math.PI * 2);
     ctx.fill();
-
-    // Detailed Ancient Sword resting in the grass beside the sleeping hero
-    if (typeof drawDetailedSword === 'function') {
-        drawDetailedSword(ctx, 22, 7, 0.05, 26, false);
-    } else {
-        ctx.strokeStyle = "#00ffff";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(14, 7);
-        ctx.lineTo(44, 7);
-        ctx.stroke();
-    }
     ctx.restore();
 }
 
@@ -10920,11 +11073,6 @@ function drawSittingWaterPlayer(bx, floorY, stance) {
         ctx.moveTo(sitX + 9, sitY - 34 + breathe);
         ctx.lineTo(sitX + 12, sitY - 42 + breathe);
         ctx.stroke();
-    }
-
-    // Detailed Sword resting against the wooden bench
-    if (typeof drawDetailedSword === 'function') {
-        drawDetailedSword(ctx, sitX - 14, sitY + 12, -Math.PI * 0.44, 28, isDemon);
     }
 
     ctx.restore();
@@ -11468,12 +11616,48 @@ function drawStoryScreenHUD() {
     }
 
     let p = players[0];
+    let inTrialsCombat = !!(typeof storyTrials !== 'undefined' && storyTrials && storyTrials.active && !storyTrials.trialsCleared);
     let inTrialsGlobal = (typeof storyState !== 'undefined' && storyState.inTrials) || (typeof storyTrials !== 'undefined' && storyTrials.active);
+    let getKeyLbl = (typeof window.getCleanBoundKeyLabel === 'function')
+        ? window.getCleanBoundKeyLabel
+        : (id => ({ attack: 'X', special: 'F', stance: 'S' }[id] || String(id).toUpperCase()));
 
-    if (!inTrialsGlobal && typeof window.drawSilksongActionPrompt === 'function') {
+    // 1. Post-Tetya Solid-Light Weapon Prompt (shown right after Tetya explains Energy & Blue Power!)
+    let showSolidLightPrompt = !!(
+        storyState.bluePowerUnlocked &&
+        storyState.solidLightPromptActive &&
+        (!storyDialogue || !storyDialogue.active) &&
+        (!storyRitual || !storyRitual.active) &&
+        storyState.step !== 'BENCH_REST'
+    );
+    if (showSolidLightPrompt && typeof window.drawSilksongCustomPrompt === 'function') {
+        storyState.solidLightPromptTick = (storyState.solidLightPromptTick || 0) + 1;
+        let kS = getKeyLbl('stance');
+        let kX = getKeyLbl('attack');
+        if (!storyState.solidLightWeaponSummonedOnce) {
+            window.drawSilksongCustomPrompt(ctx, [
+                { text: 'Оружие из твёрдого света: зажмите ' },
+                { text: kS, isKey: true, color: '#38bdf8' }
+            ], storyState.solidLightPromptTick, 20);
+        } else {
+            storyState._solidLightSheatheTick = (storyState._solidLightSheatheTick || 0) + 1;
+            if (storyState._solidLightSheatheTick <= 360) {
+                window.drawSilksongCustomPrompt(ctx, [
+                    { text: kS, isKey: true, color: '#38bdf8' },
+                    { text: '  убрать оружие (экономия энергии)' }
+                ], storyState._solidLightSheatheTick, 10);
+            } else {
+                storyState.solidLightPromptActive = false;
+            }
+        }
+    } else if (inTrialsCombat && storyTrials.stage === 1 && storyTrials.stageTimer < 360 && typeof window.drawSilksongActionPrompt === 'function') {
+        // 2. Trials Stage 1: teach [X] attack with Trial weapon
+        window.drawSilksongActionPrompt(ctx, 'attack', 'атака', storyTrials.stageTimer, 35);
+    } else if (!inTrialsGlobal && typeof window.drawSilksongActionPrompt === 'function') {
         let actId = null;
         let word = null;
         let delay = 75;
+        let isDemonDualPrompt = false;
 
         if (storyState.step === 'BENCH_REST') {
             actId = 'TAB';
@@ -11494,8 +11678,9 @@ function drawStoryScreenHUD() {
                 case 'WAKE_DEMON':
                 case 'GUARDIAN_FIGHT':
                     actId = 'attack';
-                    word = 'удар';
-                    delay = 80;
+                    word = 'удар+капелька';
+                    delay = 55;
+                    isDemonDualPrompt = true;
                     break;
                 case 'GUARDIAN_DEFEATED':
                     actId = 'stance';
@@ -11529,7 +11714,18 @@ function drawStoryScreenHUD() {
                 storyState._hudPromptTick = 0;
             }
             storyState._hudPromptTick = (storyState._hudPromptTick || 0) + 1;
-            window.drawSilksongActionPrompt(ctx, actId, word, storyState._hudPromptTick, delay);
+            if (isDemonDualPrompt && typeof window.drawSilksongCustomPrompt === 'function') {
+                let kX = getKeyLbl('attack');
+                let kF = getKeyLbl('special');
+                window.drawSilksongCustomPrompt(ctx, [
+                    { text: kX, isKey: true },
+                    { text: '  удар     •     ' },
+                    { text: kF, isKey: true, color: '#38bdf8' },
+                    { text: '  капелька' }
+                ], storyState._hudPromptTick, delay);
+            } else {
+                window.drawSilksongActionPrompt(ctx, actId, word, storyState._hudPromptTick, delay);
+            }
         } else {
             storyState._hudPromptKey = '';
             storyState._hudPromptTick = 0;
@@ -14075,5 +14271,161 @@ function drawStoryTrials() {
         ctx.restore();
     }
 }
+
+// =============================================================================
+// STORY MODE MECHANICS HANDBOOK ("СЮЖЕТ: СПРАВОЧНИК" — PURE MECHANICS, NO LORE)
+// =============================================================================
+let currentStoryHandbookTab = 'ENERGY';
+
+function openStoryHandbookModal(initialTab = 'ENERGY') {
+    let modal = document.getElementById('story-handbook-modal');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    selectStoryHandbookTab(initialTab);
+}
+window.openStoryHandbookModal = openStoryHandbookModal;
+
+function closeStoryHandbookModal() {
+    let modal = document.getElementById('story-handbook-modal');
+    if (modal) modal.style.display = 'none';
+}
+window.closeStoryHandbookModal = closeStoryHandbookModal;
+
+function selectStoryHandbookTab(tabId) {
+    currentStoryHandbookTab = tabId || 'ENERGY';
+    let tabs = document.querySelectorAll('.story-hb-tab-btn');
+    tabs.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === currentStoryHandbookTab);
+    });
+    renderStoryHandbookContent(currentStoryHandbookTab);
+}
+window.selectStoryHandbookTab = selectStoryHandbookTab;
+
+function renderStoryHandbookContent(tabId) {
+    let body = document.getElementById('story-handbook-body');
+    if (!body) return;
+
+    const card = (border, title, html) => `
+        <div style="background: rgba(10, 18, 36, 0.88); border: 1.5px solid ${border}; border-radius: 12px; padding: 14px 16px; text-align: left;">
+            <div style="font-size: 15px; font-weight: 900; color: ${border}; margin-bottom: 8px; letter-spacing: 0.5px;">${title}</div>
+            <div style="font-size: 13px; color: #dbeafe; line-height: 1.55;">${html}</div>
+        </div>
+    `;
+
+    const badge = (text, color = '#38bdf8') =>
+        `<span style="display:inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 800; color: ${color}; background: rgba(15,23,42,0.9); border: 1px solid ${color}; margin: 0 2px;">${text}</span>`;
+
+    if (tabId === 'ENERGY') {
+        body.innerHTML = [
+            card('#38bdf8', '⚡ Шкала энергии (0% – 100%)', `
+                • <b>До получения голубой силы:</b> шкала энергии отсутствует и не мешает игре — все действия не тратят энергию.<br>
+                • <b>После получения голубой силы:</b> рядом со здоровьем каждого героя появляется его личная полоска энергии.<br>
+                • Если энергии не хватает на оружие, герой переходит на <b>рукопашный удар</b> (<b>0%</b> энергии, урон <b>0.33</b>, малая дальность).
+            `),
+            card('#7dd3fc', '✨ Оружие из твёрдого света (Вода и Земля)', `
+                • <b>Призвать оружие:</b> зажмите ${badge('S', '#38bdf8')} — стоит <b>2%</b> энергии.<br>
+                • <b>Убрать оружие:</b> коротко нажмите ${badge('S', '#38bdf8')} — оружие исчезает, расход энергии прекращается.<br>
+                • <b>Пассивный расход:</b> пока оружие призвано, оно тратит <b>1% энергии в секунду</b>. При 0% энергии оружие рассеивается само.<br>
+                • <b>Совет:</b> всегда убирайте оружие вне боя, чтобы не тратить запас зря.<br>
+                • У <b>Воздуха</b> нет оружия света на ${badge('S', '#facc15')} — его ловушка с грузиками всегда готова и не требует поддержания.
+            `),
+            card('#c084fc', '😈 Порог Демона у Воды (< 33% энергии)', `
+                • Нижняя треть шкалы Воды (<b>0% – 33%</b>) подсвечена фиолетовым.<br>
+                • Как только энергия Воды падает <b>ниже 33%</b>, пробуждается облик Демона (вместо меча света — демонический кинжал).<br>
+                • <b>Успокоение:</b> стойте полностью неподвижно без действий и без оружия <b>4 секунды</b> — облик Демона утихнет.<br>
+                • <b>Рецидив:</b> при энергии ниже 33% призыв оружия света или частые рывки/капельки снова пробудят Демона.<br>
+                • Восстановление энергии до <b>33% и выше</b> полностью возвращает обычный режим.
+            `),
+            card('#fbbf24', '🔥 Восстановление энергии', `
+                • <b>Скамейка с костром:</b> мгновенно восстанавливает <b>100%</b> энергии всей команде.<br>
+                • <b>Скамейка без огня:</b> плавно восстанавливает энергию, пока команда сидит на скамейке.<br>
+                • Некоторые боевые действия (например, сфера/рывок мастера) также возвращают часть энергии.
+            `)
+        ].join('');
+    } else if (tabId === 'ATTACKS') {
+        body.innerHTML = [
+            card('#38bdf8', '💧 Вода — Меч / Демонический кинжал', `
+                • <b>Атака ${badge('X', '#38bdf8')}:</b> удар вперёд; ${badge('▲ + X', '#38bdf8')} — удар вверх; ${badge('▼ + X', '#38bdf8')} в воздухе — <b>пого-удар</b> вниз с отскоком от врагов и шипов.<br>
+                • <b>Оружие:</b> во время испытания — физический меч; после получения голубой силы — <b>меч из твёрдого света</b> (призыв на ${badge('S', '#38bdf8')}).<br>
+                • <b>Расход энергии (после голубой силы):</b> <b>1.5%</b> за удар.
+            `),
+            card('#4ade80', '🌿 Земля — 2 коротких быстрых кинжала', `
+                • <b>Атака ${badge('X', '#4ade80')}:</b> сверхбыстрые парные удары двумя короткими кинжалами.<br>
+                • <b>Оружие:</b> во время испытания — парные охотничьи кинжалы; после голубой силы — <b>2 коротких кинжала из твёрдого света</b>.<br>
+                • <b>Расход энергии (после голубой силы):</b> <b>0.75%</b> за удар (вдвое дешевле меча Воды!).<br>
+                • <b>Комбо ${badge('X + C', '#4ade80')}:</b> выпад с разгоном и акробатический кувырок назад с отскоком от врага.
+            `),
+            card('#facc15', '💨 Воздух — Ловушка с грузиками', `
+                • <b>Атака ${badge('X', '#facc15')}:</b> бросает <b>ловушку с грузиками</b> вперёд (или вверх/вниз с направлением). Связывает врагов и сбивает удалённые цели.<br>
+                • <b>Кнопка ${badge('S', '#94a3b8')}:</b> не используется — ловушка бросается напрямую на ${badge('X', '#facc15')} без призыва и без пассивного расхода.<br>
+                • <b>Расход энергии (после голубой силы):</b> <b>4%</b> за бросок ловушки.
+            `),
+            card('#94a3b8', '📊 Сводная таблица расхода энергии (после голубой силы)', `
+                <table class="codex-table" style="width:100%; border-collapse: collapse; font-size: 12.5px; margin-top: 4px;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid rgba(148,163,184,0.3); color: #7dd3fc;">
+                            <th style="text-align:left; padding:6px;">Действие</th>
+                            <th style="text-align:left; padding:6px;">Клавиша</th>
+                            <th style="text-align:right; padding:6px;">Энергия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);"><td style="padding:6px;">Призыв оружия света (Вода / Земля)</td><td style="padding:6px;">Зажать S</td><td style="padding:6px; text-align:right; color:#38bdf8;"><b>2%</b></td></tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);"><td style="padding:6px;">Поддержание оружия света</td><td style="padding:6px;">Активно</td><td style="padding:6px; text-align:right; color:#38bdf8;"><b>1% / сек</b></td></tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);"><td style="padding:6px;">Удар Воды</td><td style="padding:6px;">X</td><td style="padding:6px; text-align:right; color:#38bdf8;"><b>1.5%</b></td></tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);"><td style="padding:6px;">Удар Земли (2 кинжала)</td><td style="padding:6px;">X</td><td style="padding:6px; text-align:right; color:#4ade80;"><b>0.75%</b></td></tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);"><td style="padding:6px;">Бросок ловушки Воздуха</td><td style="padding:6px;">X</td><td style="padding:6px; text-align:right; color:#facc15;"><b>4%</b></td></tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);"><td style="padding:6px;">Поток ветра (Воздух)</td><td style="padding:6px;">F</td><td style="padding:6px; text-align:right; color:#facc15;"><b>5%</b></td></tr>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);"><td style="padding:6px;">Капелька воды (Вода)</td><td style="padding:6px;">F</td><td style="padding:6px; text-align:right; color:#38bdf8;"><b>10%</b></td></tr>
+                        <tr><td style="padding:6px;">Рывок / удержание спринта</td><td style="padding:6px;">C</td><td style="padding:6px; text-align:right; color:#cbd5e1;"><b>2% / 1.5% в сек</b></td></tr>
+                    </tbody>
+                </table>
+            `)
+        ].join('');
+    } else if (tabId === 'ABILITIES') {
+        body.innerHTML = [
+            card('#38bdf8', '💧 Капелька воды (Вода — клавиша F)', `
+                • Доступна с самого начала после пробуждения силы.<br>
+                • Запускает управляемую каплю воды — пока она летит, вы направляете её <b>стрелками</b>, а мир слегка замедляется.<br>
+                • <b>Лечение союзника:</b> попадите каплей в раненого союзника (или в себя после короткой задержки), чтобы восстановить <b>+0.5 HP</b>.<br>
+                • <b>Урон и головоломки:</b> наносит урон врагам, разрушает треснувшие стены и активирует цели в лабиринте.<br>
+                • <b>Перезарядка:</b> <b>1.5 сек</b> (отображается тонкой дугой над головой).<br>
+                • <b>Стоимость:</b> <b>0%</b> до голубой силы • <b>10%</b> энергии после голубой силы.
+            `),
+            card('#facc15', '💨 Поток ветра (Воздух — клавиша F)', `
+                • Выпускает мощный направленный <b>поток ветра вперёд</b>.<br>
+                • <b>Урон:</b> наносит <b>0.5 урона</b> всем врагам в конусе.<br>
+                • <b>Контроль:</b> сильно <b>отбрасывает врагов назад</b> и сдувает вражеские споры/снаряды.<br>
+                • <b>Стоимость:</b> <b>0%</b> до голубой силы • <b>5%</b> энергии после голубой силы.
+            `),
+            card('#00ffcc', '💨 Рывок и Спринт (клавиша C)', `
+                • Открывается после активации Свитка Рывка на скамейке.<br>
+                • Короткое нажатие ${badge('C', '#00ffcc')} — резкий рывок вперёд (в том числе в воздухе, один раз до касания земли).<br>
+                • Удержание ${badge('C', '#00ffcc')} — ускоренный бег.<br>
+                • <b>Стоимость (после голубой силы):</b> <b>2%</b> за рывок + <b>1.5% в секунду</b> при удержании бега.<br>
+                • Выбранный Мастер свитка получает <b>+20%</b> к скорости и дальности рывка.
+            `)
+        ].join('');
+    } else {
+        body.innerHTML = [
+            card('#4ade80', '💚 Лечение команды (клавиша A)', `
+                • Открывается после получения и активации Свитка Лечения.<br>
+                • Попадания по врагам заполняют <b>общую шкалу лечения команды</b> (включая рукопашные удары).<br>
+                • Удерживайте ${badge('A', '#4ade80')}, чтобы восстановить здоровье; также можно воскрешать павших союзников рядом на ${badge('A', '#4ade80')}.
+            `),
+            card('#f59e0b', '🔥 Скамейки, Рюкзак и Смена героев', `
+                • Подойдите к скамейке и нажмите ${badge('▼', '#f59e0b')}, чтобы присесть и сохранить прогресс в облако.<br>
+                • На скамейке доступны: <b>Рюкзак и Карта</b> (${badge('Tab', '#38bdf8')}) и <b>Выбор героев / ролей ИИ</b> (${badge('Пробел', '#c084fc')}).<br>
+                • Костёр у скамейки полностью восстанавливает <b>HP</b> и <b>100% энергии</b> всей команды.
+            `),
+            card('#f43f5e', '👁️ Правило свидетелей (Облик Демона)', `
+                • Вода может находиться в облике Демона только в одиночестве или среди демонов.<br>
+                • Если союзники, жители мира или обычные существа увидят Воду в облике Демона — это немедленно засчитывается как поражение и возвращает к последней скамейке.<br>
+                • Следите за шкалой энергии Воды, чтобы она не опустилась ниже <b>33%</b> на глазах у команды!
+            `)
+        ].join('');
+    }
+}
+
 
 

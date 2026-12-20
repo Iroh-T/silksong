@@ -182,7 +182,10 @@ function runAiCompanion(p) {
                     if (distE > 440 && dashCanBeUsed) inp.dash = true;
                 }
                 p.facingRight = (dxE > 0);
-                if (distE <= 600 && p.attackCooldown <= 0) {
+                let airCanWind = (!window.isStoryEnergyActive || !window.isStoryEnergyActive() || (p.energy ?? 100) >= 22);
+                if (distE <= 165 && Math.abs(dyE) < 55 && p.attackCooldown <= 0 && (p.airAttackTimer || 0) <= 0 && airCanWind) {
+                    inp.special = true; // Forward Wind Gust knockback!
+                } else if (distE <= 600 && p.attackCooldown <= 0) {
                     inp.attack = true;
                 }
                 return inp;

@@ -696,10 +696,28 @@
         if (typeof players === 'undefined' || !players || players.length === 0) return;
         let now = Date.now();
 
-        // --- A. PICKUPS (🔑 Keys, ❤️ HP Hearts, 🎭 Max-HP Masks) ---
+        // --- A. PICKUPS (🔑 Keys, ❤️ HP Hearts, 🎭 Max-HP Masks) & CUSTOM BENCHES (🔥/🪑) ---
         let pickups = window.STORY_PICKUPS || [];
         for (let pk of pickups) {
             if (!pk || pk.collected) continue;
+            if (pk.kind === 'bench_fire' || pk.kind === 'bench_nofire') {
+                if (typeof storyState !== 'undefined' && storyState && storyState.step !== 'BENCH_REST') {
+                    let restPressed = (typeof isKeyPressed === 'function' && isKeyPressed(['KeyE', 'KeyУ', 'KeyW', 'KeyЦ', 'ArrowUp', 'KeyX', 'Space'])) ||
+                                      (typeof touchInputs !== 'undefined' && touchInputs && touchInputs.jump);
+                    if (restPressed) {
+                        for (let pl of players) {
+                            if (!pl || pl.hp <= 0 || pl.isDowned) continue;
+                            if (Math.abs((pl.x + (pl.width || 30) * 0.5) - pk.x) < 75 && Math.abs((pl.y + (pl.height || 45)) - pk.y) < 85) {
+                                if (typeof restAtCampfire === 'function') {
+                                    restAtCampfire('custom', { id: pk.id, x: pk.x, y: pk.y, hasFire: pk.kind === 'bench_fire' });
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             let pBox = { x: pk.x - 18, y: pk.y - 18, w: 36, h: 36 };
             for (let pl of players) {
                 if (!pl || pl.hp <= 0 || pl.isDowned) continue;
@@ -1146,6 +1164,42 @@
     }
     window.updateCustomWorldObjects = updateCustomWorldObjects;
 
+    // Air Hero [F] Forward Wind Gust vs Custom Story Enemies (0.5 dmg + knockback + projectile deflect)
+    window.applyStoryWindGustToCustomEnemies = function(windBox, facing, attacker) {
+        if (!windBox || !Array.isArray(window.STORY_CUSTOM_ENEMIES)) return false;
+        let wb = { x: windBox.x, y: windBox.y, w: windBox.width, h: windBox.height };
+        let hitAny = false;
+        for (let en of window.STORY_CUSTOM_ENEMIES) {
+            if (!en || en.dead || en.hp <= 0) continue;
+            let ew = en.w || 34, eh = en.h || 34;
+            let enBox = { x: en.x, y: en.y, w: ew, h: eh };
+            // Clear custom enemy projectiles caught in the wind cone
+            if (Array.isArray(en.projectiles)) {
+                for (let pi = en.projectiles.length - 1; pi >= 0; pi--) {
+                    let pr = en.projectiles[pi];
+                    if (pr && rectHit(wb, { x: pr.x - 8, y: pr.y - 8, w: 16, h: 16 })) {
+                        en.projectiles.splice(pi, 1);
+                    }
+                }
+            }
+            if (rectHit(wb, enBox)) {
+                en.hp -= 0.5;
+                en.hitTimer = 14;
+                let pushDist = en.isBoss ? 22 : 44;
+                en.x += facing * pushDist;
+                en.vx = facing * (en.isBoss ? 6 : 9);
+                if (typeof voidExplosions !== 'undefined') {
+                    voidExplosions.push({ x: en.x + ew * 0.5, y: en.y + eh * 0.5, timer: 14, isWhite: true, isOrange: false, r: 24 });
+                }
+                if (en.hp <= 0) {
+                    onCustomEnemyDefeated(en, ew, eh);
+                }
+                hitAny = true;
+            }
+        }
+        return hitAny;
+    };
+
     // Respawn defeated custom enemies & bench-respawnable HP hearts when resting (permanently defeated Bosses stay defeated!)
     window.resetCustomWorldOnBench = function() {
         for (let en of (window.STORY_CUSTOM_ENEMIES || [])) {
@@ -1366,6 +1420,12 @@
         for (let pk of (window.STORY_PICKUPS || [])) {
             if (!pk || pk.collected) continue;
             if (pk.x < cx - 60 || pk.x > cx + gw + 60 || pk.y < cy - 60 || pk.y > cy + gh + 60) continue;
+            if (pk.kind === 'bench_fire' || pk.kind === 'bench_nofire') {
+                if (typeof drawStoryCampfireAndBench === 'function') {
+                    drawStoryCampfireAndBench(pk.x, pk.y, pk.kind === 'bench_fire');
+                }
+                continue;
+            }
             let bob = Math.sin(now / 240 + pk.x * 0.03) * 4;
             let px = pk.x, py = pk.y + bob;
 

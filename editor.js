@@ -124,9 +124,11 @@
         { id: 'pt_down',      icon: '⬇️', name: 'Портал (Нажать ↓)',       group: 'links', isLink: true, kindType: 'portal', triggerType: 'down',  style: 'portal', color: '#facc15' },
         { id: 'pt_silent',    icon: '👻', name: 'Портал (Без эффектов)',   group: 'links', isLink: true, kindType: 'portal', triggerType: 'touch', style: 'invisible', noEffects: true, fadeEffect: false, color: '#94a3b8' },
         // --- OBJECTS, ENEMIES & BACKGROUNDS ---
-        { id: 'pk_key',       icon: '🔑', name: 'Ключ (Открывает двери)',  group: 'objects', isPickup: true, pickupKind: 'key',  color: '#facc15' },
-        { id: 'pk_hp',        icon: '❤️', name: 'Сердце (+ХП)',            group: 'objects', isPickup: true, pickupKind: 'hp',   color: '#ef4444' },
-        { id: 'pk_mask',      icon: '🎭', name: 'Маска (+Макс. ХП)',       group: 'objects', isPickup: true, pickupKind: 'mask', color: '#38bdf8' },
+        { id: 'pk_key',         icon: '🔑', name: 'Ключ (Открывает двери)',     group: 'objects', isPickup: true, pickupKind: 'key',          color: '#facc15' },
+        { id: 'pk_hp',          icon: '❤️', name: 'Сердце (+ХП)',               group: 'objects', isPickup: true, pickupKind: 'hp',           color: '#ef4444' },
+        { id: 'pk_mask',        icon: '🎭', name: 'Маска (+Макс. ХП)',          group: 'objects', isPickup: true, pickupKind: 'mask',         color: '#38bdf8' },
+        { id: 'pk_bench_fire',  icon: '🔥', name: 'Лавочка с костром (Сейв)',   group: 'objects', isPickup: true, pickupKind: 'bench_fire',   color: '#f97316' },
+        { id: 'pk_bench_nofire',icon: '🪑', name: 'Лавочка без костра (Отдых)', group: 'objects', isPickup: true, pickupKind: 'bench_nofire', color: '#94a3b8' },
         { id: 'enemy_place',  icon: '👾', name: 'Враг / Босс (Поставить)', group: 'objects', isEnemy: true, color: '#4ade80' },
         { id: 'npc_place',    icon: '🧙', name: 'NPC (Персонаж + Диалог)', group: 'objects', isNpc: true, npcKind: 'npc', color: '#38bdf8' },
         { id: 'tablet_place', icon: '🗿', name: 'Табличка (Лор / Текст)',  group: 'objects', isNpc: true, npcKind: 'tablet', color: '#94a3b8' },
@@ -3701,7 +3703,10 @@
                         id: 'pk_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 999),
                         kind: k,
                         x: sx, y: sy,
-                        name: k === 'key' ? 'Золотой Ключ' : (k === 'mask' ? 'Маска Жизни' : 'Сердце ОЗ'),
+                        name: k === 'key' ? 'Золотой Ключ'
+                            : (k === 'mask' ? 'Маска Жизни'
+                            : (k === 'bench_fire' ? 'Лавочка с костром'
+                            : (k === 'bench_nofire' ? 'Лавочка без костра' : 'Сердце ОЗ'))),
                         keyId: k === 'key' ? ('key_' + Date.now().toString(36).slice(-4)) : undefined,
                         amount: k === 'mask' ? 1 : 2,
                         respawnOnBench: k === 'hp',

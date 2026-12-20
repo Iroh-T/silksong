@@ -541,6 +541,54 @@
     }
     window.drawSilksongActionPrompt = drawSilksongActionPrompt;
 
+    // Multi-segment Silksong-style minimalist prompt (e.g. "X удар  •  F капелька" or "Оружие из твёрдого света: зажмите S (или X + X)")
+    // segments: Array of { text: string, isKey?: boolean, color?: string }
+    function drawSilksongCustomPrompt(ctx, segments, elapsedFrames = 999, delayFrames = 45) {
+        if (!ctx || !Array.isArray(segments) || segments.length === 0 || elapsedFrames < delayFrames) return;
+        const fade = Math.max(0, Math.min(1, (elapsedFrames - delayFrames) / 45));
+        if (fade <= 0.01) return;
+
+        const gw = (typeof GAME_WIDTH !== 'undefined') ? GAME_WIDTH : 1000;
+        const gh = (typeof GAME_HEIGHT !== 'undefined') ? GAME_HEIGHT : 400;
+        const breathe = 0.9 + 0.1 * Math.sin(Date.now() * 0.004);
+
+        ctx.save();
+        const dpr = window.devicePixelRatio || 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalAlpha = fade * breathe;
+
+        const py = gh - 24;
+        const measured = segments.map(seg => {
+            const font = seg.isKey
+                ? '900 22px Georgia, "Times New Roman", serif'
+                : '700 18px Georgia, "Times New Roman", serif';
+            ctx.font = font;
+            return {
+                text: String(seg.text || ''),
+                isKey: !!seg.isKey,
+                color: seg.color || (seg.isKey ? '#ffffff' : 'rgba(241, 245, 249, 0.92)'),
+                font,
+                w: ctx.measureText(String(seg.text || '')).width
+            };
+        });
+        const totalW = measured.reduce((acc, m) => acc + m.w, 0);
+        let curX = (gw - totalW) * 0.5;
+
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+        ctx.shadowBlur = 10;
+        ctx.textBaseline = 'alphabetic';
+        ctx.textAlign = 'left';
+
+        for (const m of measured) {
+            ctx.font = m.font;
+            ctx.fillStyle = m.color;
+            ctx.fillText(m.text, curX, m.isKey ? py : (py - 1));
+            curX += m.w;
+        }
+        ctx.restore();
+    }
+    window.drawSilksongCustomPrompt = drawSilksongCustomPrompt;
+
     function drawCustomBossAndKeysHUD(ctx) {
         if (!ctx) return;
         const gw = (typeof GAME_WIDTH !== 'undefined') ? GAME_WIDTH : 1000;

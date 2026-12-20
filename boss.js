@@ -1,5 +1,30 @@
 // --- BOSS (LACE) MODULE ---
 
+// Единый эффект головокружения при оглушении (общий для всех боссов: Босс Воздуха, Теневой Ловчий и др.)
+window.drawBossStunDizziness = function(ctxTarget, hCenterX, hCenterY) {
+    if (!ctxTarget) return;
+    let hTime = Date.now();
+    ctxTarget.save();
+    ctxTarget.strokeStyle = "rgba(255, 255, 255, 0.95)";
+    ctxTarget.lineWidth = 2.5;
+    ctxTarget.shadowColor = "#ffffff";
+    ctxTarget.shadowBlur = 14;
+    ctxTarget.beginPath();
+    ctxTarget.ellipse(hCenterX, hCenterY, 20, 6, Math.PI / 12, 0, Math.PI * 2);
+    ctxTarget.stroke();
+
+    for (let i = 0; i < 3; i++) {
+        let ang = (hTime / 220) + (i * (Math.PI * 2 / 3));
+        let sx = hCenterX + Math.cos(ang) * 20;
+        let sy = hCenterY + Math.sin(ang) * 6;
+        ctxTarget.fillStyle = "#ffffff";
+        ctxTarget.beginPath();
+        ctxTarget.arc(sx, sy, 3, 0, Math.PI * 2);
+        ctxTarget.fill();
+    }
+    ctxTarget.restore();
+};
+
 function getBossColor(c) {
     if (boss.lightInfected > 0 || boss.hunterInfected > 0 || boss.infectedTimer > 0) return "#00ffff"; 
     if (boss.state === "BOSS_STUNNED" || boss.state === "L_PHASE4_STUNNED") return c; // В оглушении босс окрашивается в свои обычные цвета!
@@ -2754,31 +2779,11 @@ function drawBoss() {
         ctx.fill();
         ctx.stroke();
 
-        // В оглушении над боссом летает белая штука (нимб и вращающиеся искры-звездочки)
+        // В оглушении над боссом летает белая штука (единый эффект головокружения для всех боссов)
         if (boss.state === "BOSS_STUNNED" || boss.state === "L_PHASE4_STUNNED") {
-            let hTime = Date.now();
-            let hCenterX = boss.x + boss.width / 2;
-            let hCenterY = boss.y - 16;
-            
-            ctx.save();
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
-            ctx.lineWidth = 2.5;
-            ctx.shadowColor = "#ffffff";
-            ctx.shadowBlur = 14;
-            ctx.beginPath();
-            ctx.ellipse(hCenterX, hCenterY, 20, 6, Math.PI / 12, 0, Math.PI * 2);
-            ctx.stroke();
-
-            for (let i = 0; i < 3; i++) {
-                let ang = (hTime / 220) + (i * (Math.PI * 2 / 3));
-                let sx = hCenterX + Math.cos(ang) * 20;
-                let sy = hCenterY + Math.sin(ang) * 6;
-                ctx.fillStyle = "#ffffff";
-                ctx.beginPath();
-                ctx.arc(sx, sy, 3, 0, Math.PI * 2);
-                ctx.fill();
+            if (typeof window.drawBossStunDizziness === 'function') {
+                window.drawBossStunDizziness(ctx, boss.x + boss.width / 2, boss.y - 16);
             }
-            ctx.restore();
         }
 
         // Фаза 4: темная парящая аура босса
