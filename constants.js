@@ -1,5 +1,5 @@
 // --- CONSTANTS & SHARED STATE ---
-const GAME_VERSION = "v98.2";
+const GAME_VERSION = "v99.0";
 window.GAME_VERSION = GAME_VERSION;
 let isFireBossMode = false;
 window.isFireBossMode = false;
@@ -192,22 +192,28 @@ const DEFAULT_CONTROLS = {
         }
     },
     GAMEPAD: {
-        jump: 'Кнопка 0 (A / Cross)',
-        attack: 'Кнопка 2/3 (X/Y)',
-        left: 'D-Pad Влево / Стик',
-        right: 'D-Pad Вправо / Стик',
-        down: 'D-Pad Вниз / Стик',
-        up: 'D-Pad Вверх / Стик',
-        heal: 'Кнопка 1 (B / Circle)',
-        dash: 'Кнопка 7 (ZR / RT)',
-        special: 'Кнопка 5/4 (RB / R1)',
-        light: 'Кнопка 11/10 (R3 / L3)',
-        stance: 'Кнопка 8/9 (L / LB)',
-        carrot: 'Клавиша V (М) / Рюкзак'
+        jump: 'GP_0',
+        attack: 'GP_2|GP_3',
+        left: 'AXIS_LX_NEG|GP_14',
+        right: 'AXIS_LX_POS|GP_15',
+        down: 'AXIS_LY_POS|GP_13',
+        up: 'AXIS_LY_NEG|GP_12',
+        heal: 'GP_1',
+        dash: 'GP_7',
+        special: 'GP_5|GP_4',
+        light: 'GP_11|GP_10',
+        stance: 'GP_8|GP_9',
+        carrot: 'GP_4+GP_1'
     }
 };
 
 let userControls = JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
+
+function isLegacyGamepadMap(gpMap) {
+    if (!gpMap || typeof gpMap !== 'object') return true;
+    const j = String(gpMap.jump || '');
+    return !j.startsWith('GP_') && !j.startsWith('AXIS_');
+}
 
 function initControlsFromStorage() {
     try {
@@ -231,7 +237,11 @@ function initControlsFromStorage() {
             if (userControls.SCHEME_2 && !userControls.SCHEME_2.carrot) userControls.SCHEME_2.carrot = 'KeyV';
             if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p1 && !userControls.DUO_KEYBOARD.p1.carrot) userControls.DUO_KEYBOARD.p1.carrot = 'KeyV';
             if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p2 && !userControls.DUO_KEYBOARD.p2.carrot) userControls.DUO_KEYBOARD.p2.carrot = 'KeyM';
-            if (userControls.GAMEPAD && !userControls.GAMEPAD.carrot) userControls.GAMEPAD.carrot = DEFAULT_CONTROLS.GAMEPAD.carrot;
+            if (isLegacyGamepadMap(userControls.GAMEPAD)) {
+                userControls.GAMEPAD = JSON.parse(JSON.stringify(DEFAULT_CONTROLS.GAMEPAD));
+            } else if (!userControls.GAMEPAD.carrot || String(userControls.GAMEPAD.carrot).includes('Клавиша')) {
+                userControls.GAMEPAD.carrot = DEFAULT_CONTROLS.GAMEPAD.carrot;
+            }
         } else {
             userControls = JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
         }
@@ -247,8 +257,33 @@ function saveControlsToStorage() {
     } catch(e) {}
 }
 
-function formatKeyName(code) {
+const GP_TOKEN_NAMES = {
+    'GP_0': 'A (✕)',
+    'GP_1': 'B (○)',
+    'GP_2': 'X (□)',
+    'GP_3': 'Y (△)',
+    'GP_4': 'LB / L1',
+    'GP_5': 'RB / R1',
+    'GP_6': 'LT / ZL',
+    'GP_7': 'RT / ZR',
+    'GP_8': 'Select / -',
+    'GP_9': 'Start / +',
+    'GP_10': 'L3',
+    'GP_11': 'R3',
+    'GP_12': 'D-Pad ↑',
+    'GP_13': 'D-Pad ↓',
+    'GP_14': 'D-Pad ←',
+    'GP_15': 'D-Pad →',
+    'AXIS_LX_NEG': 'Стик ←',
+    'AXIS_LX_POS': 'Стик →',
+    'AXIS_LY_NEG': 'Стик ↑',
+    'AXIS_LY_POS': 'Стик ↓'
+};
+
+function formatSingleTokenName(code) {
     if (!code) return '[Пусто]';
+    if (GP_TOKEN_NAMES[code]) return GP_TOKEN_NAMES[code];
+    if (code.startsWith('GP_')) return 'Кн. ' + code.slice(3);
     if (code === 'ArrowLeft') return '←';
     if (code === 'ArrowRight') return '→';
     if (code === 'ArrowUp') return '↑';
@@ -269,6 +304,18 @@ function formatKeyName(code) {
     if (code.startsWith('Digit')) return code.slice(5);
     if (code.startsWith('Numpad')) return 'Num ' + code.slice(6);
     return code;
+}
+
+function formatKeyName(code) {
+    if (!code) return '[Пусто]';
+    const str = String(code);
+    if (str.includes('+')) {
+        return str.split('+').map(p => formatSingleTokenName(p.trim())).join(' + ');
+    }
+    if (str.includes('|')) {
+        return str.split('|').map(p => formatSingleTokenName(p.trim())).join(' / ');
+    }
+    return formatSingleTokenName(str);
 }
 
 // Mouse button down/up listeners to support MouseLeft/MouseRight attacks

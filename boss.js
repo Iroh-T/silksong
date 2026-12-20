@@ -2550,6 +2550,9 @@ function drawBoss() {
     }
     if (typeof isTutorial !== 'undefined' && isTutorial) {
         drawTutorialBossModel();
+        if (boss.state !== "INACTIVE" && boss.state !== "DEFEATED" && typeof window.drawSantaHat === 'function') {
+            window.drawSantaHat(ctx, boss.x + (boss.width || 30) * 0.5, boss.y + 2, { facingRight: (boss.facingDir || 1) > 0, scale: 0.95 });
+        }
         return;
     }
     if (boss.state.startsWith("L_CLIMB") || boss.phase === 2.5 || boss.state === "DEFEATED" || boss.state === "FREE_ROAM") return;
@@ -2778,6 +2781,15 @@ function drawBoss() {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        if (typeof window.drawSantaHat === 'function') {
+            window.drawSantaHat(ctx, boss.x + boss.width / 2, boss.y + 4, {
+                facingRight: boss.facingRight,
+                vx: boss.vx || 0,
+                vy: boss.vy || 0,
+                scale: 1.06
+            });
+        }
 
         // В оглушении над боссом летает белая штука (единый эффект головокружения для всех боссов)
         if (boss.state === "BOSS_STUNNED" || boss.state === "L_PHASE4_STUNNED") {
@@ -4613,6 +4625,15 @@ function drawFireBoss() {
         if (p) {
             drawFireFinalePrompt(p);
         }
+    }
+
+    if (boss && boss.state !== 'DEFEATED' && boss.state !== 'INACTIVE' && typeof window.drawSantaHat === 'function') {
+        window.drawSantaHat(ctx, boss.x + (boss.width || 36) * 0.5, boss.y + 4, {
+            facingRight: boss.facingRight,
+            vx: boss.vx || 0,
+            vy: boss.vy || 0,
+            scale: 1.08
+        });
     }
 
     ctx.restore();

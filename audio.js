@@ -270,37 +270,103 @@ function startMenuMusic() {
     initAudio();
     if (!audioCtx) return;
 
-    // Check if external menu.mp3 is loaded in <audio id="menuMusic">
-    let externalMenuAudio = document.getElementById("menuMusic");
-    if (externalMenuAudio && externalMenuAudio.src && !externalMenuAudio.src.endsWith("#")) {
-        externalMenuAudio.volume = 0.4;
-        let p = externalMenuAudio.play();
-        if (p) {
-            p.then(() => { isMenuMusicPlaying = true; })
-             .catch(() => { startProceduralMenuTheme(); });
-            return;
+    // During New Year Event (Dec 20 - Jan 14), play the festive New Year music-box & chimes theme!
+    let isNY = (typeof window !== 'undefined' && typeof window.isNewYearEventActive === 'function' && window.isNewYearEventActive());
+    if (!isNY) {
+        // Check if external menu.mp3 is loaded in <audio id="menuMusic">
+        let externalMenuAudio = document.getElementById("menuMusic");
+        if (externalMenuAudio && externalMenuAudio.src && !externalMenuAudio.src.endsWith("#")) {
+            externalMenuAudio.volume = 0.4;
+            let p = externalMenuAudio.play();
+            if (p) {
+                p.then(() => { isMenuMusicPlaying = true; })
+                 .catch(() => { startProceduralMenuTheme(); });
+                return;
+            }
         }
     }
     startProceduralMenuTheme();
+}
+
+function playNewYearCelestaChime(freq, duration, withSleighBell) {
+    if (!audioCtx || !isMenuMusicPlaying || gameState === "PLAYING") return;
+    try {
+        const t0 = audioCtx.currentTime;
+        // Pure music-box / celesta fundamental + crystalline octave & fifth shimmer
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, t0);
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 2.0, t0);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2800, t0);
+        filter.frequency.exponentialRampToValueAtTime(520, t0 + duration);
+
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.085, t0 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+        const g2 = audioCtx.createGain();
+        g2.gain.setValueAtTime(0.28, t0);
+
+        osc1.connect(filter);
+        osc2.connect(g2);
+        g2.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(t0);
+        osc2.start(t0);
+        osc1.stop(t0 + duration);
+        osc2.stop(t0 + duration);
+
+        // Soft metallic sleigh-bell shimmer on downbeats
+        if (withSleighBell) {
+            const bellOsc = audioCtx.createOscillator();
+            const bellOsc2 = audioCtx.createOscillator();
+            const bellGain = audioCtx.createGain();
+            bellOsc.type = 'sine';
+            bellOsc2.type = 'sine';
+            bellOsc.frequency.setValueAtTime(2637, t0); // E7
+            bellOsc2.frequency.setValueAtTime(3520, t0); // A7
+            bellGain.gain.setValueAtTime(0.0005, t0);
+            bellGain.gain.linearRampToValueAtTime(0.018, t0 + 0.012);
+            bellGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+            bellOsc.connect(bellGain);
+            bellOsc2.connect(bellGain);
+            bellGain.connect(audioCtx.destination);
+            bellOsc.start(t0);
+            bellOsc2.start(t0);
+            bellOsc.stop(t0 + 0.24);
+            bellOsc2.stop(t0 + 0.24);
+        }
+    } catch (e) {}
 }
 
 function startProceduralMenuTheme() {
     if (isMenuMusicPlaying || gameState === "PLAYING" || !audioCtx) return;
     isMenuMusicPlaying = true;
 
+    const isNY = (typeof window !== 'undefined' && typeof window.isNewYearEventActive === 'function' && window.isNewYearEventActive());
+
     try {
-        // Soft low drone (A minor atmosphere)
+        // Warm pad drone (C major winter warmth during New Year, A minor otherwise)
         let droneOsc = audioCtx.createOscillator();
         let droneGain = audioCtx.createGain();
         let droneFilter = audioCtx.createBiquadFilter();
 
         droneOsc.type = 'triangle';
-        droneOsc.frequency.setValueAtTime(110, audioCtx.currentTime); // A2
+        droneOsc.frequency.setValueAtTime(isNY ? 130.81 : 110, audioCtx.currentTime); // C3 vs A2
         droneFilter.type = 'lowpass';
-        droneFilter.frequency.setValueAtTime(320, audioCtx.currentTime);
+        droneFilter.frequency.setValueAtTime(isNY ? 380 : 320, audioCtx.currentTime);
 
         droneGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-        droneGain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 3);
+        droneGain.gain.exponentialRampToValueAtTime(isNY ? 0.045 : 0.06, audioCtx.currentTime + 2.5);
 
         droneOsc.connect(droneFilter);
         droneFilter.connect(droneGain);
@@ -308,6 +374,38 @@ function startProceduralMenuTheme() {
         droneOsc.start();
 
         menuDroneGain = { osc: droneOsc, gain: droneGain };
+
+        if (isNY) {
+            // Cozy Music-Box New Year Melody ("Jingle Bells" + "В лесу родилась ёлочка" celesta suite)
+            const F = {
+                G4: 392.00, A4: 440.00, B4: 493.88,
+                C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00
+            };
+            const nyMelody = [
+                // Phrase 1: Jingle Bells motif
+                { f: F.E5, d: 0.34, b: true }, { f: F.E5, d: 0.34 }, { f: F.E5, d: 0.68 },
+                { f: F.E5, d: 0.34, b: true }, { f: F.E5, d: 0.34 }, { f: F.E5, d: 0.68 },
+                { f: F.E5, d: 0.34, b: true }, { f: F.G5, d: 0.34 }, { f: F.C5, d: 0.50 }, { f: F.D5, d: 0.22 }, { f: F.E5, d: 1.05, b: true },
+                { f: F.F5, d: 0.34, b: true }, { f: F.F5, d: 0.34 }, { f: F.F5, d: 0.50 }, { f: F.F5, d: 0.22 },
+                { f: F.F5, d: 0.34, b: true }, { f: F.E5, d: 0.34 }, { f: F.E5, d: 0.34 }, { f: F.E5, d: 0.34 },
+                { f: F.E5, d: 0.34, b: true }, { f: F.D5, d: 0.34 }, { f: F.D5, d: 0.34 }, { f: F.E5, d: 0.34 }, { f: F.D5, d: 0.68 }, { f: F.G5, d: 0.75, b: true },
+                // Phrase 2: «В лесу родилась ёлочка» gentle music-box refrain
+                { f: F.C5, d: 0.44, b: true }, { f: F.A5, d: 0.44 }, { f: F.A5, d: 0.44 }, { f: F.G5, d: 0.44 },
+                { f: F.A5, d: 0.44, b: true }, { f: F.F5, d: 0.44 }, { f: F.C5, d: 0.44 }, { f: F.C5, d: 0.44 },
+                { f: F.C5, d: 0.44, b: true }, { f: F.A5, d: 0.44 }, { f: F.A5, d: 0.44 }, { f: 932.33, d: 0.44 },
+                { f: F.G5, d: 0.55, b: true }, { f: F.C5, d: 1.15 }
+            ];
+            let nyStep = 0;
+            const playNextNyNote = () => {
+                if (!isMenuMusicPlaying || gameState === "PLAYING") return;
+                const cur = nyMelody[nyStep % nyMelody.length];
+                nyStep++;
+                playNewYearCelestaChime(cur.f, Math.max(0.55, cur.d * 1.45), !!cur.b);
+                menuMusicTimer = setTimeout(playNextNyNote, cur.d * 1000);
+            };
+            playNextNyNote();
+            return;
+        }
 
         // Silksong-inspired melancholic bell/harp melody
         const notes = [

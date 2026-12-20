@@ -1489,6 +1489,13 @@
             if (!en || en.dead) continue;
             if (en.x + (en.w || 36) >= cx - 80 && en.x <= cx + gw + 80 && en.y + (en.h || 28) >= cy - 80 && en.y <= cy + gh + 80) {
                 drawEnemySprite(ctx, en, now);
+                if (en.isBoss && typeof window.drawSantaHat === 'function') {
+                    window.drawSantaHat(ctx, en.x + (en.w || 50) * 0.5, en.y + 4, {
+                        facingRight: (en.dir || 1) >= 0,
+                        vx: en.vx || 0,
+                        scale: 1.15
+                    });
+                }
             }
             if (en.projectiles && en.projectiles.length > 0) {
                 ctx.save();

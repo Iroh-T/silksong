@@ -979,6 +979,9 @@
             if (!n) continue;
             if (n.x + (n.w || 40) < cx - 100 || n.x > cx + gw + 100 || n.y + (n.h || 50) < cy - 100 || n.y > cy + gh + 100) continue;
             drawSingleNpcOrTablet(ctx, n, now);
+            if (n.kind !== 'tablet' && typeof window.drawSantaHat === 'function') {
+                window.drawSantaHat(ctx, n.x + (n.w || 32) * 0.5, n.y + 4, { facingRight: true, scale: 0.92 });
+            }
         }
     };
 

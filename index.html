@@ -521,7 +521,8 @@
             <div class="menu-btn" onclick="openKeybindEditor('SCHEME_1')">1. Первая раскладка</div>
             <div class="menu-btn" onclick="openKeybindEditor('SCHEME_2')">2. Вторая раскладка</div>
             <div class="menu-btn" onclick="openKeybindEditor('DUO_KEYBOARD')" style="border-color: #a842f5; color: #a842f5;">3. Оба на клавиатуре</div>
-            <div class="menu-btn" onclick="openKeybindEditor('GAMEPAD')" style="border-color: yellow; color: yellow;">4. Джойстик</div>
+            <div class="menu-btn" onclick="openKeybindEditor('GAMEPAD')" style="border-color: yellow; color: yellow;">4. Джойстик (Кнопки и Комбо)</div>
+            <div class="menu-btn" onclick="openMobileLayoutEditor()" style="border-color: #38bdf8; color: #7dd3fc;">5. 📱 Расположение кнопок (Телефон)</div>
             <div style="margin-top: 16px; border-top: 1px solid rgba(56, 189, 248, 0.25); padding-top: 14px;">
                 <div style="font-size: 13px; color: #7dd3fc; margin-bottom: 8px; font-weight: bold;">ВИЗУАЛЬНЫЕ ЭФФЕКТЫ (Горячая клавиша: F8)</div>
                 <div id="silksong-gfx-toggle-btn" class="menu-btn" onclick="cycleSilksongGfxQuality()" style="border-color: #00ffaa; color: #d1fae5; background: linear-gradient(135deg, rgba(0, 255, 170, 0.14), rgba(56, 189, 248, 0.14)); box-shadow: 0 0 14px rgba(0, 255, 170, 0.2);">✨ Графика Silksong (WebGL2): <b style="color:#00ffaa;">УЛЬТРА</b></div>
@@ -1104,25 +1105,36 @@
         </div>
     </div>
 
+    <!-- Floating Toolbar for Mobile Touch Controls Drag-and-Drop Layout Editor -->
+    <div id="mobile-layout-editor-bar" style="display: none; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 9700; background: rgba(15, 23, 42, 0.95); border: 1.5px solid #38bdf8; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 10px 14px; flex-direction: column; align-items: center; gap: 8px; max-width: 94vw;">
+        <div style="font-size: 12.5px; font-weight: bold; color: #7dd3fc; text-align: center;">📱 Перетащите джойстик и кнопки в удобные места экрана</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+            <button type="button" class="menu-btn" style="margin: 0; padding: 6px 14px; font-size: 12px; border-color: #22c55e; color: #4ade80;" onclick="saveMobileLayoutEditor()">💾 Сохранить</button>
+            <button type="button" class="menu-btn" style="margin: 0; padding: 6px 12px; font-size: 12px; border-color: #f59e0b; color: #fbbf24;" onclick="resetMobileLayoutToDefault()">↺ По умолчанию</button>
+            <button type="button" class="menu-btn" style="margin: 0; padding: 6px 12px; font-size: 12px; border-color: #94a3b8; color: #cbd5e1;" onclick="cancelMobileLayoutEditor()">✕ Отмена</button>
+        </div>
+    </div>
+
     <!-- Modular Game Scripts-->
-    <script src="constants.js?v=98.2"></script>
-    <script src="audio.js?v=96.1"></script>
-    <script src="controls.js?v=97.2"></script>
+    <script src="constants.js?v=99.0"></script>
+    <script src="audio.js?v=99.0"></script>
+    <script src="controls.js?v=99.0"></script>
     <script src="ai.js?v=92.0"></script>
-    <script src="player.js?v=98.1"></script>
+    <script src="player.js?v=99.0"></script>
     <script src="gfx_vfx.js?v=92.0"></script>
     <script src="lighting.js?v=92.0"></script>
     <script src="pro_assets.js?v=97.1"></script>
-    <script src="story.js?v=98.2"></script>
-    <script src="boss.js?v=98.1"></script>
-    <script src="game.js?v=98.0"></script>
-    <script src="world_custom.js?v=98.1"></script>
-    <script src="world_systems.js?v=97.0"></script>
+    <script src="story.js?v=99.0"></script>
+    <script src="boss.js?v=99.0"></script>
+    <script src="game.js?v=99.0"></script>
+    <script src="world_custom.js?v=99.0"></script>
+    <script src="world_systems.js?v=99.0"></script>
     <script src="official_map.js?v=96.0"></script>
     <script src="editor.js?v=98.1"></script>
     <script src="silksong_gfx.js?v=94.5"></script>
     <script src="cpp_bridge.js?v=93.2"></script>
-    <script src="birthday_event.js?v=96.5"></script>
+    <script src="birthday_event.js?v=99.0"></script>
+    <script src="new_year_event.js?v=99.0"></script>
     <script src="dev_download.js?v=92.2"></script>
 
     <!-- Pure Firebase Online Multiplayer Module -->

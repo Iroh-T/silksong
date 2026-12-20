@@ -1476,27 +1476,25 @@ function updatePlayers() {
             kJump = touchInputs.jump; kAttack = touchInputs.atk; kDash = touchInputs.dash; kSpec = touchInputs.spec; 
             kHeal = touchInputs.heal; kLight = touchInputs.light; kStance = touchInputs.stance;
         } else {
-            kLeft = isKeyPressed(p.keys.left); kRight = isKeyPressed(p.keys.right); kDown = isKeyPressed(p.keys.down); kUp = isKeyPressed(p.keys.up);
-            kJump = isKeyPressed(p.keys.jump); kAttack = isKeyPressed(p.keys.attack); kHeal = isKeyPressed(p.keys.heal); kSpec = isKeyPressed(p.keys.special);
-            
-            let dashPressed = (p.keys && p.keys.dash) ? isKeyPressed(p.keys.dash) : false;
-            if (p.id === 1) {
-                // Player 1 (Left Player / WASD or Silksong scheme):
-                // Allow bound dash keys, KeyC, KeyE, and Russian layout letters (с/С, у/У)
-                // Shift is NOT dash — Shift is reserved for Light Blade / Special Thread (Клинок Света / Спец. Нить)
+            const evalKb = (act) => (typeof isSchemeActionPressed === 'function' && p.keys)
+                ? isSchemeActionPressed(p.keys, act)
+                : isKeyPressed(p.keys && p.keys[act]);
+            kLeft = evalKb('left'); kRight = evalKb('right'); kDown = evalKb('down'); kUp = evalKb('up');
+            kJump = evalKb('jump'); kAttack = evalKb('attack'); kHeal = evalKb('heal'); kSpec = evalKb('special');
+
+            let dashPressed = (p.keys && p.keys.dash) ? evalKb('dash') : false;
+            if (!dashPressed && p.id === 1 && (!p.keys || p.keys.dash === 'KeyC' || p.keys.dash === 'KeyE')) {
                 if (isKeyPressed(['KeyC', 'KeyE', 'KeyС', 'KeyУ', 'с', 'С', 'у', 'У'])) {
                     dashPressed = true;
                 }
-            } else if (p.id === 2 && isDuoKeyboard) {
-                // Player 2 in Duo Keyboard (Right Player / Arrows):
-                // Only allow their bound dash key, Slash, Backslash (Shift is reserved for Light)
+            } else if (!dashPressed && p.id === 2 && isDuoKeyboard && (!p.keys || p.keys.dash === 'Slash')) {
                 if (isKeyPressed(['Slash', 'Backslash'])) {
                     dashPressed = true;
                 }
             }
             kDash = dashPressed;
-            kLight = (p.keys && p.keys.light && isKeyPressed(p.keys.light)) || (!isDuoKeyboard && isKeyPressed(['ShiftLeft', 'ShiftRight', 'KeyL'])) || ((p.inputType === 'KEYBOARD_SHOOTER' || p.inputType === 'KEYBOARD_2') ? (isKeyPressed(['MouseLeft']) && isKeyPressed(['MouseRight'])) : false);
-            kStance = (p.keys && p.keys.stance) ? isKeyPressed(p.keys.stance) : isKeyPressed((p.inputType === 'KEYBOARD_SHOOTER' || p.inputType === 'KEYBOARD_2') ? 'KeyR' : 'KeyS');
+            kLight = (p.keys && p.keys.light && evalKb('light')) || (!isDuoKeyboard && (!p.keys || p.keys.light === 'ShiftLeft') && isKeyPressed(['ShiftLeft', 'ShiftRight', 'KeyL'])) || ((p.inputType === 'KEYBOARD_SHOOTER' || p.inputType === 'KEYBOARD_2') ? (isKeyPressed(['MouseLeft']) && isKeyPressed(['MouseRight'])) : false);
+            kStance = (p.keys && p.keys.stance) ? evalKb('stance') : isKeyPressed((p.inputType === 'KEYBOARD_SHOOTER' || p.inputType === 'KEYBOARD_2') ? 'KeyR' : 'KeyS');
         }
 
         let rawHealKey = kHeal;
@@ -3377,17 +3375,34 @@ function updatePlayers() {
                     p.vx = (p.facingRight ? 1 : -1) * 12; p.fireDashTimer--;
                 } else {
                     let moveSpd = p.speed; if (p.invigTimer > 0) moveSpd *= 1.4;
+                    let onMireIce = (onFloor || onPlatform) && (typeof window !== 'undefined' && typeof window.isNewYearMireIceActive === 'function' && window.isNewYearMireIceActive(p));
                     if (p.waterDropActive && p.waterDrop) {
                         // Стрелки во время управления капелькой относятся именно на капельку, а сам игрок стоит на месте!
-                        p.vx = 0;
+                        p.vx = onMireIce ? (p.vx * 0.86) : 0;
+                        if (Math.abs(p.vx) < 0.12) p.vx = 0;
                     } else if (isSprinting && !kLeft && !kRight) {
                         p.vx = (p.facingRight ? 1 : -1) * moveSpd;
                     } else if (kLeft) {
-                        p.vx = -moveSpd; p.facingRight = false;
+                        if (onMireIce) {
+                            p.vx += (-moveSpd - p.vx) * 0.24;
+                        } else {
+                            p.vx = -moveSpd;
+                        }
+                        p.facingRight = false;
                     } else if (kRight) {
-                        p.vx = moveSpd; p.facingRight = true;
+                        if (onMireIce) {
+                            p.vx += (moveSpd - p.vx) * 0.24;
+                        } else {
+                            p.vx = moveSpd;
+                        }
+                        p.facingRight = true;
                     } else {
-                        p.vx = 0;
+                        if (onMireIce) {
+                            p.vx *= 0.87;
+                            if (Math.abs(p.vx) < 0.14) p.vx = 0;
+                        } else {
+                            p.vx = 0;
+                        }
                     }
                 }
 
@@ -6322,9 +6337,18 @@ function drawPlayer(p) {
         ctx.restore();
     }
 
-    // Blue Gnome Pointy Hat
+    // Blue Gnome Pointy Hat OR New Year Santa Hat (🎅)
     if (p.gnomeSkin && !p.isDowned) {
         drawGnomeHat(p);
+    } else if (!p.isDowned && typeof window.drawSantaHat === 'function') {
+        let nyHeadX = p.facingRight ? p.x + 12 : p.x + 18;
+        let nyHeadY = p.y + 5;
+        window.drawSantaHat(ctx, nyHeadX, nyHeadY, {
+            facingRight: p.facingRight,
+            vx: p.vx || 0,
+            vy: p.vy || 0,
+            scale: 0.96
+        });
     }
 
     // Fish Scale Badge Crown

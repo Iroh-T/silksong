@@ -2875,8 +2875,9 @@ function updateStoryMode() {
         }
 
         case 'BENCH_REST': {
-            if (storyState.stepTimer <= 2 && typeof window.onStoryBenchRestBirthday === 'function') {
-                window.onStoryBenchRestBirthday();
+            if (storyState.stepTimer <= 2) {
+                if (typeof window.onStoryBenchRestBirthday === 'function') window.onStoryBenchRestBirthday();
+                if (typeof window.onStoryBenchRestNewYear === 'function') window.onStoryBenchRestNewYear();
             }
             let cb = storyState.activeCustomBench;
             let bId = storyState.activeBenchId || 1;
@@ -4520,6 +4521,9 @@ function drawStoryMode() {
     if (typeof window.updateAndDrawStoryCarrotBushes === 'function') {
         window.updateAndDrawStoryCarrotBushes(ctx);
     }
+    if (typeof window.updateAndDrawStoryNewYearWorld === 'function') {
+        window.updateAndDrawStoryNewYearWorld(ctx, camX, camY);
+    }
     if (typeof window.updateAndDrawCarrotTrails === 'function') {
         window.updateAndDrawCarrotTrails(ctx);
     }
@@ -4550,6 +4554,9 @@ function drawStoryMode() {
     }
 
     // 12b-2. Weather overlay, Custom Boss HP Bar, Collected Keys HUD & Map Button
+    if (typeof window.drawStoryNewYearWeatherHUD === 'function') {
+        window.drawStoryNewYearWeatherHUD(ctx);
+    }
     if (typeof window.drawWorldSystemsHUD === 'function') {
         window.drawWorldSystemsHUD(ctx);
     }
@@ -9119,6 +9126,9 @@ function drawStoryMireWorld() {
             ctx.arc(sx + 3, sy - 42 + breathe, 2.2, 0, Math.PI * 2);
             ctx.fill();
             ctx.shadowBlur = 0;
+            if (typeof window.drawSantaHat === 'function') {
+                window.drawSantaHat(ctx, sx, sy - 50 + breathe, { facingRight: false, scale: 0.94 });
+            }
             ctx.restore();
 
             let pLeader = players[0];
@@ -9767,6 +9777,14 @@ function drawStoryMireWorld() {
         ctx.fill();
         ctx.shadowBlur = 0;
         ctx.restore();
+        if (typeof window.drawSantaHat === 'function') {
+            window.drawSantaHat(ctx, dir * 2, -71 + crouch, {
+                facingRight: dir > 0,
+                vx: b.vx || 0,
+                vy: b.vy || 0,
+                scale: 1.06
+            });
+        }
 
         // 5. Giant Curved Shadow Glaive (Dynamic pose per combat state!)
         ctx.save();
@@ -11382,6 +11400,9 @@ function drawStoryGuardianObj(g) {
     ctx.lineTo(helmX + dir * 18, helmY - 2 + Math.sin(t * 3) * 1.5);
     ctx.stroke();
     ctx.shadowBlur = 0;
+    if (typeof window.drawSantaHat === 'function') {
+        window.drawSantaHat(ctx, helmX, helmY - 9, { facingRight: dir > 0, scale: 1.05 });
+    }
     ctx.restore();
 
     // 7. Ancient Crystalline Water Glaive / Great Halberd
@@ -14080,6 +14101,9 @@ function drawStoryTrials() {
         ctx.ellipse(dir > 0 ? 3 : -7, -1, 4, 1.8, dir * 0.15, 0, Math.PI * 2);
         ctx.fill();
         ctx.shadowBlur = 0;
+        if (typeof window.drawSantaHat === 'function') {
+            window.drawSantaHat(ctx, 0, -11, { facingRight: dir > 0, scale: 1.16 });
+        }
         ctx.restore();
 
         // Hit flash overlay

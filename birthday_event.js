@@ -956,7 +956,6 @@
     window.updateAndDrawCarrotFireworks = updateAndDrawCarrotFireworks;
 
     function eatFestiveCarrot(fromBackpack = false) {
-        if (!isBirthdayVipUser()) return false;
         if (typeof players === 'undefined' || !players[0]) return false;
         let p = players[0];
         if (p.hp <= 0) return false;
@@ -1013,15 +1012,16 @@
     window.onStoryBenchRestBirthday = onStoryBenchRestBirthday;
 
     // =========================================================================
-    // 5. MOBILE ORANGE CARROT BUTTON VISIBILITY + KEYBOARD HOTKEY
+    // 5. MOBILE ORANGE CARROT BUTTON VISIBILITY + KEYBOARD / GAMEPAD (SINGLE & COMBO)
     // =========================================================================
     function updateMobileCarrotButtonVisibility() {
         let btn = document.getElementById('m-carrot');
         if (!btn) return;
+        if (window.mobileLayoutEditMode) return;
         let mobUi = document.getElementById('mobile-ui');
         let isTouchVisible = mobUi && mobUi.style.display === 'flex';
         let count = getFestiveCarrotCount();
-        let show = isBirthdayVipUser() && isTouchVisible && count > 0 && (typeof gameState !== 'undefined' && gameState === 'PLAYING');
+        let show = isTouchVisible && count > 0 && (typeof gameState !== 'undefined' && gameState === 'PLAYING');
         btn.style.display = show ? 'flex' : 'none';
         if (show) {
             btn.innerHTML = `🥕<span style="position:absolute;bottom:2px;right:5px;font-size:11px;font-weight:900;color:#fff7ed;text-shadow:0 1px 3px #000;">${count}</span>`;
@@ -1033,15 +1033,20 @@
         try {
             if (typeof userControls !== 'undefined' && userControls) {
                 let scheme = 'SCHEME_1';
-                if (typeof p1InputType !== 'undefined' && p1InputType === 'KEYBOARD_2') scheme = 'SCHEME_2';
+                if (typeof p1InputType !== 'undefined') {
+                    if (p1InputType === 'KEYBOARD_2' || p1InputType === 'KEYBOARD_SHOOTER') scheme = 'SCHEME_2';
+                    else if (p1InputType === 'DUO_KEYBOARD_P1' && userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p1) {
+                        return userControls.DUO_KEYBOARD.p1.carrot || 'KeyV';
+                    }
+                }
                 if (userControls[scheme] && userControls[scheme].carrot) return userControls[scheme].carrot;
                 if (userControls.SCHEME_1 && userControls.SCHEME_1.carrot) return userControls.SCHEME_1.carrot;
             }
         } catch (e) {}
-        return 'KeyV'; // Default: English V / Russian М
+        return 'KeyV';
     }
 
-    // Listen for [V]/[М] in menu (Timur toggle) & configured Carrot key in-game
+    // Listen for [V]/[М] in menu (Timur toggle during birthday event)
     window.addEventListener('keydown', (e) => {
         if (!isBirthdayEventActive()) return;
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -1050,7 +1055,6 @@
         let code = (typeof normalizeKeyCode === 'function') ? normalizeKeyCode(e) : (e.code || e.key);
         let keyLow = (e.key || '').toLowerCase();
 
-        // In MENU: Timur (РЫБа) can toggle menu fireworks & carrot garlands with V / М
         if (typeof gameState !== 'undefined' && gameState === 'MENU') {
             if (code === 'KeyV' || keyLow === 'v' || keyLow === 'м') {
                 if (isTimurAccount()) {
@@ -1062,25 +1066,50 @@
                     if (typeof playSound === 'function') playSound('parry');
                 }
             }
-            return;
-        }
-
-        // In PLAYING: configured Carrot key (default KeyV / Russian М) eats «Праздничная морковь»
-        if (typeof gameState !== 'undefined' && gameState === 'PLAYING' && isBirthdayVipUser()) {
-            let bound = getConfiguredCarrotKeyCode();
-            let isMatch = (code === bound) || (bound === 'KeyV' && (keyLow === 'v' || keyLow === 'м'));
-            if (isMatch && getFestiveCarrotCount() > 0) {
-                eatFestiveCarrot(false);
-            }
         }
     });
+
+    // Universal 60fps rising-edge poll for eating «Праздничная морковь» via Keyboard (single or combo) AND Gamepad (single or combo)!
+    let prevCarrotInputDown = false;
+    function pollCarrotHotkeyAndGamepadLoop() {
+        requestAnimationFrame(pollCarrotHotkeyAndGamepadLoop);
+        if (window.rebindingActive || window.mobileLayoutEditMode) {
+            prevCarrotInputDown = false;
+            return;
+        }
+        if (typeof gameState === 'undefined' || gameState !== 'PLAYING') {
+            prevCarrotInputDown = false;
+            return;
+        }
+        if (getFestiveCarrotCount() <= 0) {
+            prevCarrotInputDown = false;
+            return;
+        }
+        let activeEl = document.activeElement;
+        if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return;
+
+        let kbBound = getConfiguredCarrotKeyCode();
+        let kbDown = (typeof isKeyPressed === 'function') ? isKeyPressed(kbBound) : false;
+        let gpDown = false;
+        if (typeof getGamepadInput === 'function') {
+            let gp0 = getGamepadInput(0);
+            if (gp0 && gp0.carrot) gpDown = true;
+        }
+        let nowDown = !!(kbDown || gpDown);
+        if (nowDown && !prevCarrotInputDown) {
+            eatFestiveCarrot(false);
+        }
+        prevCarrotInputDown = nowDown;
+    }
 
     // Wire touch button click/touchstart
     window.addEventListener('DOMContentLoaded', () => {
         startMenuCelebrationLoop();
+        pollCarrotHotkeyAndGamepadLoop();
         let btn = document.getElementById('m-carrot');
         if (btn) {
             const onUse = (ev) => {
+                if (window.mobileLayoutEditMode) return;
                 ev.preventDefault();
                 ev.stopPropagation();
                 eatFestiveCarrot(false);
@@ -1093,5 +1122,6 @@
     // Also start immediately if DOM already loaded
     if (document.readyState !== 'loading') {
         startMenuCelebrationLoop();
+        pollCarrotHotkeyAndGamepadLoop();
     }
 })();

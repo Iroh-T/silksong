@@ -1,16 +1,57 @@
 // --- CONTROLS & INPUT MODULE ---
 
-function isKeyPressed(codes) { 
+function isSingleKeyCodeDown(code) {
+    if (!code) return false;
+    return !!keys[code];
+}
+
+function isKeyPressed(codes) {
     if (!codes) return false;
     if (typeof codes === 'boolean') return codes;
-    if (typeof codes === 'string') return !!keys[codes];
-    if (Array.isArray(codes)) {
-        for (let c of codes) { 
-            if (keys[c]) return true; 
-        } 
+    if (typeof codes === 'string') {
+        if (codes.includes('|')) {
+            return codes.split('|').some(part => isKeyPressed(part.trim()));
+        }
+        if (codes.includes('+')) {
+            let parts = codes.split('+').map(p => p.trim()).filter(Boolean);
+            return parts.length > 0 && parts.every(p => isSingleKeyCodeDown(p));
+        }
+        return isSingleKeyCodeDown(codes);
     }
-    return false; 
+    if (Array.isArray(codes)) {
+        for (let c of codes) {
+            if (isKeyPressed(c)) return true;
+        }
+    }
+    return false;
 }
+
+// Evaluates an action in a keyboard scheme map while suppressing single-key actions whose key is currently part of an active 2-key combo!
+function isSchemeActionPressed(schemeMap, actionId) {
+    if (!schemeMap || !actionId) return false;
+    let binding = schemeMap[actionId];
+    if (!binding) return false;
+    let bStr = String(binding);
+    if (!isKeyPressed(bStr)) return false;
+
+    // If this action IS a combo ('+'), it takes top priority!
+    if (bStr.includes('+')) return true;
+
+    // Otherwise check if any OTHER action in schemeMap is a combo currently held that consumes this key
+    for (let otherAct in schemeMap) {
+        if (otherAct === actionId) continue;
+        let otherBind = String(schemeMap[otherAct] || '');
+        if (otherBind.includes('+') && isKeyPressed(otherBind)) {
+            let comboParts = otherBind.split('+').map(s => s.trim());
+            let myAlts = bStr.split('|').map(s => s.trim());
+            if (myAlts.some(k => comboParts.includes(k))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+window.isSchemeActionPressed = isSchemeActionPressed;
 
 function tryEscapeTie() { 
     let escaped = false; 
@@ -388,23 +429,82 @@ if (mh) {
     mh.addEventListener('click', triggerHeroSelect);
 }
 
-// Gamepad API Polling
+// Gamepad API Polling (supports userControls.GAMEPAD single buttons, '|' alternatives, and '+' combinations!)
+function isGamepadSingleTokenDown(gp, token) {
+    if (!gp || !token) return false;
+    if (token === 'AXIS_LX_NEG') return (gp.axes[0] || 0) < -0.35;
+    if (token === 'AXIS_LX_POS') return (gp.axes[0] || 0) > 0.35;
+    if (token === 'AXIS_LY_NEG') return (gp.axes[1] || 0) < -0.35;
+    if (token === 'AXIS_LY_POS') return (gp.axes[1] || 0) > 0.35;
+    if (token.startsWith('GP_')) {
+        let idx = parseInt(token.slice(3), 10);
+        if (!isNaN(idx) && gp.buttons && gp.buttons[idx]) {
+            return !!(gp.buttons[idx].pressed || gp.buttons[idx].value > 0.25);
+        }
+    }
+    return false;
+}
+
+function isGamepadBindingDown(gp, bindingStr) {
+    if (!gp || !bindingStr) return false;
+    let s = String(bindingStr);
+    if (s.includes('|')) {
+        return s.split('|').some(alt => isGamepadBindingDown(gp, alt.trim()));
+    }
+    if (s.includes('+')) {
+        let parts = s.split('+').map(p => p.trim()).filter(Boolean);
+        return parts.length > 0 && parts.every(p => isGamepadSingleTokenDown(gp, p));
+    }
+    return isGamepadSingleTokenDown(gp, s);
+}
+
 function getGamepadInput(targetIndex) {
     let gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = gamepads[targetIndex] || Array.from(gamepads).find(g => g !== null);
     if (!gp) return null;
+
+    let gpMap = (typeof userControls !== 'undefined' && userControls && userControls.GAMEPAD && typeof isLegacyGamepadMap === 'function' && !isLegacyGamepadMap(userControls.GAMEPAD))
+        ? userControls.GAMEPAD
+        : DEFAULT_CONTROLS.GAMEPAD;
+
+    // Collect tokens currently consumed by an ACTIVE 2-button combination so single-button actions don't misfire!
+    let suppressedTokens = new Set();
+    for (let actKey in gpMap) {
+        let bStr = String(gpMap[actKey] || '');
+        if (bStr.includes('+') && isGamepadBindingDown(gp, bStr)) {
+            for (let tok of bStr.split('+')) {
+                suppressedTokens.add(tok.trim());
+            }
+        }
+    }
+
+    const evalGpAction = (actKey) => {
+        let bStr = String(gpMap[actKey] || '');
+        if (!bStr) return false;
+        if (!isGamepadBindingDown(gp, bStr)) return false;
+        if (bStr.includes('+')) return true;
+        // Single or '|'-alt binding: suppress if ALL active matching tokens belong to an active combo
+        let alts = bStr.split('|').map(t => t.trim()).filter(Boolean);
+        let activeAlts = alts.filter(t => isGamepadSingleTokenDown(gp, t));
+        if (activeAlts.length > 0 && activeAlts.every(t => suppressedTokens.has(t))) {
+            return false;
+        }
+        return true;
+    };
+
     return {
-        left: gp.axes[0] < -0.3 || gp.buttons[14]?.pressed, 
-        right: gp.axes[0] > 0.3 || gp.buttons[15]?.pressed,
-        up: gp.axes[1] < -0.3 || gp.buttons[12]?.pressed, 
-        down: gp.axes[1] > 0.3 || gp.buttons[13]?.pressed,
-        jump: gp.buttons[0]?.pressed,
-        heal: gp.buttons[1]?.pressed,
-        attack: gp.buttons[2]?.pressed || gp.buttons[3]?.pressed, 
-        special: gp.buttons[5]?.pressed || gp.buttons[4]?.pressed, 
-        dash: gp.buttons[7]?.pressed || gp.buttons[7]?.value > 0.1,
-        light: gp.buttons[11]?.pressed || gp.buttons[10]?.pressed,
-        stance: gp.buttons[8]?.pressed || gp.buttons[9]?.pressed
+        left: evalGpAction('left'),
+        right: evalGpAction('right'),
+        up: evalGpAction('up'),
+        down: evalGpAction('down'),
+        jump: evalGpAction('jump'),
+        heal: evalGpAction('heal'),
+        attack: evalGpAction('attack'),
+        special: evalGpAction('special'),
+        dash: evalGpAction('dash'),
+        light: evalGpAction('light'),
+        stance: evalGpAction('stance'),
+        carrot: evalGpAction('carrot')
     };
 }
 
@@ -2417,12 +2517,55 @@ async function clearInGameFeedback() {
 }
 window.clearInGameFeedback = clearInGameFeedback;
 
-// --- KEYBINDING EDITOR MANAGER ---
+// --- KEYBINDING EDITOR MANAGER (SINGLE BUTTONS & 2-BUTTON COMBINATIONS FOR KEYBOARD + GAMEPAD) ---
 let currentEditingScheme = null;
 let rebindingTarget = null;
 window.rebindingActive = false;
 
+const ALL_GAMEPAD_TOKENS = [
+    'GP_0', 'GP_1', 'GP_2', 'GP_3', 'GP_4', 'GP_5', 'GP_6', 'GP_7',
+    'GP_8', 'GP_9', 'GP_10', 'GP_11', 'GP_12', 'GP_13', 'GP_14', 'GP_15',
+    'AXIS_LX_NEG', 'AXIS_LX_POS', 'AXIS_LY_NEG', 'AXIS_LY_POS'
+];
+let gpPrevHeldTokens = new Set();
+let gpRebindLoopRunning = false;
+
+function snapshotHeldGamepadTokens() {
+    let held = new Set();
+    let gamepads = (typeof navigator !== 'undefined' && navigator.getGamepads) ? navigator.getGamepads() : [];
+    for (let gp of gamepads) {
+        if (!gp) continue;
+        for (let tok of ALL_GAMEPAD_TOKENS) {
+            if (isGamepadSingleTokenDown(gp, tok)) held.add(tok);
+        }
+    }
+    return held;
+}
+
+function pollGamepadRebindingLoop() {
+    if (!window.rebindingActive || !rebindingTarget || rebindingTarget.scheme !== 'GAMEPAD') {
+        gpRebindLoopRunning = false;
+        return;
+    }
+    gpRebindLoopRunning = true;
+    let curHeld = snapshotHeldGamepadTokens();
+    for (let tok of curHeld) {
+        if (!gpPrevHeldTokens.has(tok)) {
+            gpPrevHeldTokens = curHeld;
+            handleKeyRebind(tok);
+            break;
+        }
+    }
+    gpPrevHeldTokens = curHeld;
+    if (window.rebindingActive && rebindingTarget && rebindingTarget.scheme === 'GAMEPAD') {
+        requestAnimationFrame(pollGamepadRebindingLoop);
+    } else {
+        gpRebindLoopRunning = false;
+    }
+}
+
 function openKeybindEditor(schemeKey) {
+    cancelRebinding();
     currentEditingScheme = schemeKey;
     openScreen('keybind-editor-menu');
     let title = document.getElementById('keybind-title');
@@ -2438,53 +2581,63 @@ function openKeybindEditor(schemeKey) {
 }
 window.openKeybindEditor = openKeybindEditor;
 
+function buildKeybindActionRowHtml(schemeKey, act, code, pKey, accentBorder, accentColor) {
+    let isTarget = rebindingTarget &&
+        rebindingTarget.scheme === schemeKey &&
+        rebindingTarget.action === act.id &&
+        (rebindingTarget.pKey || null) === (pKey || null);
+    let isWaitingSingle = isTarget && !rebindingTarget.isCombo;
+    let isWaitingCombo = isTarget && !!rebindingTarget.isCombo;
+
+    let mainLabel = isWaitingSingle
+        ? 'Нажмите...'
+        : (isWaitingCombo
+            ? (rebindingTarget.firstCode ? `${formatKeyName(rebindingTarget.firstCode)} + 2-я...` : '1-я кнопка...')
+            : formatKeyName(code));
+    let comboBtnText = isWaitingCombo ? 'Отмена' : '+ Комбо';
+    let pArg = pKey ? `'${pKey}'` : 'null';
+    let styleAttr = (accentBorder && accentColor)
+        ? `style="border-color: ${accentBorder}; color: ${accentColor};"`
+        : '';
+
+    return `
+        <div class="keybind-row">
+            <span class="keybind-name">${act.name}</span>
+            <span class="keybind-line"></span>
+            <div style="display: flex; gap: 6px; align-items: center;">
+                <button class="keybind-btn ${(isWaitingSingle || isWaitingCombo) ? 'waiting' : ''}" ${styleAttr} onclick="startRebinding('${schemeKey}', '${act.id}', ${pArg}, false)">${mainLabel}</button>
+                <button class="keybind-btn ${isWaitingCombo ? 'waiting' : ''}" style="min-width: 68px; padding: 4px 8px; font-size: 11px; border-color: #a855f7; color: #e9d5ff;" title="Назначить комбинацию из 2 кнопок" onclick="startRebinding('${schemeKey}', '${act.id}', ${pArg}, true)">${comboBtnText}</button>
+            </div>
+        </div>
+    `;
+}
+
 function renderKeybindList() {
     let container = document.getElementById('keybind-list');
     if (!container || !currentEditingScheme) return;
 
+    let hintHtml = (currentEditingScheme === 'GAMEPAD')
+        ? '<div style="font-size: 11.5px; color: #fde047; background: rgba(250, 204, 21, 0.08); border: 1px dashed rgba(250, 204, 21, 0.35); border-radius: 6px; padding: 6px 10px; margin-bottom: 10px;">🎮 Нажмите кнопку для назначения 1 кнопки геймпада, или <b>«+ Комбо»</b> для связки из 2 кнопок (Esc — отмена).</div>'
+        : '<div style="font-size: 11.5px; color: #94a3b8; background: rgba(56, 189, 248, 0.07); border: 1px dashed rgba(56, 189, 248, 0.28); border-radius: 6px; padding: 6px 10px; margin-bottom: 10px;">⌨️ Нажмите кнопку для назначения 1 клавиши, или <b>«+ Комбо»</b> для комбинации из 2 клавиш (Esc — отмена).</div>';
+
     if (currentEditingScheme === 'GAMEPAD') {
-        let html = '';
+        let html = hintHtml;
         let gpMap = userControls.GAMEPAD;
         for (let act of ACTION_DEFS) {
-            let label = gpMap[act.id] || 'Не назначено';
-            html += `
-                <div class="keybind-row">
-                    <span class="keybind-name">${act.name}</span>
-                    <span class="keybind-line"></span>
-                    <div class="keybind-btn" style="border-color: yellow; color: yellow; cursor: default;">${label}</div>
-                </div>
-            `;
+            html += buildKeybindActionRowHtml('GAMEPAD', act, gpMap[act.id], null, '#facc15', '#fde047');
         }
         container.innerHTML = html;
         return;
     }
 
     if (currentEditingScheme === 'DUO_KEYBOARD') {
-        let html = '<div style="color: #00ddff; font-weight: bold; margin: 10px 0 5px 0;">Игрок 1 (Слева / WASD):</div>';
+        let html = hintHtml + '<div style="color: #00ddff; font-weight: bold; margin: 10px 0 5px 0;">Игрок 1 (Слева / WASD):</div>';
         for (let act of ACTION_DEFS) {
-            let code = userControls.DUO_KEYBOARD.p1[act.id];
-            let isWaiting = (rebindingTarget && rebindingTarget.scheme === 'DUO_KEYBOARD' && rebindingTarget.pKey === 'p1' && rebindingTarget.action === act.id);
-            let btnLabel = isWaiting ? 'Нажмите...' : formatKeyName(code);
-            html += `
-                <div class="keybind-row">
-                    <span class="keybind-name">${act.name}</span>
-                    <span class="keybind-line"></span>
-                    <button class="keybind-btn ${isWaiting ? 'waiting' : ''}" onclick="startRebinding('DUO_KEYBOARD', '${act.id}', 'p1')">${btnLabel}</button>
-                </div>
-            `;
+            html += buildKeybindActionRowHtml('DUO_KEYBOARD', act, userControls.DUO_KEYBOARD.p1[act.id], 'p1', null, null);
         }
         html += '<div style="color: #ffdd44; font-weight: bold; margin: 18px 0 5px 0;">Игрок 2 (Справа / Стрелки):</div>';
         for (let act of ACTION_DEFS) {
-            let code = userControls.DUO_KEYBOARD.p2[act.id];
-            let isWaiting = (rebindingTarget && rebindingTarget.scheme === 'DUO_KEYBOARD' && rebindingTarget.pKey === 'p2' && rebindingTarget.action === act.id);
-            let btnLabel = isWaiting ? 'Нажмите...' : formatKeyName(code);
-            html += `
-                <div class="keybind-row">
-                    <span class="keybind-name">${act.name}</span>
-                    <span class="keybind-line"></span>
-                    <button class="keybind-btn ${isWaiting ? 'waiting' : ''}" style="border-color: #ffcc00; color: #ffdd44;" onclick="startRebinding('DUO_KEYBOARD', '${act.id}', 'p2')">${btnLabel}</button>
-                </div>
-            `;
+            html += buildKeybindActionRowHtml('DUO_KEYBOARD', act, userControls.DUO_KEYBOARD.p2[act.id], 'p2', '#ffcc00', '#ffdd44');
         }
         container.innerHTML = html;
         return;
@@ -2492,30 +2645,58 @@ function renderKeybindList() {
 
     // SCHEME_1 or SCHEME_2
     let map = userControls[currentEditingScheme];
-    let html = '';
+    let html = hintHtml;
     for (let act of ACTION_DEFS) {
-        let code = map[act.id];
-        let isWaiting = (rebindingTarget && rebindingTarget.scheme === currentEditingScheme && rebindingTarget.action === act.id);
-        let btnLabel = isWaiting ? 'Нажмите...' : formatKeyName(code);
-        html += `
-            <div class="keybind-row">
-                <span class="keybind-name">${act.name}</span>
-                <span class="keybind-line"></span>
-                <button class="keybind-btn ${isWaiting ? 'waiting' : ''}" onclick="startRebinding('${currentEditingScheme}', '${act.id}')">${btnLabel}</button>
-            </div>
-        `;
+        html += buildKeybindActionRowHtml(currentEditingScheme, act, map[act.id], null, null, null);
     }
     container.innerHTML = html;
 }
 
-function startRebinding(schemeKey, actionId, pKey = null) {
+function startRebinding(schemeKey, actionId, pKey = null, isCombo = false) {
+    // Clicking the same active combo/rebind button again cancels cleanly
+    if (rebindingTarget &&
+        rebindingTarget.scheme === schemeKey &&
+        rebindingTarget.action === actionId &&
+        (rebindingTarget.pKey || null) === (pKey || null) &&
+        !!rebindingTarget.isCombo === !!isCombo) {
+        cancelRebinding();
+        return;
+    }
     hideConflictBanner();
-    rebindingTarget = { scheme: schemeKey, action: actionId, pKey: pKey };
+    rebindingTarget = { scheme: schemeKey, action: actionId, pKey: pKey, isCombo: !!isCombo, firstCode: null };
     window.rebindingActive = true;
-    window.currentRebindCallback = (code) => handleKeyRebind(code);
+    window.currentRebindCallback = (code) => {
+        if (code === 'Escape') {
+            cancelRebinding();
+            return;
+        }
+        if (schemeKey === 'GAMEPAD') return; // Gamepad mode listens to gamepad buttons (Esc cancels)
+        handleKeyRebind(code);
+    };
+    if (schemeKey === 'GAMEPAD') {
+        gpPrevHeldTokens = snapshotHeldGamepadTokens();
+        if (!gpRebindLoopRunning) {
+            requestAnimationFrame(pollGamepadRebindingLoop);
+        }
+    }
     renderKeybindList();
 }
 window.startRebinding = startRebinding;
+
+// Support MouseRight / MouseMiddle rebinding in Keyboard schemes!
+window.addEventListener('mousedown', (e) => {
+    if (!window.rebindingActive || !rebindingTarget || rebindingTarget.scheme === 'GAMEPAD') return;
+    if (e.button === 2 || e.button === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleKeyRebind(e.button === 2 ? 'MouseRight' : 'MouseMiddle');
+    } else if (e.button === 0) {
+        // Allow binding MouseLeft if clicking outside buttons
+        if (e.target && e.target.closest && e.target.closest('button, .menu-btn, .keybind-btn')) return;
+        e.preventDefault();
+        handleKeyRebind('MouseLeft');
+    }
+}, true);
 
 function cancelRebinding() {
     rebindingTarget = null;
@@ -2537,8 +2718,28 @@ function hideConflictBanner() {
     if (b) b.style.display = 'none';
 }
 
-function handleKeyRebind(newCode) {
-    if (!rebindingTarget) return;
+function handleKeyRebind(rawCode) {
+    if (!rebindingTarget || !rawCode) return;
+    if (rawCode === 'Escape') {
+        cancelRebinding();
+        return;
+    }
+
+    // Two-step combination capture ('+ Комбо')
+    if (rebindingTarget.isCombo) {
+        if (!rebindingTarget.firstCode) {
+            rebindingTarget.firstCode = rawCode;
+            if (typeof playSound === 'function') playSound('step');
+            renderKeybindList();
+            return;
+        }
+        if (rawCode === rebindingTarget.firstCode) {
+            return; // Wait for the 2nd distinct key/button!
+        }
+        rawCode = `${rebindingTarget.firstCode}+${rawCode}`;
+    }
+
+    let newCode = rawCode;
     let { scheme, action, pKey } = rebindingTarget;
     hideConflictBanner();
 
@@ -2547,38 +2748,35 @@ function handleKeyRebind(newCode) {
         let otherPKey = (pKey === 'p1') ? 'p2' : 'p1';
         let otherMap = userControls.DUO_KEYBOARD[otherPKey];
 
-        // Conflict check: if the key is already used by the other player!
         let conflictAction = Object.keys(otherMap).find(act => otherMap[act] === newCode);
         if (conflictAction) {
             let actName = ACTION_DEFS.find(a => a.id === conflictAction)?.name || conflictAction;
             let otherPlayerName = (pKey === 'p1') ? 'Игроком 2' : 'Игроком 1';
-            showConflictBanner(`⚠️ Клавиша [${formatKeyName(newCode)}] уже занята ${otherPlayerName} («${actName}»)! Выберите другую.`);
+            showConflictBanner(`⚠️ [${formatKeyName(newCode)}] уже занято ${otherPlayerName} («${actName}»)! Выберите другое.`);
             playSound('hitPlayer');
             cancelRebinding();
             return;
         }
 
-        // Auto-swap within current player's scheme
         let oldCode = myMap[action];
         let duplicateAction = Object.keys(myMap).find(act => act !== action && myMap[act] === newCode);
         if (duplicateAction) {
-            myMap[duplicateAction] = oldCode; // SWAP!
+            myMap[duplicateAction] = oldCode;
             playSound('parry');
         } else {
-            playSound('slash');
+            playSound(newCode.includes('+') ? 'parry' : 'slash');
         }
         myMap[action] = newCode;
     } else {
-        // Single scheme (SCHEME_1 or SCHEME_2)
+        // SCHEME_1, SCHEME_2, or GAMEPAD
         let map = userControls[scheme];
         let oldCode = map[action];
-        // Auto-swap within same scheme
         let duplicateAction = Object.keys(map).find(act => act !== action && map[act] === newCode);
         if (duplicateAction) {
-            map[duplicateAction] = oldCode; // SWAP!
+            map[duplicateAction] = oldCode;
             playSound('parry');
         } else {
-            playSound('slash');
+            playSound(newCode.includes('+') ? 'parry' : 'slash');
         }
         map[action] = newCode;
     }
@@ -2600,6 +2798,278 @@ function resetCurrentSchemeToDefault() {
     renderKeybindList();
 }
 window.resetCurrentSchemeToDefault = resetCurrentSchemeToDefault;
+
+// =========================================================================
+// --- MOBILE TOUCH CONTROLS DRAG-AND-DROP POSITION EDITOR ---
+// =========================================================================
+const MOBILE_LAYOUT_STORAGE_KEY = 'shelter_mobile_layout_v1';
+const MOBILE_CUSTOM_ELEMENT_IDS = [
+    'joy-base',
+    'm-jmp', 'm-atk', 'm-dash',
+    'm-heal', 'm-stance', 'm-spec', 'm-light',
+    'm-backpack', 'm-hero-select', 'm-carrot'
+];
+window.mobileLayoutEditMode = false;
+let mobileLayoutWorking = {};
+let mobileLayoutPrevMobDisplay = 'none';
+let mobileLayoutDragState = null;
+let mobileLayoutListenersBound = false;
+
+function loadSavedMobileLayout() {
+    try {
+        let raw = localStorage.getItem(MOBILE_LAYOUT_STORAGE_KEY);
+        if (raw) {
+            let parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) return parsed;
+        }
+    } catch (e) {}
+    return null;
+}
+
+function clearInlineMobileElementStyles() {
+    const mobUi = document.getElementById('mobile-ui');
+    if (mobUi) mobUi.classList.remove('mobile-custom-layout-active');
+    for (let id of MOBILE_CUSTOM_ELEMENT_IDS) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.style.position = '';
+        el.style.left = '';
+        el.style.top = '';
+        el.style.right = '';
+        el.style.bottom = '';
+        el.style.margin = '';
+        el.style.zIndex = '';
+        el.classList.remove('mobile-edit-draggable');
+    }
+}
+
+function applyMobileCoordsObject(layoutMap, forEditMode = false) {
+    const mobUi = document.getElementById('mobile-ui');
+    if (!mobUi || !layoutMap) return;
+    mobUi.classList.add('mobile-custom-layout-active');
+    const vw = Math.max(320, window.innerWidth || 800);
+    const vh = Math.max(240, window.innerHeight || 600);
+
+    for (let id of MOBILE_CUSTOM_ELEMENT_IDS) {
+        const el = document.getElementById(id);
+        const pos = layoutMap[id];
+        if (!el || !pos) continue;
+        const w = el.offsetWidth || (id === 'joy-base' ? 105 : 50);
+        const h = el.offsetHeight || (id === 'joy-base' ? 105 : 50);
+        let px = (pos.xPct / 100) * vw;
+        let py = (pos.yPct / 100) * vh;
+        px = Math.max(4, Math.min(vw - w - 4, px));
+        py = Math.max(4, Math.min(vh - h - 4, py));
+
+        el.style.position = 'fixed';
+        el.style.left = Math.round(px) + 'px';
+        el.style.top = Math.round(py) + 'px';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.margin = '0';
+        el.style.zIndex = forEditMode ? '9550' : '45';
+        if (forEditMode) el.classList.add('mobile-edit-draggable');
+        else el.classList.remove('mobile-edit-draggable');
+    }
+}
+
+function applySavedMobileLayout() {
+    if (window.mobileLayoutEditMode) return;
+    const saved = loadSavedMobileLayout();
+    if (!saved) {
+        clearInlineMobileElementStyles();
+        return;
+    }
+    applyMobileCoordsObject(saved, false);
+}
+window.applySavedMobileLayout = applySavedMobileLayout;
+
+function snapshotCurrentDomPositionsToPct() {
+    const vw = Math.max(320, window.innerWidth || 800);
+    const vh = Math.max(240, window.innerHeight || 600);
+    let snap = {};
+    for (let id of MOBILE_CUSTOM_ELEMENT_IDS) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        snap[id] = {
+            xPct: Math.max(0.5, Math.min(96, (r.left / vw) * 100)),
+            yPct: Math.max(0.5, Math.min(96, (r.top / vh) * 100))
+        };
+    }
+    return snap;
+}
+
+function bindMobileLayoutDragListenersOnce() {
+    if (mobileLayoutListenersBound) return;
+    mobileLayoutListenersBound = true;
+
+    const onDown = (e) => {
+        if (!window.mobileLayoutEditMode) return;
+        const targetEl = e.target && e.target.closest
+            ? e.target.closest('#joy-base, .m-btn')
+            : null;
+        if (!targetEl || !MOBILE_CUSTOM_ELEMENT_IDS.includes(targetEl.id)) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+        const r = targetEl.getBoundingClientRect();
+        mobileLayoutDragState = {
+            id: targetEl.id,
+            el: targetEl,
+            offsetX: pt.clientX - r.left,
+            offsetY: pt.clientY - r.top
+        };
+    };
+
+    const onMove = (e) => {
+        if (!window.mobileLayoutEditMode || !mobileLayoutDragState) return;
+        const pt = (e.touches && e.touches[0]) ? e.touches[0] : e;
+        if (e.cancelable) e.preventDefault();
+
+        const vw = Math.max(320, window.innerWidth || 800);
+        const vh = Math.max(240, window.innerHeight || 600);
+        const el = mobileLayoutDragState.el;
+        const w = el.offsetWidth || 50;
+        const h = el.offsetHeight || 50;
+
+        let nx = Math.max(4, Math.min(vw - w - 4, pt.clientX - mobileLayoutDragState.offsetX));
+        let ny = Math.max(4, Math.min(vh - h - 4, pt.clientY - mobileLayoutDragState.offsetY));
+
+        el.style.left = Math.round(nx) + 'px';
+        el.style.top = Math.round(ny) + 'px';
+        mobileLayoutWorking[mobileLayoutDragState.id] = {
+            xPct: (nx / vw) * 100,
+            yPct: (ny / vh) * 100
+        };
+    };
+
+    const onUp = () => {
+        mobileLayoutDragState = null;
+    };
+
+    window.addEventListener('mousedown', onDown, true);
+    window.addEventListener('mousemove', onMove, true);
+    window.addEventListener('mouseup', onUp, true);
+    window.addEventListener('touchstart', onDown, { capture: true, passive: false });
+    window.addEventListener('touchmove', onMove, { capture: true, passive: false });
+    window.addEventListener('touchend', onUp, true);
+    window.addEventListener('resize', () => {
+        if (window.mobileLayoutEditMode) {
+            applyMobileCoordsObject(mobileLayoutWorking, true);
+        } else {
+            applySavedMobileLayout();
+        }
+    });
+}
+
+function restoreContextHiddenMobileButtons() {
+    for (let id of ['m-light', 'm-backpack', 'm-hero-select', 'm-carrot']) {
+        const el = document.getElementById(id);
+        if (el && el.dataset.tempEditShown === '1') {
+            delete el.dataset.tempEditShown;
+            el.style.display = el.dataset.prevEditDisplay || 'none';
+            delete el.dataset.prevEditDisplay;
+        }
+    }
+    if (typeof window.updateMobileCarrotButtonVisibility === 'function') {
+        window.updateMobileCarrotButtonVisibility();
+    }
+}
+
+function openMobileLayoutEditor() {
+    bindMobileLayoutDragListenersOnce();
+    const overlay = document.getElementById('overlay');
+    const mobUi = document.getElementById('mobile-ui');
+    const bar = document.getElementById('mobile-layout-editor-bar');
+    if (!mobUi) return;
+
+    window.mobileLayoutEditMode = true;
+    mobileLayoutPrevMobDisplay = mobUi.style.display || 'none';
+
+    if (overlay) overlay.style.display = 'none';
+    mobUi.style.display = 'flex';
+    if (bar) bar.style.display = 'flex';
+
+    // Temporarily unhide optional buttons (L, Backpack, Party, Carrot) so user can place ALL buttons!
+    for (let id of ['m-light', 'm-backpack', 'm-hero-select', 'm-carrot']) {
+        const el = document.getElementById(id);
+        if (el) {
+            el.dataset.prevEditDisplay = el.style.display || 'none';
+            el.dataset.tempEditShown = '1';
+            el.style.display = 'flex';
+        }
+    }
+
+    const saved = loadSavedMobileLayout();
+    if (saved) {
+        mobileLayoutWorking = JSON.parse(JSON.stringify(saved));
+        // Fill in any newly added button that wasn't in old saved map
+        clearInlineMobileElementStyles();
+        const defaultsSnap = snapshotCurrentDomPositionsToPct();
+        for (let id of MOBILE_CUSTOM_ELEMENT_IDS) {
+            if (!mobileLayoutWorking[id] && defaultsSnap[id]) {
+                mobileLayoutWorking[id] = defaultsSnap[id];
+            }
+        }
+    } else {
+        clearInlineMobileElementStyles();
+        mobileLayoutWorking = snapshotCurrentDomPositionsToPct();
+    }
+    applyMobileCoordsObject(mobileLayoutWorking, true);
+}
+window.openMobileLayoutEditor = openMobileLayoutEditor;
+
+function closeMobileLayoutEditorInternal() {
+    window.mobileLayoutEditMode = false;
+    mobileLayoutDragState = null;
+    const overlay = document.getElementById('overlay');
+    const mobUi = document.getElementById('mobile-ui');
+    const bar = document.getElementById('mobile-layout-editor-bar');
+
+    if (bar) bar.style.display = 'none';
+    restoreContextHiddenMobileButtons();
+    applySavedMobileLayout();
+
+    if (mobUi) mobUi.style.display = mobileLayoutPrevMobDisplay;
+    if (overlay) overlay.style.display = 'block';
+    openScreen('settings-menu', false);
+}
+
+function saveMobileLayoutEditor() {
+    try {
+        localStorage.setItem(MOBILE_LAYOUT_STORAGE_KEY, JSON.stringify(mobileLayoutWorking));
+    } catch (e) {}
+    if (typeof playSound === 'function') playSound('parry');
+    closeMobileLayoutEditorInternal();
+}
+window.saveMobileLayoutEditor = saveMobileLayoutEditor;
+
+function resetMobileLayoutToDefault() {
+    try {
+        localStorage.removeItem(MOBILE_LAYOUT_STORAGE_KEY);
+    } catch (e) {}
+    if (typeof playSound === 'function') playSound('slash');
+    clearInlineMobileElementStyles();
+    if (window.mobileLayoutEditMode) {
+        mobileLayoutWorking = snapshotCurrentDomPositionsToPct();
+        applyMobileCoordsObject(mobileLayoutWorking, true);
+    }
+}
+window.resetMobileLayoutToDefault = resetMobileLayoutToDefault;
+
+function cancelMobileLayoutEditor() {
+    if (typeof playSound === 'function') playSound('step');
+    closeMobileLayoutEditorInternal();
+}
+window.cancelMobileLayoutEditor = cancelMobileLayoutEditor;
+
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => applySavedMobileLayout());
+} else {
+    setTimeout(() => applySavedMobileLayout(), 0);
+}
 
 // --- RESET MODAL ---
 function showResetModal() {

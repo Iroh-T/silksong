@@ -4824,6 +4824,9 @@ function draw() {
                 ctx.restore();
             }
 
+            if (typeof window.drawNewYearSanctuaryDecor === 'function') {
+                window.drawNewYearSanctuaryDecor(ctx);
+            }
             drawBoss();
             for (let p of players) {
                 if (p) drawPlayer(p);

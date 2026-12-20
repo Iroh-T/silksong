@@ -515,19 +515,19 @@
     },
     {
       "path": "audio.js",
-      "size": 32499
+      "size": 37439
     },
     {
       "path": "boss.js",
-      "size": 198474
+      "size": 199391
     },
     {
       "path": "constants.js",
-      "size": 196161
+      "size": 197502
     },
     {
       "path": "controls.js",
-      "size": 179897
+      "size": 198249
     },
     {
       "path": "cpp_bridge.js",
@@ -559,7 +559,7 @@
     },
     {
       "path": "game.js",
-      "size": 278525
+      "size": 278671
     },
     {
       "path": "gfx_vfx.js",
@@ -567,7 +567,7 @@
     },
     {
       "path": "index.html",
-      "size": 112767
+      "size": 114493
     },
     {
       "path": "lighting.js",
@@ -595,7 +595,7 @@
     },
     {
       "path": "player.js",
-      "size": 363008
+      "size": 364052
     },
     {
       "path": "pro_assets.js",
@@ -611,23 +611,27 @@
     },
     {
       "path": "story.js",
-      "size": 640504
+      "size": 641652
     },
     {
       "path": "style.css",
-      "size": 29329
+      "size": 30129
     },
     {
       "path": "world_custom.js",
-      "size": 92900
+      "size": 93237
     },
     {
       "path": "world_systems.js",
-      "size": 44620
+      "size": 44830
     },
     {
       "path": "birthday_event.js",
-      "size": 45261
+      "size": 46409
+    },
+    {
+      "path": "new_year_event.js",
+      "size": 41678
     }
   ],
   "models": [
