@@ -2906,10 +2906,11 @@ function bindMobileLayoutDragListenersOnce() {
 
     const onDown = (e) => {
         if (!window.mobileLayoutEditMode) return;
+        if (e.target && e.target.closest && e.target.closest('.mcombo-del')) return;
         const targetEl = e.target && e.target.closest
             ? e.target.closest('#joy-base, .m-btn')
             : null;
-        if (!targetEl || !MOBILE_CUSTOM_ELEMENT_IDS.includes(targetEl.id)) return;
+        if (!targetEl || (!MOBILE_CUSTOM_ELEMENT_IDS.includes(targetEl.id) && !targetEl.id.startsWith('mcombo_'))) return;
         e.preventDefault();
         e.stopPropagation();
 
@@ -3018,6 +3019,7 @@ function openMobileLayoutEditor() {
         mobileLayoutWorking = snapshotCurrentDomPositionsToPct();
     }
     applyMobileCoordsObject(mobileLayoutWorking, true);
+    renderCustomMobileComboButtons(true);
 }
 window.openMobileLayoutEditor = openMobileLayoutEditor;
 
@@ -3027,10 +3029,13 @@ function closeMobileLayoutEditorInternal() {
     const overlay = document.getElementById('overlay');
     const mobUi = document.getElementById('mobile-ui');
     const bar = document.getElementById('mobile-layout-editor-bar');
+    const modal = document.getElementById('mobile-combo-creator-modal');
 
     if (bar) bar.style.display = 'none';
+    if (modal) modal.style.display = 'none';
     restoreContextHiddenMobileButtons();
     applySavedMobileLayout();
+    renderCustomMobileComboButtons(false);
 
     if (mobUi) mobUi.style.display = mobileLayoutPrevMobDisplay;
     if (overlay) overlay.style.display = 'block';
@@ -3040,6 +3045,15 @@ function closeMobileLayoutEditorInternal() {
 function saveMobileLayoutEditor() {
     try {
         localStorage.setItem(MOBILE_LAYOUT_STORAGE_KEY, JSON.stringify(mobileLayoutWorking));
+        // Sync updated positions of custom combo buttons into their saved list
+        let combos = loadSavedMobileCombos();
+        for (let cb of combos) {
+            if (mobileLayoutWorking[cb.id]) {
+                cb.xPct = mobileLayoutWorking[cb.id].xPct;
+                cb.yPct = mobileLayoutWorking[cb.id].yPct;
+            }
+        }
+        saveMobileCombos(combos);
     } catch (e) {}
     if (typeof playSound === 'function') playSound('parry');
     closeMobileLayoutEditorInternal();
@@ -3055,6 +3069,7 @@ function resetMobileLayoutToDefault() {
     if (window.mobileLayoutEditMode) {
         mobileLayoutWorking = snapshotCurrentDomPositionsToPct();
         applyMobileCoordsObject(mobileLayoutWorking, true);
+        renderCustomMobileComboButtons(true);
     }
 }
 window.resetMobileLayoutToDefault = resetMobileLayoutToDefault;
@@ -3065,10 +3080,175 @@ function cancelMobileLayoutEditor() {
 }
 window.cancelMobileLayoutEditor = cancelMobileLayoutEditor;
 
+// --- CUSTOM MOBILE COMBINATION BUTTONS (e.g. ATK+SPEC, ATK+S, DASH+JMP) ---
+const MOBILE_COMBOS_STORAGE_KEY = 'shelter_mobile_combos_v1';
+const MOBILE_ACT_SHORT = {
+    atk: 'ATK', spec: 'SPEC', stance: 'S', dash: 'DASH',
+    jump: 'JMP', heal: 'HEAL', light: 'L', up: '↑', down: '↓', carrot: '🥕'
+};
+
+function loadSavedMobileCombos() {
+    try {
+        let raw = localStorage.getItem(MOBILE_COMBOS_STORAGE_KEY);
+        if (raw) {
+            let arr = JSON.parse(raw);
+            if (Array.isArray(arr)) return arr;
+        }
+    } catch (e) {}
+    return [];
+}
+
+function saveMobileCombos(arr) {
+    try {
+        localStorage.setItem(MOBILE_COMBOS_STORAGE_KEY, JSON.stringify(arr || []));
+    } catch (e) {}
+}
+
+function setMobileComboActionState(actKey, isDown) {
+    if (actKey === 'carrot') {
+        if (isDown && typeof window.eatFestiveCarrot === 'function') {
+            window.eatFestiveCarrot(false);
+        }
+        return;
+    }
+    if (typeof touchInputs !== 'undefined' && touchInputs) {
+        touchInputs[actKey] = isDown;
+    }
+}
+
+function renderCustomMobileComboButtons(isEditMode = false) {
+    const mobUi = document.getElementById('mobile-ui');
+    if (!mobUi) return;
+    // Remove previous dynamic combo buttons
+    mobUi.querySelectorAll('.m-btn-custom-combo').forEach(el => el.remove());
+
+    const combos = loadSavedMobileCombos();
+    const vw = Math.max(320, window.innerWidth || 800);
+    const vh = Math.max(240, window.innerHeight || 600);
+
+    for (let cb of combos) {
+        if (!cb || !cb.id) continue;
+        const btn = document.createElement('div');
+        btn.id = cb.id;
+        btn.className = 'm-btn m-btn-custom-combo' + (isEditMode ? ' mobile-edit-draggable' : '');
+        btn.style.position = 'fixed';
+        btn.style.borderColor = '#c084fc';
+        btn.style.background = 'rgba(88, 28, 135, 0.72)';
+        btn.style.color = '#f3e8ff';
+        btn.style.fontSize = '10px';
+        btn.style.pointerEvents = 'auto';
+        btn.style.zIndex = isEditMode ? '9560' : '46';
+
+        let pos = (isEditMode && mobileLayoutWorking[cb.id]) ? mobileLayoutWorking[cb.id] : cb;
+        let px = Math.max(4, Math.min(vw - 54, ((pos.xPct ?? 48) / 100) * vw));
+        let py = Math.max(4, Math.min(vh - 54, ((pos.yPct ?? 55) / 100) * vh));
+        btn.style.left = Math.round(px) + 'px';
+        btn.style.top = Math.round(py) + 'px';
+        btn.textContent = cb.label || `${MOBILE_ACT_SHORT[cb.act1] || cb.act1}+${MOBILE_ACT_SHORT[cb.act2] || cb.act2}`;
+
+        if (isEditMode) {
+            mobileLayoutWorking[cb.id] = { xPct: (px / vw) * 100, yPct: (py / vh) * 100 };
+            const del = document.createElement('span');
+            del.className = 'mcombo-del';
+            del.textContent = '×';
+            del.title = 'Удалить комбо-кнопку';
+            del.style.cssText = 'position:absolute; top:-6px; right:-6px; width:18px; height:18px; border-radius:50%; background:#ef4444; color:#fff; font-size:12px; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.6);';
+            del.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                deleteMobileComboButton(cb.id);
+            });
+            del.addEventListener('touchstart', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                deleteMobileComboButton(cb.id);
+            }, { passive: false });
+            btn.appendChild(del);
+        } else {
+            const onPress = (ev) => {
+                if (window.mobileLayoutEditMode) return;
+                ev.preventDefault();
+                if (typeof initAudio === 'function') initAudio();
+                if (typeof tryEscapeTie === 'function') tryEscapeTie();
+                setMobileComboActionState(cb.act1, true);
+                setMobileComboActionState(cb.act2, true);
+            };
+            const onRelease = (ev) => {
+                if (window.mobileLayoutEditMode) return;
+                ev.preventDefault();
+                setMobileComboActionState(cb.act1, false);
+                setMobileComboActionState(cb.act2, false);
+            };
+            btn.addEventListener('touchstart', onPress, { passive: false });
+            btn.addEventListener('touchend', onRelease, { passive: false });
+            btn.addEventListener('touchcancel', onRelease, { passive: false });
+            btn.addEventListener('mousedown', onPress);
+            btn.addEventListener('mouseup', onRelease);
+            btn.addEventListener('mouseleave', onRelease);
+        }
+
+        mobUi.appendChild(btn);
+    }
+}
+window.renderCustomMobileComboButtons = renderCustomMobileComboButtons;
+
+function openMobileComboCreator() {
+    const m = document.getElementById('mobile-combo-creator-modal');
+    const lbl = document.getElementById('mcombo-label');
+    if (lbl) lbl.value = '';
+    if (m) m.style.display = 'flex';
+}
+window.openMobileComboCreator = openMobileComboCreator;
+
+function closeMobileComboCreator() {
+    const m = document.getElementById('mobile-combo-creator-modal');
+    if (m) m.style.display = 'none';
+}
+window.closeMobileComboCreator = closeMobileComboCreator;
+
+function createMobileComboButton() {
+    const a1El = document.getElementById('mcombo-act1');
+    const a2El = document.getElementById('mcombo-act2');
+    const lblEl = document.getElementById('mcombo-label');
+    const act1 = a1El ? a1El.value : 'atk';
+    const act2 = a2El ? a2El.value : 'spec';
+    const customLabel = (lblEl && lblEl.value.trim())
+        ? lblEl.value.trim()
+        : `${MOBILE_ACT_SHORT[act1] || act1}+${MOBILE_ACT_SHORT[act2] || act2}`;
+
+    const combos = loadSavedMobileCombos();
+    const id = 'mcombo_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 999);
+    const offset = (combos.length % 5) * 6;
+    const item = { id, act1, act2, label: customLabel, xPct: 44 + offset, yPct: 48 + offset };
+    combos.push(item);
+    saveMobileCombos(combos);
+    mobileLayoutWorking[id] = { xPct: item.xPct, yPct: item.yPct };
+
+    closeMobileComboCreator();
+    renderCustomMobileComboButtons(true);
+    if (typeof playSound === 'function') playSound('parry');
+}
+window.createMobileComboButton = createMobileComboButton;
+
+function deleteMobileComboButton(id) {
+    let combos = loadSavedMobileCombos().filter(c => c && c.id !== id);
+    saveMobileCombos(combos);
+    delete mobileLayoutWorking[id];
+    renderCustomMobileComboButtons(!!window.mobileLayoutEditMode);
+    if (typeof playSound === 'function') playSound('slash');
+}
+window.deleteMobileComboButton = deleteMobileComboButton;
+
 if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', () => applySavedMobileLayout());
+    window.addEventListener('DOMContentLoaded', () => {
+        applySavedMobileLayout();
+        renderCustomMobileComboButtons(false);
+    });
 } else {
-    setTimeout(() => applySavedMobileLayout(), 0);
+    setTimeout(() => {
+        applySavedMobileLayout();
+        renderCustomMobileComboButtons(false);
+    }, 0);
 }
 
 // --- RESET MODAL ---

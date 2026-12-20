@@ -1109,16 +1109,57 @@
     <div id="mobile-layout-editor-bar" style="display: none; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 9700; background: rgba(15, 23, 42, 0.95); border: 1.5px solid #38bdf8; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), 0 0 18px rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 10px 14px; flex-direction: column; align-items: center; gap: 8px; max-width: 94vw;">
         <div style="font-size: 12.5px; font-weight: bold; color: #7dd3fc; text-align: center;">📱 Перетащите джойстик и кнопки в удобные места экрана</div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+            <button type="button" class="menu-btn" style="margin: 0; padding: 6px 12px; font-size: 12px; border-color: #a855f7; color: #e9d5ff;" onclick="openMobileComboCreator()">➕ Комбо-кнопка</button>
             <button type="button" class="menu-btn" style="margin: 0; padding: 6px 14px; font-size: 12px; border-color: #22c55e; color: #4ade80;" onclick="saveMobileLayoutEditor()">💾 Сохранить</button>
             <button type="button" class="menu-btn" style="margin: 0; padding: 6px 12px; font-size: 12px; border-color: #f59e0b; color: #fbbf24;" onclick="resetMobileLayoutToDefault()">↺ По умолчанию</button>
             <button type="button" class="menu-btn" style="margin: 0; padding: 6px 12px; font-size: 12px; border-color: #94a3b8; color: #cbd5e1;" onclick="cancelMobileLayoutEditor()">✕ Отмена</button>
         </div>
     </div>
 
+    <!-- Modal for Creating a Custom Mobile Combination Button -->
+    <div id="mobile-combo-creator-modal" style="display: none; position: fixed; inset: 0; z-index: 9800; background: rgba(2, 6, 23, 0.78); align-items: center; justify-content: center; padding: 16px;">
+        <div style="background: #0f172a; border: 1.5px solid #a855f7; border-radius: 14px; padding: 16px 18px; width: 100%; max-width: 340px; color: #f1f5f9; box-shadow: 0 12px 32px rgba(0,0,0,0.7);">
+            <div style="font-size: 15px; font-weight: 800; color: #e9d5ff; margin-bottom: 10px; text-align: center;">➕ Новая комбо-кнопка</div>
+            <div style="font-size: 11.5px; color: #94a3b8; margin-bottom: 10px; text-align: center;">Нажатие этой кнопки на телефоне одновременно активирует оба выбранных действия:</div>
+            <label style="display:block; font-size:11.5px; color:#cbd5e1; margin-bottom:4px;">Действие 1:</label>
+            <select id="mcombo-act1" style="width:100%; padding:7px 8px; border-radius:8px; background:#1e293b; color:#fff; border:1px solid #475569; margin-bottom:10px; font-size:12.5px;">
+                <option value="atk">⚔️ Удар (ATK)</option>
+                <option value="spec">✨ Способность (SPEC)</option>
+                <option value="stance">🗡️ Стойка / Оружие (S)</option>
+                <option value="dash">💨 Рывок (DASH)</option>
+                <option value="jump">⬆️ Прыжок (JMP)</option>
+                <option value="heal">💚 Лечение (HEAL)</option>
+                <option value="light">🔮 Клинок Света (L)</option>
+                <option value="up">↑ Вверх</option>
+                <option value="down">↓ Вниз</option>
+                <option value="carrot">🥕 Морковь</option>
+            </select>
+            <label style="display:block; font-size:11.5px; color:#cbd5e1; margin-bottom:4px;">Действие 2:</label>
+            <select id="mcombo-act2" style="width:100%; padding:7px 8px; border-radius:8px; background:#1e293b; color:#fff; border:1px solid #475569; margin-bottom:10px; font-size:12.5px;">
+                <option value="spec" selected>✨ Способность (SPEC)</option>
+                <option value="stance">🗡️ Стойка / Оружие (S)</option>
+                <option value="atk">⚔️ Удар (ATK)</option>
+                <option value="dash">💨 Рывок (DASH)</option>
+                <option value="jump">⬆️ Прыжок (JMP)</option>
+                <option value="heal">💚 Лечение (HEAL)</option>
+                <option value="light">🔮 Клинок Света (L)</option>
+                <option value="up">↑ Вверх</option>
+                <option value="down">↓ Вниз</option>
+                <option value="carrot">🥕 Морковь</option>
+            </select>
+            <label style="display:block; font-size:11.5px; color:#cbd5e1; margin-bottom:4px;">Подпись на кнопке (необязательно):</label>
+            <input id="mcombo-label" type="text" maxlength="8" placeholder="Например: ATK+F" style="width:100%; box-sizing:border-box; padding:7px 8px; border-radius:8px; background:#1e293b; color:#fff; border:1px solid #475569; margin-bottom:14px; font-size:12.5px;">
+            <div style="display:flex; gap:8px; justify-content:center;">
+                <button type="button" class="menu-btn" style="margin:0; flex:1; padding:8px; font-size:12px; border-color:#22c55e; color:#4ade80;" onclick="createMobileComboButton()">✓ Создать</button>
+                <button type="button" class="menu-btn" style="margin:0; flex:1; padding:8px; font-size:12px; border-color:#64748b; color:#cbd5e1;" onclick="closeMobileComboCreator()">Отмена</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modular Game Scripts-->
-    <script src="constants.js?v=99.0"></script>
+    <script src="constants.js?v=99.1"></script>
     <script src="audio.js?v=99.0"></script>
-    <script src="controls.js?v=99.0"></script>
+    <script src="controls.js?v=99.1"></script>
     <script src="ai.js?v=92.0"></script>
     <script src="player.js?v=99.0"></script>
     <script src="gfx_vfx.js?v=92.0"></script>
@@ -1134,7 +1175,7 @@
     <script src="silksong_gfx.js?v=94.5"></script>
     <script src="cpp_bridge.js?v=93.2"></script>
     <script src="birthday_event.js?v=99.0"></script>
-    <script src="new_year_event.js?v=99.0"></script>
+    <script src="new_year_event.js?v=99.1"></script>
     <script src="dev_download.js?v=92.2"></script>
 
     <!-- Pure Firebase Online Multiplayer Module -->

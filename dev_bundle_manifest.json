@@ -527,7 +527,7 @@
     },
     {
       "path": "controls.js",
-      "size": 198249
+      "size": 206005
     },
     {
       "path": "cpp_bridge.js",
@@ -567,7 +567,7 @@
     },
     {
       "path": "index.html",
-      "size": 114493
+      "size": 118723
     },
     {
       "path": "lighting.js",
@@ -631,7 +631,7 @@
     },
     {
       "path": "new_year_event.js",
-      "size": 41678
+      "size": 41258
     }
   ],
   "models": [

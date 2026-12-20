@@ -946,28 +946,17 @@
         const inTrials = !!(storyState.inTrials || (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.active));
         if (inTrials) return;
 
-        // Subtle whitish frosty mist tint in Gloomy Mire
-        if (inMire) {
-            c.save();
-            const mist = c.createLinearGradient(0, 0, 0, h);
-            mist.addColorStop(0, 'rgba(226, 232, 240, 0.13)');
-            mist.addColorStop(0.6, 'rgba(186, 230, 253, 0.07)');
-            mist.addColorStop(1, 'rgba(241, 245, 249, 0.14)');
-            c.fillStyle = mist;
-            c.fillRect(0, 0, w, h);
-            c.restore();
-        }
-
-        const count = inMire ? 95 : 75;
+        // Exact 50/50 rain + snow in Gloomy Mire (keeping dark moody atmosphere, no white mist!)
+        const count = inMire ? 90 : 75;
         while (worldSnowFlakes.length < count) {
             worldSnowFlakes.push({
                 x: Math.random() * w,
                 y: Math.random() * h,
-                r: 1.3 + Math.random() * 2.4,
+                r: 1.2 + Math.random() * 2.2,
                 vy: 0.75 + Math.random() * 1.4,
                 vx: (Math.random() - 0.5) * 0.5,
                 phase: Math.random() * Math.PI * 2,
-                isSleet: Math.random() < 0.45
+                isRain: (worldSnowFlakes.length % 2 === 0)
             });
         }
 
@@ -976,10 +965,9 @@
         for (let i = 0; i < count; i++) {
             const f = worldSnowFlakes[i];
             if (inMire) {
-                // Snow mixed with rain (sleet): faster slanted drift
-                const spdMult = f.isSleet ? 3.2 : 1.55;
+                const spdMult = f.isRain ? 3.5 : 1.45;
                 f.y += f.vy * spdMult;
-                f.x += -1.7 * (f.isSleet ? 1.4 : 0.7) + Math.sin(nt + f.phase) * 0.45;
+                f.x += -1.8 * (f.isRain ? 1.4 : 0.65) + Math.sin(nt + f.phase) * 0.4;
             } else {
                 f.y += f.vy;
                 f.x += f.vx + Math.sin(nt + f.phase) * 0.45;
@@ -989,15 +977,15 @@
             if (f.x < -12) f.x = w + 10;
             if (f.x > w + 12) f.x = -10;
 
-            if (inMire && f.isSleet) {
-                c.strokeStyle = 'rgba(224, 242, 254, 0.52)';
-                c.lineWidth = 1.3;
+            if (inMire && f.isRain) {
+                c.strokeStyle = 'rgba(148, 197, 235, 0.42)';
+                c.lineWidth = 1.2;
                 c.beginPath();
                 c.moveTo(f.x, f.y);
-                c.lineTo(f.x - 3.8, f.y + 11);
+                c.lineTo(f.x - 3.6, f.y + 11);
                 c.stroke();
             } else {
-                c.fillStyle = inMire ? 'rgba(248, 250, 252, 0.78)' : 'rgba(248, 250, 252, 0.72)';
+                c.fillStyle = inMire ? 'rgba(226, 232, 240, 0.68)' : 'rgba(248, 250, 252, 0.72)';
                 c.beginPath();
                 c.arc(f.x, f.y, f.r, 0, Math.PI * 2);
                 c.fill();
