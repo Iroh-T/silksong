@@ -725,6 +725,7 @@
         sm.broken = true;
         if (typeof playSound === 'function') playSound('step');
         if (typeof triggerShake === 'function') triggerShake(3, 6);
+        if (typeof window.notifyAiPlayerAntic === 'function') window.notifyAiPlayerAntic('SNOWMAN_BROKEN');
 
         const d = hitDir || 1;
         // Spawn 3 rolling snowballs + flying bucket, twig & snow puffs!

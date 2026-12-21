@@ -2005,6 +2005,8 @@ function initStoryPrologue(slotData) {
             if (pHole) pHole.solid = false;
         }
         storyState.savedHeroEnergies = (slotData.savedHeroEnergies && typeof slotData.savedHeroEnergies === 'object') ? Object.assign({}, slotData.savedHeroEnergies) : {};
+        storyState.allyMood = (slotData.allyMood && typeof slotData.allyMood === 'object') ? JSON.parse(JSON.stringify(slotData.allyMood)) : null;
+        storyState.bossFightHistory = (slotData.bossFightHistory && typeof slotData.bossFightHistory === 'object') ? JSON.parse(JSON.stringify(slotData.bossFightHistory)) : null;
         if (storyState.healUnlocked) {
             sharedHeals = (slotData.sharedHeals !== undefined) ? slotData.sharedHeals : 2;
             sharedHitCount = (slotData.sharedHitCount !== undefined) ? slotData.sharedHitCount : 0;
@@ -2017,6 +2019,8 @@ function initStoryPrologue(slotData) {
         storyState.customKeys = {};
         storyState.collectedPickups = {};
         storyState.savedHeroEnergies = {};
+        storyState.allyMood = null;
+        storyState.bossFightHistory = null;
     }
 
     // Sync STORY_PICKUPS so collected masks/keys never respawn in this save
@@ -3035,6 +3039,9 @@ function updateStoryMode() {
     if (typeof updateProjectiles === 'function') {
         updateProjectiles();
     }
+    if (typeof window.updateSmartAiSystem === 'function') {
+        window.updateSmartAiSystem('STORY');
+    }
 
     // 4. Update Forest Atmospheric Effects
     updateForestAtmosphere();
@@ -3379,6 +3386,7 @@ function restAtCampfire(benchId = 1, customBench = null) {
     spawnStoryWorldEnemies();
     regrowStoryGrass();
     if (typeof window.resetCustomWorldOnBench === 'function') window.resetCustomWorldOnBench();
+    if (typeof window.onStoryBenchRestStartAi === 'function') window.onStoryBenchRestStartAi(bx, by, hasFire);
 
     let maxPartyHp = getStoryMaxHp();
     for (let idx = 0; idx < players.length; idx++) {
@@ -3498,6 +3506,8 @@ function autoSaveStoryProgress() {
         collectedMasks: Object.assign({}, storyState.collectedMasks || {}),
         customKeys: Object.assign({}, storyState.customKeys || {}),
         collectedPickups: Object.assign({}, storyState.collectedPickups || {}),
+        allyMood: storyState.allyMood ? JSON.parse(JSON.stringify(storyState.allyMood)) : null,
+        bossFightHistory: storyState.bossFightHistory ? JSON.parse(JSON.stringify(storyState.bossFightHistory)) : null,
         updatedAt: Date.now(),
         version: GAME_VERSION
     };
@@ -3930,6 +3940,7 @@ function showStoryHeroWarning(msg) {
 function assignStoryHeroRole(heroType, targetRole) {
     let is2P = (window.storyPlayerCount === 2);
     let next = Object.assign({}, storyState.heroAssignments);
+    let wasAlreadyNone = (next[heroType] === 'NONE');
 
     if (targetRole === 'NONE') {
         if (!storyState.bluePowerUnlocked) {
@@ -3939,6 +3950,14 @@ function assignStoryHeroRole(heroType, targetRole) {
         if (next[heroType] === 'P1') {
             showStoryHeroWarning("Основной герой (Игрок 1) не может быть отключён!");
             return;
+        }
+        if (!wasAlreadyNone && typeof window.checkStoryAllyDisableProtest === 'function') {
+            let protest = window.checkStoryAllyDisableProtest(heroType);
+            if (protest && protest.blocked) {
+                showStoryHeroWarning(protest.reason || "Союзник протестует и отказывается оставаться!");
+                renderStoryHeroSelectList();
+                return;
+            }
         }
         next[heroType] = 'NONE';
     } else if (targetRole === 'P1' || targetRole === 'P2') {
@@ -3973,6 +3992,9 @@ function assignStoryHeroRole(heroType, targetRole) {
     if (warnEl) warnEl.style.display = 'none';
 
     storyState.heroAssignments = next;
+    if (targetRole === 'NONE' && !wasAlreadyNone && typeof window.onStoryAllyDisabledConfirmed === 'function') {
+        window.onStoryAllyDisabledConfirmed(heroType);
+    }
     renderStoryHeroSelectList();
 }
 window.assignStoryHeroRole = assignStoryHeroRole;
@@ -4032,12 +4054,19 @@ function renderStoryHeroSelectList() {
         let isP2 = (is2P && curRole === 'P2');
         let isNone = (curRole === 'NONE');
         let isAI = (!isP1 && !isP2 && !isNone);
+        let moodInfo = (typeof window.getStoryAllyMoodInfo === 'function')
+            ? window.getStoryAllyMoodInfo(h.id)
+            : { isLocked: false, lockRemainingSec: 0, lastProtestLine: '' };
+        let protestQuoteHtml = (moodInfo.lastProtestLine && (isNone || moodInfo.isLocked))
+            ? `<div style="margin-top: 4px; font-size: 11.5px; color: #fde047; font-style: italic;">💬 «${moodInfo.lastProtestLine}»</div>`
+            : '';
 
         html += `
             <div style="background: rgba(15, 23, 42, 0.9); border: 1.5px solid ${h.color}; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <div style="text-align: left; flex: 1; min-width: 170px;">
                     <div style="font-size: 16px; font-weight: 900; color: ${h.color};">${h.name}</div>
                     <div style="font-size: 11px; color: #94a3b8;">${h.desc}</div>
+                    ${protestQuoteHtml}
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <button class="menu-btn" style="margin: 0; padding: 7px 11px; font-size: 11.5px; border-color: ${isP1 ? '#00ffcc' : '#475569'}; color: ${isP1 ? '#00ffcc' : '#94a3b8'}; background: ${isP1 ? 'rgba(0,255,204,0.18)' : 'rgba(255,255,255,0.04)'};" onclick="assignStoryHeroRole('${h.id}', 'P1')">
@@ -4055,8 +4084,8 @@ function renderStoryHeroSelectList() {
                         </span>
                     </div>
                     ${(storyState.bluePowerUnlocked && !isP1) ? `
-                    <button class="menu-btn" style="margin: 0; padding: 7px 11px; font-size: 11.5px; border-color: ${isNone ? '#ef4444' : '#475569'}; color: ${isNone ? '#fca5a5' : '#94a3b8'}; background: ${isNone ? 'rgba(239,68,68,0.22)' : 'rgba(255,255,255,0.04)'}; font-weight: 800;" onclick="assignStoryHeroRole('${h.id}', 'NONE')" title="Герой останется отдыхать и не пойдёт за вами">
-                        ${isNone ? '✓ ' : ''}💤 Никто
+                    <button class="menu-btn" style="margin: 0; padding: 7px 11px; font-size: 11.5px; border-color: ${moodInfo.isLocked ? '#f59e0b' : (isNone ? '#ef4444' : '#475569')}; color: ${moodInfo.isLocked ? '#fde68a' : (isNone ? '#fca5a5' : '#94a3b8')}; background: ${moodInfo.isLocked ? 'rgba(245,158,11,0.22)' : (isNone ? 'rgba(239,68,68,0.22)' : 'rgba(255,255,255,0.04)')}; font-weight: 800;" onclick="assignStoryHeroRole('${h.id}', 'NONE')" title="${moodInfo.isLocked ? 'Союзник протестует и отказывается оставаться!' : 'Герой останется отдыхать и не пойдёт за вами'}">
+                        ${moodInfo.isLocked ? `🔒 Не уйдёт (${moodInfo.lockRemainingSec}с)` : `${isNone ? '✓ ' : ''}💤 Никто`}
                     </button>
                     ` : ''}
                 </div>
@@ -4143,7 +4172,13 @@ if (typeof window !== 'undefined' && !window._storyBenchKeysBound) {
             }
         }
 
-        if (e.code === 'Tab') {
+        const p1Scheme = (typeof p1InputType !== 'undefined' && p1InputType === 'KEYBOARD_2')
+            ? (userControls && userControls.SCHEME_2)
+            : (userControls && userControls.SCHEME_1);
+        const backpackCode = (p1Scheme && p1Scheme.backpack) ? p1Scheme.backpack : 'Tab';
+        const squadCode = (p1Scheme && p1Scheme.squad) ? p1Scheme.squad : 'Space';
+
+        if (e.code === backpackCode || e.code === 'Tab') {
             e.preventDefault();
             if (storyState.backpackOpen) closeStoryBackpackModal();
             else {
@@ -4153,14 +4188,18 @@ if (typeof window !== 'undefined' && !window._storyBenchKeysBound) {
             return;
         }
 
-        if (e.code === 'Space') {
-            let canOpenSpace = (storyState.step === 'BENCH_REST') || (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared);
-            if (!canOpenSpace) return;
+        if (e.code === squadCode || (e.code === 'Space' && squadCode === 'Space')) {
             e.preventDefault();
-            if (storyState.heroSelectOpen) closeStoryHeroSelectModal();
-            else {
-                if (storyState.backpackOpen) closeStoryBackpackModal();
-                openStoryHeroSelectModal();
+            if (typeof window.handleStorySquadButtonPress === 'function') {
+                window.handleStorySquadButtonPress();
+            } else {
+                let canOpenSpace = (storyState.step === 'BENCH_REST') || (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared);
+                if (!canOpenSpace) return;
+                if (storyState.heroSelectOpen) closeStoryHeroSelectModal();
+                else {
+                    if (storyState.backpackOpen) closeStoryBackpackModal();
+                    openStoryHeroSelectModal();
+                }
             }
             return;
         }
@@ -4435,19 +4474,33 @@ function drawStoryMode() {
     // 9c. Chamber of Ancient Power (Post-Trials Reward Room with Chest and Тётя)
     drawChamberOfAncientPower();
 
-    // 10. Players & Party Members
+    // 10. Players, Glowing Wisps & Natural Bench Life
     let p = players[0];
     if (p) {
         if (storyState.isLyingDown) {
             drawLyingWaterPlayer(p.x, STORY_CONFIG.FLOOR);
         } else if (storyState.step === 'BENCH_REST') {
+            let cb = storyState.activeCustomBench;
             let bId = storyState.activeBenchId || 1;
-            let bx = (bId === 3) ? STORY_CONFIG.BENCH_3_X : ((bId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X);
-            let by = (bId === 3) ? STORY_CONFIG.BENCH_3_Y : ((bId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR);
-            drawSittingPartyOnBench(bx, by);
+            let bx = cb ? cb.x : ((bId === 3) ? STORY_CONFIG.BENCH_3_X : ((bId === 2) ? STORY_CONFIG.BENCH_2_X : STORY_CONFIG.BENCH_X));
+            let by = cb ? cb.y : ((bId === 3) ? STORY_CONFIG.BENCH_3_Y : ((bId === 2) ? STORY_CONFIG.BENCH_2_Y : STORY_CONFIG.FLOOR));
+            if (typeof window.drawStoryBenchPartyAndBystanders === 'function') {
+                window.drawStoryBenchPartyAndBystanders(ctx, bx, by);
+            } else {
+                drawSittingPartyOnBench(bx, by);
+            }
+            if (typeof window.drawAiSpeechBubbles === 'function') {
+                window.drawAiSpeechBubbles(ctx);
+            }
         } else {
             for (let pl of players) {
                 if (pl) drawPlayer(pl);
+            }
+            if (typeof window.drawStoryCompanionWisps === 'function') {
+                window.drawStoryCompanionWisps(ctx);
+            }
+            if (typeof window.drawAiSpeechBubbles === 'function') {
+                window.drawAiSpeechBubbles(ctx);
             }
         }
     }
@@ -7837,12 +7890,20 @@ function updateStoryMire() {
             let inArena = pLead && (pLead.x >= 1450 && pLead.x <= 2380 && pLead.y >= 4600);
             if (inArena) {
                 let spawnX = (pLead.x < 1920) ? 2180 : 1620;
+                let partySize = Math.max(1, (typeof players !== 'undefined' && Array.isArray(players)) ? players.filter(pl => pl && pl.hp > 0).length : 1);
+                let hpScale = 1 + (partySize - 1) * 0.20; // 1 hero = 100%, 2 heroes = 120%, 3 heroes = 140%
+                let baseMaxHp = 35;
+                let scaledMaxHp = Math.round(baseMaxHp * hpScale);
                 storyState.mireBossTriggered = true;
                 storyState.mireBoss = {
                     name: "Теневой Ловчий",
                     isDemon: true,
-                    hp: 35,
-                    maxHp: 35,
+                    hp: scaledMaxHp,
+                    maxHp: scaledMaxHp,
+                    phase2Hp: Math.round(14 * hpScale),
+                    stun1Hp: Math.round(20 * hpScale),
+                    stun2Hp: Math.round(7 * hpScale),
+                    partyScalePct: Math.round(hpScale * 100),
                     x: spawnX,
                     y: 4510,
                     w: 52,
@@ -7907,8 +7968,9 @@ function updateStoryMire() {
         if (b.hitTimer > 0) b.hitTimer--;
         if (b.invuln > 0) b.invuln--;
 
-        // Phase 2 dramatic transition at <= 14 HP (wait if currently staggered)
-        if (!b.phase2Triggered && b.hp <= 14 && b.state !== 'INTRO_DROP' && b.state !== 'INTRO_ROAR' && b.state !== 'STUNNED') {
+        // Phase 2 dramatic transition (scaled proportionally with party size, wait if currently staggered)
+        let p2Threshold = (b.phase2Hp !== undefined) ? b.phase2Hp : 14;
+        if (!b.phase2Triggered && b.hp <= p2Threshold && b.state !== 'INTRO_DROP' && b.state !== 'INTRO_ROAR' && b.state !== 'STUNNED') {
             b.phase = 2;
             b.phase2Triggered = true;
             b.state = 'PHASE2_ROAR';
@@ -8290,12 +8352,14 @@ function updateStoryMire() {
                         voidExplosions.push({ x: b.x + b.w * 0.5, y: b.y + b.h * 0.45, timer: 14, isWhite: true, r: pl.isUnarmedStrike ? 20 : 34 });
                     }
 
-                    // Stagger thresholds: 1st stagger at <= 20 HP, 2nd stagger at <= 7 HP (5 seconds = 300 frames each, with bright flash!)
+                    // Stagger thresholds scaled with party size (5 seconds = 300 frames each, with bright flash!)
                     let triggeredStun = false;
-                    if (!b.stun1Triggered && b.hp <= 20 && b.hp > 0) {
+                    let s1Hp = (b.stun1Hp !== undefined) ? b.stun1Hp : 20;
+                    let s2Hp = (b.stun2Hp !== undefined) ? b.stun2Hp : 7;
+                    if (!b.stun1Triggered && b.hp <= s1Hp && b.hp > 0) {
                         b.stun1Triggered = true;
                         triggeredStun = true;
-                    } else if (!b.stun2Triggered && b.hp <= 7 && b.hp > 0) {
+                    } else if (!b.stun2Triggered && b.hp <= s2Hp && b.hp > 0) {
                         b.stun2Triggered = true;
                         triggeredStun = true;
                     }
@@ -11756,6 +11820,9 @@ function drawStoryScreenHUD() {
     // Universal Story Dialogue & Ancient Ritual Cutscene on top of screen
     drawAncientRitual();
     drawStoryDialogue();
+    if (typeof window.drawAiCinematicDialogueBar === 'function') {
+        window.drawAiCinematicDialogueBar(ctx);
+    }
     drawStoryLocationTitle();
     drawStoryHealAnnouncement();
 }

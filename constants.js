@@ -1,5 +1,5 @@
 // --- CONSTANTS & SHARED STATE ---
-const GAME_VERSION = "v99.1";
+const GAME_VERSION = "v99.4";
 window.GAME_VERSION = GAME_VERSION;
 let isFireBossMode = false;
 window.isFireBossMode = false;
@@ -165,30 +165,32 @@ const ACTION_DEFS = [
     { id: 'special', name: 'Способность' },
     { id: 'light', name: '???' }, // таинственное (кинжал света)
     { id: 'stance', name: 'Смена стойки/оружия' },
-    { id: 'carrot', name: '🥕 Праздничная морковь' }
+    { id: 'carrot', name: '🥕 Праздничная морковь' },
+    { id: 'backpack', name: '🎒 Рюкзак и Карта' },
+    { id: 'squad', name: '👥 Команда / Спутники' }
 ];
 
 const DEFAULT_CONTROLS = {
     SCHEME_1: {
         left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
         jump: 'KeyZ', attack: 'KeyX', heal: 'KeyA', dash: 'KeyC', special: 'KeyF',
-        light: 'ShiftLeft', stance: 'KeyS', carrot: 'KeyV'
+        light: 'ShiftLeft', stance: 'KeyS', carrot: 'KeyV', backpack: 'Tab', squad: 'Space'
     },
     SCHEME_2: {
         left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS',
         jump: 'Space', attack: 'MouseLeft', heal: 'KeyQ', dash: 'KeyE', special: 'MouseRight',
-        light: 'KeyT', stance: 'KeyR', carrot: 'KeyV'
+        light: 'KeyT', stance: 'KeyR', carrot: 'KeyV', backpack: 'Tab', squad: 'KeyG'
     },
     DUO_KEYBOARD: {
         p1: {
             left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS',
             jump: 'Space', attack: 'KeyF', heal: 'KeyQ', dash: 'KeyC', special: 'KeyR',
-            light: 'KeyE', stance: 'KeyT', carrot: 'KeyV'
+            light: 'KeyE', stance: 'KeyT', carrot: 'KeyV', backpack: 'Tab', squad: 'KeyG'
         },
         p2: {
             left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
             jump: 'Comma', attack: 'Period', heal: 'KeyK', dash: 'Slash', special: 'Quote',
-            light: 'KeyL', stance: 'Semicolon', carrot: 'KeyM'
+            light: 'KeyL', stance: 'Semicolon', carrot: 'KeyM', backpack: 'Backslash', squad: 'Enter'
         }
     },
     GAMEPAD: {
@@ -203,7 +205,9 @@ const DEFAULT_CONTROLS = {
         special: 'GP_5|GP_4',
         light: 'GP_11|GP_10',
         stance: 'GP_8|GP_9',
-        carrot: 'GP_4+GP_1'
+        carrot: 'GP_4+GP_1',
+        backpack: 'GP_6',
+        squad: 'GP_4+GP_2'
     }
 };
 
@@ -237,10 +241,22 @@ function initControlsFromStorage() {
             if (userControls.SCHEME_2 && !userControls.SCHEME_2.carrot) userControls.SCHEME_2.carrot = 'KeyV';
             if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p1 && !userControls.DUO_KEYBOARD.p1.carrot) userControls.DUO_KEYBOARD.p1.carrot = 'KeyV';
             if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p2 && !userControls.DUO_KEYBOARD.p2.carrot) userControls.DUO_KEYBOARD.p2.carrot = 'KeyM';
+            if (userControls.SCHEME_1 && !userControls.SCHEME_1.backpack) userControls.SCHEME_1.backpack = 'Tab';
+            if (userControls.SCHEME_1 && !userControls.SCHEME_1.squad) userControls.SCHEME_1.squad = 'Space';
+            if (userControls.SCHEME_2 && !userControls.SCHEME_2.backpack) userControls.SCHEME_2.backpack = 'Tab';
+            if (userControls.SCHEME_2 && !userControls.SCHEME_2.squad) userControls.SCHEME_2.squad = 'KeyG';
+            if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p1 && !userControls.DUO_KEYBOARD.p1.backpack) userControls.DUO_KEYBOARD.p1.backpack = 'Tab';
+            if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p1 && !userControls.DUO_KEYBOARD.p1.squad) userControls.DUO_KEYBOARD.p1.squad = 'KeyG';
+            if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p2 && !userControls.DUO_KEYBOARD.p2.backpack) userControls.DUO_KEYBOARD.p2.backpack = 'Backslash';
+            if (userControls.DUO_KEYBOARD && userControls.DUO_KEYBOARD.p2 && !userControls.DUO_KEYBOARD.p2.squad) userControls.DUO_KEYBOARD.p2.squad = 'Enter';
             if (isLegacyGamepadMap(userControls.GAMEPAD)) {
                 userControls.GAMEPAD = JSON.parse(JSON.stringify(DEFAULT_CONTROLS.GAMEPAD));
-            } else if (!userControls.GAMEPAD.carrot || String(userControls.GAMEPAD.carrot).includes('Клавиша')) {
-                userControls.GAMEPAD.carrot = DEFAULT_CONTROLS.GAMEPAD.carrot;
+            } else {
+                if (!userControls.GAMEPAD.carrot || String(userControls.GAMEPAD.carrot).includes('Клавиша')) {
+                    userControls.GAMEPAD.carrot = DEFAULT_CONTROLS.GAMEPAD.carrot;
+                }
+                if (!userControls.GAMEPAD.backpack) userControls.GAMEPAD.backpack = DEFAULT_CONTROLS.GAMEPAD.backpack;
+                if (!userControls.GAMEPAD.squad) userControls.GAMEPAD.squad = DEFAULT_CONTROLS.GAMEPAD.squad;
             }
         } else {
             userControls = JSON.parse(JSON.stringify(DEFAULT_CONTROLS));

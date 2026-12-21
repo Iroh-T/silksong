@@ -27,7 +27,7 @@
     },
     {
       "path": "ai.js",
-      "size": 40677
+      "size": 142473
     },
     {
       "path": "assets/cave/boulder1.png",
@@ -523,11 +523,11 @@
     },
     {
       "path": "constants.js",
-      "size": 197502
+      "size": 199211
     },
     {
       "path": "controls.js",
-      "size": 206005
+      "size": 206734
     },
     {
       "path": "cpp_bridge.js",
@@ -559,7 +559,7 @@
     },
     {
       "path": "game.js",
-      "size": 278671
+      "size": 281595
     },
     {
       "path": "gfx_vfx.js",
@@ -567,7 +567,7 @@
     },
     {
       "path": "index.html",
-      "size": 118723
+      "size": 119035
     },
     {
       "path": "lighting.js",
@@ -595,7 +595,7 @@
     },
     {
       "path": "player.js",
-      "size": 364052
+      "size": 365580
     },
     {
       "path": "pro_assets.js",
@@ -611,7 +611,7 @@
     },
     {
       "path": "story.js",
-      "size": 641652
+      "size": 646355
     },
     {
       "path": "style.css",
@@ -623,7 +623,7 @@
     },
     {
       "path": "world_systems.js",
-      "size": 44830
+      "size": 44946
     },
     {
       "path": "birthday_event.js",
@@ -631,7 +631,7 @@
     },
     {
       "path": "new_year_event.js",
-      "size": 41258
+      "size": 41366
     }
   ],
   "models": [

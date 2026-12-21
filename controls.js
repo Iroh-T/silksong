@@ -423,7 +423,11 @@ if (mh) {
     const triggerHeroSelect = (e) => {
         if (e && e.cancelable) e.preventDefault();
         if (e) e.stopPropagation();
-        if (typeof openStoryHeroSelectModal === 'function') openStoryHeroSelectModal();
+        if (typeof window.handleStorySquadButtonPress === 'function') {
+            window.handleStorySquadButtonPress();
+        } else if (typeof openStoryHeroSelectModal === 'function') {
+            openStoryHeroSelectModal();
+        }
     };
     mh.addEventListener('touchstart', triggerHeroSelect, { passive: false });
     mh.addEventListener('click', triggerHeroSelect);
@@ -3084,7 +3088,8 @@ window.cancelMobileLayoutEditor = cancelMobileLayoutEditor;
 const MOBILE_COMBOS_STORAGE_KEY = 'shelter_mobile_combos_v1';
 const MOBILE_ACT_SHORT = {
     atk: 'ATK', spec: 'SPEC', stance: 'S', dash: 'DASH',
-    jump: 'JMP', heal: 'HEAL', light: 'L', up: '↑', down: '↓', carrot: '🥕'
+    jump: 'JMP', heal: 'HEAL', light: 'L', up: '↑', down: '↓', carrot: '🥕',
+    backpack: '🎒', squad: '👥'
 };
 
 function loadSavedMobileCombos() {
@@ -3108,6 +3113,22 @@ function setMobileComboActionState(actKey, isDown) {
     if (actKey === 'carrot') {
         if (isDown && typeof window.eatFestiveCarrot === 'function') {
             window.eatFestiveCarrot(false);
+        }
+        return;
+    }
+    if (actKey === 'backpack') {
+        if (isDown && typeof openStoryBackpackModal === 'function') {
+            openStoryBackpackModal();
+        }
+        return;
+    }
+    if (actKey === 'squad') {
+        if (isDown) {
+            if (typeof window.handleStorySquadButtonPress === 'function') {
+                window.handleStorySquadButtonPress();
+            } else if (typeof openStoryHeroSelectModal === 'function') {
+                openStoryHeroSelectModal();
+            }
         }
         return;
     }

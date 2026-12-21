@@ -379,8 +379,9 @@
         const trail = _bossTrailMap[key];
 
         ctx.save();
-        const dpr = window.devicePixelRatio || 1;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const sx = (ctx.canvas && ctx.canvas.width) ? (ctx.canvas.width / gw) : 1;
+        const sy = (ctx.canvas && ctx.canvas.height) ? (ctx.canvas.height / gh) : 1;
+        ctx.setTransform(sx, 0, 0, sy, 0, 0);
 
         const bw = Math.min(360, gw - 180);
         const bh = 4.5;

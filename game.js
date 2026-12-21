@@ -1036,9 +1036,9 @@ function updateProjectiles() {
             });
         }
         let isStory = typeof window !== 'undefined' && window.isStoryMode;
-        let minX = isStory ? -550 : 0;
-        let maxX = isStory ? 7750 : ARENA_W;
-        let maxY = isStory ? 1050 : (FLOOR + 400);
+        let minX = isStory ? -650 : 0;
+        let maxX = isStory ? ((typeof STORY_CONFIG !== 'undefined' && STORY_CONFIG.ARENA_W) ? STORY_CONFIG.ARENA_W + 400 : 20000) : ARENA_W;
+        let maxY = isStory ? ((typeof STORY_CONFIG !== 'undefined' && STORY_CONFIG.ARENA_H) ? STORY_CONFIG.ARENA_H + 500 : 6000) : (FLOOR + 400);
         if (t.x < minX || t.x > maxX || t.y < -2000 || t.y > maxY) { airTraps.splice(i, 1); continue; }
         if (typeof window !== 'undefined' && window.isStoryMode && typeof checkStoryTrialProjectileHit === 'function') {
             if (checkStoryTrialProjectileHit(t, 'AIR_TRAP')) {
@@ -1048,16 +1048,48 @@ function updateProjectiles() {
         }
         let blueUnlocked = isStory && (typeof storyState !== 'undefined' && storyState.bluePowerUnlocked);
         let isPreBlue = isStory && !blueUnlocked;
+        let trapBox = { x: t.x - 10, y: t.y - 10, width: 20, height: 20 };
 
-        if (typeof storyState !== 'undefined' && storyState.guardian && rectIntersect({x: t.x-8, y: t.y-8, width: 16, height: 16}, storyState.guardian)) {
-            let caster = players.find(pl => pl.id === t.pId);
-            let trapDmg = isPreBlue ? 0.75 : 1.35;
-            storyState.guardian.hp -= trapDmg;
-            storyState.guardian.hitFlash = 16;
-            playSound('hitBoss');
-            playSound('trap');
-            airTraps.splice(i, 1);
-            continue;
+        if (isStory && typeof storyState !== 'undefined') {
+            let hitStoryObj = false;
+            if (storyState.guardian && storyState.guardian.hp > 0 && rectIntersect(trapBox, storyState.guardian)) {
+                let trapDmg = isPreBlue ? 0.75 : 1.35;
+                storyState.guardian.hp -= trapDmg;
+                storyState.guardian.hitFlash = 16;
+                playSound('hitBoss');
+                playSound('trap');
+                hitStoryObj = true;
+            } else if (storyState.mireBoss && storyState.mireBoss.hp > 0 && (storyState.mireBoss.invuln || 0) <= 0 &&
+                rectIntersect(trapBox, { x: storyState.mireBoss.x, y: storyState.mireBoss.y, width: storyState.mireBoss.w || 42, height: storyState.mireBoss.h || 58 })) {
+                let mb = storyState.mireBoss;
+                let trapDmg = isPreBlue ? 0.85 : 1.35;
+                mb.hp -= trapDmg;
+                mb.hitTimer = 14;
+                if (typeof playSound === 'function') { playSound('hitBoss'); playSound('trap'); }
+                if (typeof spawnImpactParticles === 'function') spawnImpactParticles(t.x, t.y, { count: 10, color: '#facc15', coreColor: '#ffffff', speed: 3.2 });
+                hitStoryObj = true;
+            } else {
+                const storyLists = [storyState.mireArenaEnemies, storyState.castleEnemies, storyState.mossCrawlers, storyState.silkFlies, storyState.sporeSpitters, (typeof window !== 'undefined' ? window.STORY_CUSTOM_ENEMIES : null)];
+                for (let arr of storyLists) {
+                    if (!Array.isArray(arr) || hitStoryObj) continue;
+                    for (let en of arr) {
+                        if (!en || en.dead || (en.hp !== undefined && en.hp <= 0)) continue;
+                        let eBox = { x: en.x || 0, y: en.y || 0, width: en.w || en.width || 32, height: en.h || en.height || 36 };
+                        if (rectIntersect(trapBox, eBox)) {
+                            if (en.hp !== undefined) en.hp -= (isPreBlue ? 0.85 : 1.35);
+                            en.hitTimer = 14;
+                            if (typeof playSound === 'function') { playSound('hitBoss'); playSound('trap'); }
+                            if (typeof spawnImpactParticles === 'function') spawnImpactParticles(t.x, t.y, { count: 8, color: '#facc15', coreColor: '#ffffff', speed: 2.8 });
+                            hitStoryObj = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (hitStoryObj) {
+                airTraps.splice(i, 1);
+                continue;
+            }
         }
         if (rectIntersect({x: t.x-8, y: t.y-8, width: 16, height: 16}, boss) && boss.state !== "TRANSITION") {
             let caster = players.find(pl => pl.id === t.pId);
@@ -1077,9 +1109,9 @@ function updateProjectiles() {
     for (let i = airComboTraps.length - 1; i >= 0; i--) {
         let t = airComboTraps[i]; t.x += t.vx; t.y += t.vy;
         let isStory = typeof window !== 'undefined' && window.isStoryMode;
-        let minX = isStory ? -550 : 0;
-        let maxX = isStory ? 7750 : ARENA_W;
-        let maxY = isStory ? 1050 : (FLOOR + 400);
+        let minX = isStory ? -650 : 0;
+        let maxX = isStory ? ((typeof STORY_CONFIG !== 'undefined' && STORY_CONFIG.ARENA_W) ? STORY_CONFIG.ARENA_W + 400 : 20000) : ARENA_W;
+        let maxY = isStory ? ((typeof STORY_CONFIG !== 'undefined' && STORY_CONFIG.ARENA_H) ? STORY_CONFIG.ARENA_H + 500 : 6000) : (FLOOR + 400);
         if (t.x < minX || t.x > maxX || t.y < -2000 || t.y > maxY) { airComboTraps.splice(i, 1); continue; }
         
         let hitAlly = false;
@@ -2426,6 +2458,9 @@ function update() {
     }
 
     updatePlayers();
+    if (!window.isStoryMode && typeof window.updateSmartAiSystem === 'function') {
+        window.updateSmartAiSystem('BATTLE');
+    }
     updateProjectiles();
     updateWaterRopes();
     updateWorldEvents();
@@ -4830,6 +4865,9 @@ function draw() {
             drawBoss();
             for (let p of players) {
                 if (p) drawPlayer(p);
+            }
+            if (!window.isStoryMode && typeof window.drawAiSpeechBubbles === 'function') {
+                window.drawAiSpeechBubbles(ctx);
             }
             if (typeof window.updateAndDrawCarrotTrails === 'function') window.updateAndDrawCarrotTrails(ctx);
             if (typeof window.updateAndDrawCarrotFireworks === 'function') window.updateAndDrawCarrotFireworks(ctx);

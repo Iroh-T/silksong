@@ -257,25 +257,27 @@ function triggerStoryAirWindGust(p) {
                 }
             }
         }
-        // 5. Mire Boss
+        // 5. Mire Boss (boss poise: light nudge instead of flying across the arena!)
         if (storyState.mireBoss && storyState.mireBoss.hp > 0 && (storyState.mireBoss.invuln || 0) <= 0) {
             let b = storyState.mireBoss;
             if (rectIntersect(windBox, { x: b.x, y: b.y, width: b.w, height: b.h })) {
                 b.hp -= 0.5;
                 b.hitTimer = 14;
-                b.vx = facing * 7;
-                b.x += facing * 26;
+                if (b.state !== 'DASH' && b.state !== 'WINDUP' && b.state !== 'LEAP') {
+                    b.vx = facing * 1.8;
+                    b.x += facing * 5;
+                }
                 spawnWindHitFx(b.x + b.w * 0.5, b.y + b.h * 0.5);
                 hitAny = true;
             }
         }
-        // 6. Prologue Guardian
+        // 6. Prologue Guardian (boss poise)
         if (storyState.guardian && storyState.guardian.hp > 0) {
             let g = storyState.guardian;
             if (rectIntersect(windBox, { x: g.x - g.w / 2, y: g.y, width: g.w, height: g.h })) {
                 g.hp -= 0.5;
                 g.hitFlash = 14;
-                g.x += facing * 34;
+                g.x += facing * 8;
                 spawnWindHitFx(g.x, g.y + g.h * 0.5);
                 hitAny = true;
             }
@@ -411,6 +413,7 @@ function addPlayerBurnGauge(p, amount) {
 window.addPlayerBurnGauge = addPlayerBurnGauge;
 
 function takeDamage(p, amount, isBleed = false, isStaminaBleed = false, bypassInvuln = false, isVoidPuddle = false, isBoulder = false, isFallGoo = false) {
+    if (p && p.isAi && p.isWispMode) return;
     if (godModeActive || window.godModeActive) return;
     if (p.isSilkRunning && !bypassInvuln && !isFallGoo) return; // Герой во время шелкового бега находится в безопасности от обычных атак!
     if (p.crackedImmuneTimer > 0) return; // 100% immune during Cracked Life multi-tick survival window
@@ -1637,34 +1640,44 @@ function updatePlayers() {
             if (!inBenchOrCutscene) {
                 // 1. AI Companion smart weapon conservation
                 if ((p.isAi || p.inputType === 'AI') && usesSolidLightWeapon(p)) {
-                    let enemyNear = false;
-                    let checkList = []
-                        .concat((typeof storyState !== 'undefined' && storyState.mossCrawlers) || [])
-                        .concat((typeof storyState !== 'undefined' && storyState.silkFlies) || [])
-                        .concat((typeof storyState !== 'undefined' && storyState.sporeSpitters) || [])
-                        .concat((typeof storyState !== 'undefined' && storyState.mireArenaEnemies) || [])
-                        .concat((typeof window !== 'undefined' && window.STORY_CUSTOM_ENEMIES) || []);
-                    for (let en of checkList) {
-                        if (en && !en.dead && (en.hp === undefined || en.hp > 0) && Math.hypot((en.x || 0) - p.x, (en.y || 0) - p.y) < 260) {
-                            enemyNear = true;
-                            break;
+                    if (p.isWispMode) {
+                        p.lightWeaponActive = false;
+                        p._aiIdleWeaponTick = 0;
+                    } else {
+                        let enemyNear = false;
+                        let checkList = []
+                            .concat((typeof storyState !== 'undefined' && storyState.mossCrawlers) || [])
+                            .concat((typeof storyState !== 'undefined' && storyState.silkFlies) || [])
+                            .concat((typeof storyState !== 'undefined' && storyState.sporeSpitters) || [])
+                            .concat((typeof storyState !== 'undefined' && storyState.mireArenaEnemies) || [])
+                            .concat((typeof storyState !== 'undefined' && storyState.castleEnemies) || [])
+                            .concat((typeof window !== 'undefined' && window.STORY_CUSTOM_ENEMIES) || []);
+                        for (let en of checkList) {
+                            if (en && !en.dead && (en.hp === undefined || en.hp > 0) && Math.hypot((en.x || 0) - p.x, (en.y || 0) - p.y) < 340) {
+                                enemyNear = true;
+                                break;
+                            }
                         }
-                    }
-                    if (!enemyNear && typeof storyState !== 'undefined' && storyState.mireBoss && Math.hypot(storyState.mireBoss.x - p.x, storyState.mireBoss.y - p.y) < 420) {
-                        enemyNear = true;
-                    }
-                    if (enemyNear && !p.lightWeaponActive && (p.energy ?? 100) >= 18) {
-                        spendStoryEnergy(p, 2.0);
-                        p.lightWeaponActive = true;
-                    } else if (!enemyNear && p.lightWeaponActive) {
-                        p._aiIdleWeaponTick = (p._aiIdleWeaponTick || 0) + 1;
-                        if (p._aiIdleWeaponTick >= 90 || (p.energy ?? 100) < 12) {
-                            p.lightWeaponActive = false;
-                            p.weaponDissolveTimer = 14;
+                        if (!enemyNear && typeof storyState !== 'undefined' && (
+                            (storyState.mireBoss && storyState.mireBoss.hp > 0 && Math.hypot(storyState.mireBoss.x - p.x, storyState.mireBoss.y - p.y) < 520) ||
+                            (storyState.guardian && storyState.guardian.hp > 0 && Math.hypot(storyState.guardian.x - p.x, storyState.guardian.y - p.y) < 520) ||
+                            (typeof storyTrials !== 'undefined' && storyTrials.demon && storyTrials.demon.hp > 0)
+                        )) {
+                            enemyNear = true;
+                        }
+                        if (enemyNear && !p.lightWeaponActive && (p.energy ?? 100) >= 16) {
+                            spendStoryEnergy(p, 2.0);
+                            p.lightWeaponActive = true;
+                        } else if (!enemyNear && p.lightWeaponActive) {
+                            p._aiIdleWeaponTick = (p._aiIdleWeaponTick || 0) + 1;
+                            if (p._aiIdleWeaponTick >= 90 || (p.energy ?? 100) < 12) {
+                                p.lightWeaponActive = false;
+                                p.weaponDissolveTimer = 14;
+                                p._aiIdleWeaponTick = 0;
+                            }
+                        } else {
                             p._aiIdleWeaponTick = 0;
                         }
-                    } else {
-                        p._aiIdleWeaponTick = 0;
                     }
                 } else if (usesSolidLightWeapon(p) && !p.isHealing) {
                     // 2. Human Player [S] Key: Tap S -> Despawn weapon | Hold S -> Materialize from light clots (2% energy)
@@ -3785,9 +3798,14 @@ function updatePlayers() {
                             vx = facing * 9;
                         } else {
                             let tx = null, ty = null;
-                            if (typeof window !== 'undefined' && window.isStoryMode && typeof getNearestStoryTrialTarget === 'function') {
-                                let tgt = getNearestStoryTrialTarget(p);
-                                if (tgt) { tx = tgt.x; ty = tgt.y; }
+                            if (typeof window !== 'undefined' && window.isStoryMode) {
+                                if (typeof storyState !== 'undefined' && storyState.inTrials && typeof getNearestStoryTrialTarget === 'function') {
+                                    let tgt = getNearestStoryTrialTarget(p);
+                                    if (tgt) { tx = tgt.x; ty = tgt.y; }
+                                } else if (typeof window.getNearestStoryEnemyForAim === 'function') {
+                                    let tgt = window.getNearestStoryEnemyForAim(p.x + p.width / 2, p.y + p.height / 2);
+                                    if (tgt) { tx = tgt.x; ty = tgt.y; }
+                                }
                             } else if (typeof boss !== 'undefined' && boss && boss.x > -1000) {
                                 tx = boss.x + boss.width / 2;
                                 ty = boss.y + boss.height / 2;
@@ -5876,6 +5894,7 @@ function drawStickmanBody(p, bodyColor, cloakColor, patternColor) {
 }
 
 function drawPlayer(p) {
+    if (p && p.isAi && p.isWispMode && !p.isDowned) return;
     if (p.isDowned) {
         ctx.save(); 
         ctx.translate(p.x + 15, p.y + 50); 
