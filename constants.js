@@ -1,5 +1,5 @@
 // --- CONSTANTS & SHARED STATE ---
-const GAME_VERSION = "v99.4";
+const GAME_VERSION = "v99.5";
 window.GAME_VERSION = GAME_VERSION;
 let isFireBossMode = false;
 window.isFireBossMode = false;
@@ -584,9 +584,16 @@ async function fetchStorySaves(username) {
         if (res.ok) {
             let cloudData = await res.json();
             if (cloudData && typeof cloudData === 'object') {
+                const pickNewer = (localS, cloudS) => {
+                    if (!localS) return cloudS || null;
+                    if (!cloudS) return localS;
+                    const lt = Number(localS.updatedAt || 0);
+                    const ct = Number(cloudS.updatedAt || 0);
+                    return (lt > ct) ? localS : cloudS;
+                };
                 localCache = {
-                    slot1: cloudData.slot1 || null,
-                    slot2: cloudData.slot2 || null
+                    slot1: pickNewer(localCache.slot1, cloudData.slot1),
+                    slot2: pickNewer(localCache.slot2, cloudData.slot2)
                 };
                 localStorage.setItem(`shelter_story_saves_${lowerUser}`, JSON.stringify(localCache));
             } else if (cloudData === null) {

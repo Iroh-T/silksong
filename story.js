@@ -2167,6 +2167,25 @@ function initStoryPrologue(slotData) {
             storyState.dashMaster = slotData.dashMaster || 'WATER';
         }
         if (slotData.dashScrollCollected) storyState.dashScrollCollected = true;
+        // Restore Trials cleared flag so Dash Scroll & Catacombs always work after loading a save!
+        if (storyState.bluePowerUnlocked && typeof storyTrials !== 'undefined' && storyTrials) {
+            storyTrials.trialsCleared = true;
+            storyTrials.active = false;
+            if (!storyTrials.stage || storyTrials.stage < 5) storyTrials.stage = 5;
+        }
+        // Anti-softlock: if Dash Scroll was already picked up but Dash isn't unlocked and scroll isn't in backpack, restore it!
+        if (storyState.dashScrollCollected && !storyState.dashUnlocked) {
+            if (!Array.isArray(storyState.backpack)) storyState.backpack = [];
+            if (!storyState.backpack.some(it => it && it.id === 'dash_scroll')) {
+                storyState.backpack.push({
+                    id: 'dash_scroll',
+                    name: 'Свиток Рывка',
+                    icon: '📜',
+                    isScroll: true,
+                    desc: 'Энергетический свиток света. Активируйте на скамейке у костра!'
+                });
+            }
+        }
         if (slotData.flaskDewCollected) storyState.flaskDewCollected = true;
         if (slotData.room1VinesBroken) storyState.room1VinesBroken = true;
         if (slotData.room1SecretWallBroken) storyState.room1SecretWallBroken = true;
