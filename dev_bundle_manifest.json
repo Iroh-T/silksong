@@ -27,7 +27,7 @@
     },
     {
       "path": "ai.js",
-      "size": 142473
+      "size": 145843
     },
     {
       "path": "assets/cave/boulder1.png",
@@ -551,7 +551,7 @@
     },
     {
       "path": "editor.js",
-      "size": 296977
+      "size": 297166
     },
     {
       "path": "fullindex.html",
@@ -595,7 +595,7 @@
     },
     {
       "path": "player.js",
-      "size": 365580
+      "size": 368912
     },
     {
       "path": "pro_assets.js",
@@ -611,7 +611,7 @@
     },
     {
       "path": "story.js",
-      "size": 647508
+      "size": 648639
     },
     {
       "path": "style.css",

@@ -972,6 +972,10 @@ window.acceptYaroslavGift = acceptYaroslavGift;
 let menuHistory = [];
 
 function openScreen(screenId, pushHistory = true) {
+    if (typeof window.setPhonePadActive === 'function' && window.phonePadStatus) {
+        if (window.phonePadStatus[1]) window.setPhonePadActive(1, false);
+        if (window.phonePadStatus[2]) window.setPhonePadActive(2, false);
+    }
     let curUser = getCurrentUser();
     if (!curUser && screenId !== 'auth-screen') {
         screenId = 'auth-screen';
@@ -1354,36 +1358,38 @@ function selectMode(mode, keepP2 = false) {
 window.selectMode = selectMode;
 
 // --- 2-PLAYER INPUT DEVICE SELECTION ---
-function setP1Device(dev) {
-    duoP1Device = dev;
-    let btnKb = document.getElementById('p1-type-kb');
-    let btnGp = document.getElementById('p1-type-gp');
-    if (btnKb && btnGp) {
-        if (dev === 'KEYBOARD') {
-            btnKb.style.borderColor = '#00aaff'; btnKb.style.color = '#00ffff';
-            btnGp.style.borderColor = '#888'; btnGp.style.color = '#888';
+function styleDuoDeviceButtons(prefix, activeDev, activeBorder, activeColor) {
+    const map = {
+        KEYBOARD: prefix + '-type-kb',
+        GAMEPAD: prefix + '-type-gp',
+        TOUCH: prefix + '-type-touch',
+        PHONE_PAD: prefix + '-type-phone'
+    };
+    for (const dev of Object.keys(map)) {
+        const el = document.getElementById(map[dev]);
+        if (!el) continue;
+        if (dev === activeDev) {
+            el.style.borderColor = activeBorder;
+            el.style.color = activeColor;
+            el.style.background = '';
         } else {
-            btnGp.style.borderColor = '#00aaff'; btnGp.style.color = '#00ffff';
-            btnKb.style.borderColor = '#888'; btnKb.style.color = '#888';
+            el.style.borderColor = '#888';
+            el.style.color = '#888';
+            el.style.background = '';
         }
     }
+}
+
+function setP1Device(dev) {
+    duoP1Device = dev;
+    styleDuoDeviceButtons('p1', dev, '#00aaff', '#00ffff');
     updateDuoSubOptions();
 }
 window.setP1Device = setP1Device;
 
 function setP2Device(dev) {
     duoP2Device = dev;
-    let btnKb = document.getElementById('p2-type-kb');
-    let btnGp = document.getElementById('p2-type-gp');
-    if (btnKb && btnGp) {
-        if (dev === 'KEYBOARD') {
-            btnKb.style.borderColor = '#ffcc00'; btnKb.style.color = '#ffdd44';
-            btnGp.style.borderColor = '#888'; btnGp.style.color = '#888';
-        } else {
-            btnGp.style.borderColor = '#ffcc00'; btnGp.style.color = '#ffdd44';
-            btnKb.style.borderColor = '#888'; btnKb.style.color = '#888';
-        }
-    }
+    styleDuoDeviceButtons('p2', dev, '#ffcc00', '#ffdd44');
     updateDuoSubOptions();
 }
 window.setP2Device = setP2Device;
@@ -1397,35 +1403,66 @@ function updateDuoSubOptions() {
     let container = document.getElementById('duo-sub-options');
     if (!container) return;
 
+    const parts = [];
+
     if (duoP1Device === 'KEYBOARD' && duoP2Device === 'KEYBOARD') {
-        container.innerHTML = `
+        parts.push(`
             <div style="color: #a842f5; font-weight: bold; margin-bottom: 4px;">🎮 Оба на клавиатуре:</div>
             <div style="color: #ccc; font-size: 12px;">Игрок 1: Слева (WASD) | Игрок 2: Справа (Стрелки)</div>
-        `;
-    } else if (duoP1Device === 'KEYBOARD' && duoP2Device === 'GAMEPAD') {
+        `);
+    } else if (duoP1Device === 'KEYBOARD') {
         let is1 = (duoSoloKeyboardScheme === 'SCHEME_1');
-        container.innerHTML = `
+        parts.push(`
             <div style="color: #00ddff; font-weight: bold; margin-bottom: 6px;">Раскладка для Игрока 1 (Клава):</div>
-            <div style="display: flex; gap: 10px;">
+            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
                 <button class="menu-btn" style="padding: 5px 12px; font-size: 12px; margin: 0; ${is1 ? 'border-color: #00ffff; color: #00ffff;' : 'border-color: #666; color: #888;'}" onclick="setDuoKeyboardScheme('SCHEME_1')">1. Первая раскладка</button>
                 <button class="menu-btn" style="padding: 5px 12px; font-size: 12px; margin: 0; ${!is1 ? 'border-color: #00ffff; color: #00ffff;' : 'border-color: #666; color: #888;'}" onclick="setDuoKeyboardScheme('SCHEME_2')">2. Вторая раскладка</button>
             </div>
-        `;
-    } else if (duoP1Device === 'GAMEPAD' && duoP2Device === 'KEYBOARD') {
+        `);
+    } else if (duoP2Device === 'KEYBOARD') {
         let is1 = (duoSoloKeyboardScheme === 'SCHEME_1');
-        container.innerHTML = `
+        parts.push(`
             <div style="color: #ffdd44; font-weight: bold; margin-bottom: 6px;">Раскладка для Игрока 2 (Клава):</div>
-            <div style="display: flex; gap: 10px;">
+            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
                 <button class="menu-btn" style="padding: 5px 12px; font-size: 12px; margin: 0; ${is1 ? 'border-color: #ffcc00; color: #ffdd44;' : 'border-color: #666; color: #888;'}" onclick="setDuoKeyboardScheme('SCHEME_1')">1. Первая раскладка</button>
                 <button class="menu-btn" style="padding: 5px 12px; font-size: 12px; margin: 0; ${!is1 ? 'border-color: #ffcc00; color: #ffdd44;' : 'border-color: #666; color: #888;'}" onclick="setDuoKeyboardScheme('SCHEME_2')">2. Вторая раскладка</button>
             </div>
-        `;
-    } else {
-        container.innerHTML = `
+        `);
+    } else if (duoP1Device === 'GAMEPAD' && duoP2Device === 'GAMEPAD') {
+        parts.push(`
             <div style="color: yellow; font-weight: bold; margin-bottom: 4px;">🎮 Оба на джойстиках:</div>
             <div style="color: #ccc; font-size: 12px;">Игрок 1: Геймпад 1 | Игрок 2: Геймпад 2</div>
-        `;
+        `);
     }
+
+    if (duoP1Device === 'TOUCH' || duoP2Device === 'TOUCH') {
+        parts.push(`
+            <div style="color: #f0abfc; font-size: 12px; margin-top: 6px;">📲 Телефон (сенсор): экранные кнопки появятся прямо на этом устройстве</div>
+        `);
+    }
+
+    if (duoP1Device === 'PHONE_PAD' || duoP2Device === 'PHONE_PAD') {
+        const padBtns = [];
+        for (const s of [1, 2]) {
+            const dev = s === 1 ? duoP1Device : duoP2Device;
+            if (dev !== 'PHONE_PAD') continue;
+            const connected = !!(window.phonePadStatus && window.phonePadStatus[s]);
+            const col = s === 1 ? '#00ffff' : '#ffdd44';
+            padBtns.push(`
+                <button class="menu-btn" style="padding: 6px 12px; font-size: 12px; margin: 0; border-color: ${col}; color: ${col};" onclick="openPhonePadModal(${s})">
+                    📱 QR для Игрока ${s} <span id="phone-pad-badge-${s}" style="margin-left:6px; color:${connected ? '#4ade80' : '#f59e0b'};">${connected ? '● Подключён' : '○ Ожидание QR'}</span>
+                </button>
+            `);
+        }
+        parts.push(`
+            <div style="margin-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+                <div style="color: #86efac; font-size: 12px; font-weight: bold;">Подключение телефона по QR-коду (без интернета):</div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">${padBtns.join('')}</div>
+            </div>
+        `);
+    }
+
+    container.innerHTML = parts.join('');
 }
 window.updateDuoSubOptions = updateDuoSubOptions;
 
@@ -1436,15 +1473,16 @@ function setDuoKeyboardScheme(scheme) {
 window.setDuoKeyboardScheme = setDuoKeyboardScheme;
 
 function confirmDuoInput() {
+    let in1, in2;
     if (duoP1Device === 'KEYBOARD' && duoP2Device === 'KEYBOARD') {
-        selectInput('DUO_KEYBOARD_P1', 'DUO_KEYBOARD_P2');
-    } else if (duoP1Device === 'KEYBOARD' && duoP2Device === 'GAMEPAD') {
-        selectInput(duoSoloKeyboardScheme === 'SCHEME_1' ? 'KEYBOARD_1' : 'KEYBOARD_2', 'GAMEPAD');
-    } else if (duoP1Device === 'GAMEPAD' && duoP2Device === 'KEYBOARD') {
-        selectInput('GAMEPAD', duoSoloKeyboardScheme === 'SCHEME_1' ? 'KEYBOARD_1' : 'KEYBOARD_2');
+        in1 = 'DUO_KEYBOARD_P1';
+        in2 = 'DUO_KEYBOARD_P2';
     } else {
-        selectInput('GAMEPAD', 'GAMEPAD');
+        const soloKb = duoSoloKeyboardScheme === 'SCHEME_1' ? 'KEYBOARD_1' : 'KEYBOARD_2';
+        in1 = duoP1Device === 'KEYBOARD' ? soloKb : duoP1Device;
+        in2 = duoP2Device === 'KEYBOARD' ? soloKb : duoP2Device;
     }
+    selectInput(in1, in2);
 }
 window.confirmDuoInput = confirmDuoInput;
 

@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Silksong — Телефон-джойстик</title>
+<style>
+    * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: none;
+    }
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #070b14;
+        color: #e2e8f0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body.battle-active {
+        background: #000000;
+    }
+
+    /* Waiting screen */
+    #wait-screen {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        text-align: center;
+        background: radial-gradient(circle at center, #0f172a 0%, #050811 100%);
+        z-index: 10;
+    }
+    body.battle-active #wait-screen {
+        display: none;
+    }
+    .slot-badge {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        padding: 5px 14px;
+        border-radius: 999px;
+        border: 1.5px solid #00ffff;
+        color: #00ffff;
+        margin-bottom: 14px;
+    }
+    .slot-badge.p2 {
+        border-color: #ffcc00;
+        color: #ffdd44;
+    }
+    #status-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 8px;
+        background: #f59e0b;
+        box-shadow: 0 0 10px #f59e0b;
+        vertical-align: middle;
+    }
+    #status-dot.ok {
+        background: #22c55e;
+        box-shadow: 0 0 10px #22c55e;
+    }
+    #status-dot.err {
+        background: #ef4444;
+        box-shadow: 0 0 10px #ef4444;
+    }
+    #status-text {
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+    #profile-text {
+        font-size: 13px;
+        color: #94a3b8;
+        margin-bottom: 20px;
+    }
+    .wait-btn {
+        background: rgba(0, 255, 255, 0.12);
+        border: 1.5px solid #00ffff;
+        color: #7dd3fc;
+        font-size: 14px;
+        font-weight: 700;
+        padding: 10px 18px;
+        border-radius: 10px;
+        margin: 6px;
+        cursor: pointer;
+    }
+    .wait-btn:active {
+        transform: scale(0.96);
+    }
+    .hint {
+        margin-top: 18px;
+        font-size: 12px;
+        color: #64748b;
+        max-width: 300px;
+        line-height: 1.45;
+    }
+
+    /* Black battle gamepad surface */
+    #pad-surface {
+        position: fixed;
+        inset: 0;
+        display: none;
+        background: #000000;
+        overflow: hidden;
+        z-index: 20;
+    }
+    body.battle-active #pad-surface {
+        display: block;
+    }
+
+    #joy-base {
+        position: absolute;
+        width: 118px;
+        height: 118px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.05);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    #joy-stick {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: rgba(0, 255, 255, 0.35);
+        border: 2px solid rgba(0, 255, 255, 0.8);
+        pointer-events: none;
+        transform: translate(0px, 0px);
+    }
+
+    .pad-btn {
+        position: absolute;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        font-weight: 800;
+        font-size: 12px;
+        text-align: center;
+        line-height: 1.1;
+        color: #f8fafc;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        background: rgba(255, 255, 255, 0.09);
+        box-shadow: 0 0 12px rgba(0, 0, 0, 0.5);
+        transition: transform 0.04s, background 0.04s;
+    }
+    .pad-btn.pressed {
+        transform: scale(0.9);
+        background: rgba(255, 255, 255, 0.35);
+        border-color: #ffffff;
+    }
+    .pad-btn.btn-jmp { border-color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
+    .pad-btn.btn-atk { border-color: #f87171; background: rgba(248, 113, 113, 0.16); }
+    .pad-btn.btn-dash { border-color: #a78bfa; background: rgba(167, 139, 250, 0.16); }
+    .pad-btn.btn-spec { border-color: #fbbf24; background: rgba(251, 191, 36, 0.16); }
+    .pad-btn.btn-heal { border-color: #4ade80; background: rgba(74, 222, 128, 0.16); }
+    .pad-btn.btn-light { border-color: #f0abfc; background: rgba(240, 171, 252, 0.16); }
+    .pad-btn.btn-stance { border-color: #2dd4bf; background: rgba(45, 212, 191, 0.16); }
+    .pad-btn.btn-combo {
+        border-radius: 14px;
+        border-color: #ffdd44;
+        background: rgba(255, 221, 68, 0.16);
+        color: #fef08a;
+    }
+
+    #pad-mini-exit {
+        position: fixed;
+        top: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        padding: 3px 10px;
+        z-index: 30;
+    }
+</style>
+</head>
+<body>
+    <div id="wait-screen">
+        <div id="slot-badge" class="slot-badge">ИГРОК 2</div>
+        <div id="status-text"><span id="status-dot"></span>Подключение...</div>
+        <div id="profile-text">Ожидание начала боя на ноутбуке</div>
+        <button class="wait-btn" id="btn-fullscreen" type="button">Полный экран</button>
+        <div class="hint">
+            Когда на ноутбуке начнётся бой, экран сам станет чёрным и появятся кнопки.
+            <br>Поверни телефон горизонтально для удобства.
+        </div>
+    </div>
+
+    <div id="pad-surface">
+        <button id="pad-mini-exit" type="button">Выйти из режима</button>
+    </div>
+
+<script>
+(function () {
+    'use strict';
+
+    const params = new URLSearchParams(location.search);
+    const slot = params.get('slot') === '1' ? 1 : 2;
+    const badge = document.getElementById('slot-badge');
+    badge.textContent = 'ИГРОК ' + slot;
+    if (slot === 2) badge.classList.add('p2');
+
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const profileText = document.getElementById('profile-text');
+    const padSurface = document.getElementById('pad-surface');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const btnMiniExit = document.getElementById('pad-mini-exit');
+
+    const DEFAULT_LAYOUT = {
+        'joy-base': { xPct: 5, yPct: 48, scale: 1 },
+        'm-jmp': { xPct: 84, yPct: 68, scale: 1.05 },
+        'm-atk': { xPct: 72, yPct: 58, scale: 1.05 },
+        'm-dash': { xPct: 76, yPct: 35, scale: 0.95 },
+        'm-spec': { xPct: 62, yPct: 72, scale: 0.95 },
+        'm-heal': { xPct: 64, yPct: 42, scale: 0.9 },
+        'm-light': { xPct: 86, yPct: 38, scale: 0.85 },
+        'm-stance': { xPct: 54, yPct: 56, scale: 0.85 }
+    };
+
+    const BTN_META = {
+        'm-jmp': { action: 'jump', label: 'ПРЫЖ', cls: 'btn-jmp', size: 64 },
+        'm-atk': { action: 'atk', label: 'УДАР', cls: 'btn-atk', size: 64 },
+        'm-dash': { action: 'dash', label: 'РЫВОК', cls: 'btn-dash', size: 56 },
+        'm-spec': { action: 'spec', label: 'СПЕЦ', cls: 'btn-spec', size: 56 },
+        'm-heal': { action: 'heal', label: 'ХИЛ', cls: 'btn-heal', size: 52 },
+        'm-light': { action: 'light', label: 'НИТЬ', cls: 'btn-light', size: 50 },
+        'm-stance': { action: 'stance', label: 'СТОЙКА', cls: 'btn-stance', size: 50 }
+    };
+
+    const isCloudMode = params.get('mode') === 'cloud' && !!params.get('room');
+    const roomCode = (params.get('room') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const FIREBASE_DB = 'https://silksong-shelter-default-rtdb.europe-west1.firebasedatabase.app';
+
+    let ws = null;
+    let cloudEs = null;
+    let cloudHeartbeatTimer = null;
+    let cloudSending = false;
+    let cloudDirty = false;
+    let currentLayout = DEFAULT_LAYOUT;
+    let wakeLock = null;
+    let battleActive = false;
+
+    const inputState = {
+        left: false, right: false, up: false, down: false,
+        jump: false, atk: false, dash: false, spec: false,
+        heal: false, light: false, stance: false
+    };
+    const stickState = inputState;
+
+    function setStatus(state, text) {
+        statusDot.className = state === 'ok' ? 'ok' : (state === 'err' ? 'err' : '');
+        statusText.innerHTML = '';
+        statusText.appendChild(statusDot);
+        statusText.appendChild(document.createTextNode(text));
+    }
+
+    function cloudBaseUrl() {
+        return `${FIREBASE_DB}/phone_pads/${encodeURIComponent(roomCode)}/slot_${slot}`;
+    }
+
+    async function flushCloudInput() {
+        if (!isCloudMode) return;
+        if (cloudSending) {
+            cloudDirty = true;
+            return;
+        }
+        cloudSending = true;
+        cloudDirty = false;
+        try {
+            const payload = Object.assign({}, inputState, { t: Date.now() });
+            await fetch(`${cloudBaseUrl()}/input.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+        } catch (e) {}
+        cloudSending = false;
+        if (cloudDirty) flushCloudInput();
+    }
+
+    function send(obj) {
+        if (obj.type === 'stick') {
+            inputState.left = !!obj.left;
+            inputState.right = !!obj.right;
+            inputState.up = !!obj.up;
+            inputState.down = !!obj.down;
+        } else if (obj.type === 'input' && obj.btn && Object.prototype.hasOwnProperty.call(inputState, obj.btn)) {
+            inputState[obj.btn] = !!obj.down;
+        }
+
+        if (isCloudMode) {
+            flushCloudInput();
+            return;
+        }
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            obj.slot = slot;
+            ws.send(JSON.stringify(obj));
+        }
+    }
+
+    async function requestWakeAndFull(tryFull) {
+        if (tryFull && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+            try { await document.documentElement.requestFullscreen(); } catch (e) {}
+        }
+        if ('wakeLock' in navigator && !wakeLock) {
+            try {
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => { wakeLock = null; });
+            } catch (e) {}
+        }
+    }
+
+    function setBattleActive(active) {
+        battleActive = !!active;
+        document.body.classList.toggle('battle-active', battleActive);
+        if (battleActive) {
+            renderLayout(currentLayout);
+            requestWakeAndFull(false);
+        } else {
+            // Release all held buttons on stop
+            for (const k of Object.keys(inputState)) inputState[k] = false;
+            if (isCloudMode) flushCloudInput();
+            else send({ type: 'stick', left: false, right: false, up: false, down: false });
+        }
+    }
+
+    function clearPadSurface() {
+        const children = Array.from(padSurface.children);
+        for (const ch of children) {
+            if (ch.id !== 'pad-mini-exit') ch.remove();
+        }
+    }
+
+    function bindJoystick(joyBase, joyStick) {
+        let activeId = null;
+        let cx = 0;
+        let cy = 0;
+        const maxDist = 38;
+
+        const updateFromPoint = (px, py) => {
+            let dx = px - cx;
+            let dy = py - cy;
+            const d = Math.hypot(dx, dy);
+            if (d > maxDist) {
+                dx = (dx / d) * maxDist;
+                dy = (dy / d) * maxDist;
+            }
+            joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+            const next = {
+                left: dx < -13,
+                right: dx > 13,
+                up: dy < -15,
+                down: dy > 15
+            };
+            if (next.left !== stickState.left || next.right !== stickState.right ||
+                next.up !== stickState.up || next.down !== stickState.down) {
+                send({ type: 'stick', left: next.left, right: next.right, up: next.up, down: next.down });
+            }
+        };
+
+        const reset = () => {
+            activeId = null;
+            joyStick.style.transform = 'translate(0px, 0px)';
+            if (stickState.left || stickState.right || stickState.up || stickState.down) {
+                send({ type: 'stick', left: false, right: false, up: false, down: false });
+            }
+        };
+
+        joyBase.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (activeId !== null) return;
+            const t = e.changedTouches[0];
+            activeId = t.identifier;
+            const rect = joyBase.getBoundingClientRect();
+            cx = rect.left + rect.width / 2;
+            cy = rect.top + rect.height / 2;
+            updateFromPoint(t.clientX, t.clientY);
+        }, { passive: false });
+
+        joyBase.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (activeId === null) return;
+            for (const t of e.touches) {
+                if (t.identifier === activeId) {
+                    updateFromPoint(t.clientX, t.clientY);
+                    break;
+                }
+            }
+        }, { passive: false });
+
+        joyBase.addEventListener('touchend', (e) => {
+            for (const t of e.changedTouches) {
+                if (t.identifier === activeId) reset();
+            }
+        }, { passive: false });
+        joyBase.addEventListener('touchcancel', reset, { passive: false });
+    }
+
+    function bindActionButton(el, actions) {
+        const list = Array.isArray(actions) ? actions : [actions];
+        const activeIds = new Set();
+
+        const press = (id) => {
+            if (activeIds.size === 0) {
+                el.classList.add('pressed');
+                if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+                for (const act of list) send({ type: 'input', btn: act, down: true });
+            }
+            activeIds.add(id);
+        };
+        const release = (id) => {
+            activeIds.delete(id);
+            if (activeIds.size === 0) {
+                el.classList.remove('pressed');
+                for (const act of list) send({ type: 'input', btn: act, down: false });
+            }
+        };
+
+        el.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            for (const t of e.changedTouches) press(t.identifier);
+        }, { passive: false });
+        el.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            for (const t of e.changedTouches) release(t.identifier);
+        }, { passive: false });
+        el.addEventListener('touchcancel', (e) => {
+            for (const t of e.changedTouches) release(t.identifier);
+        }, { passive: false });
+
+        // Mouse fallback for testing on PC
+        el.addEventListener('mousedown', (e) => { e.preventDefault(); press('mouse'); });
+        window.addEventListener('mouseup', () => { if (activeIds.has('mouse')) release('mouse'); });
+    }
+
+    function renderLayout(layoutObj) {
+        clearPadSurface();
+        const layout = (layoutObj && typeof layoutObj === 'object') ? layoutObj : DEFAULT_LAYOUT;
+        const vw = Math.max(320, window.innerWidth || 800);
+        const vh = Math.max(240, window.innerHeight || 400);
+
+        // 1. Joystick
+        const jp = layout['joy-base'] || DEFAULT_LAYOUT['joy-base'];
+        const jScale = Math.max(0.6, Math.min(1.8, Number(jp.scale) || 1));
+        const jSize = Math.round(118 * jScale);
+        const joyBase = document.createElement('div');
+        joyBase.id = 'joy-base';
+        joyBase.style.width = jSize + 'px';
+        joyBase.style.height = jSize + 'px';
+        joyBase.style.left = Math.max(6, Math.min(vw - jSize - 6, (jp.xPct / 100) * vw)) + 'px';
+        joyBase.style.top = Math.max(6, Math.min(vh - jSize - 6, (jp.yPct / 100) * vh)) + 'px';
+        const joyStick = document.createElement('div');
+        joyStick.id = 'joy-stick';
+        const sSize = Math.round(48 * jScale);
+        joyStick.style.width = sSize + 'px';
+        joyStick.style.height = sSize + 'px';
+        joyBase.appendChild(joyStick);
+        padSurface.appendChild(joyBase);
+        bindJoystick(joyBase, joyStick);
+
+        // 2. Action buttons
+        for (const id of Object.keys(BTN_META)) {
+            const meta = BTN_META[id];
+            const pos = layout[id] || DEFAULT_LAYOUT[id];
+            if (!pos) continue;
+            const bScale = Math.max(0.6, Math.min(1.8, Number(pos.scale) || 1));
+            const bSize = Math.round(meta.size * bScale);
+            const btn = document.createElement('div');
+            btn.className = 'pad-btn ' + meta.cls;
+            btn.textContent = meta.label;
+            btn.style.width = bSize + 'px';
+            btn.style.height = bSize + 'px';
+            btn.style.fontSize = Math.max(10, Math.round(11 * bScale)) + 'px';
+            btn.style.left = Math.max(4, Math.min(vw - bSize - 4, (pos.xPct / 100) * vw)) + 'px';
+            btn.style.top = Math.max(4, Math.min(vh - bSize - 4, (pos.yPct / 100) * vh)) + 'px';
+            padSurface.appendChild(btn);
+            bindActionButton(btn, meta.action);
+        }
+
+        // 3. Custom combo buttons (if provided by profile layout)
+        if (Array.isArray(layout.combos)) {
+            for (const c of layout.combos) {
+                if (!c || !Array.isArray(c.actions) || !c.actions.length) continue;
+                const cScale = Math.max(0.6, Math.min(1.8, Number(c.scale) || 1));
+                const cw = Math.round(68 * cScale);
+                const ch = Math.round(40 * cScale);
+                const btn = document.createElement('div');
+                btn.className = 'pad-btn btn-combo';
+                btn.textContent = c.label || 'КОМБО';
+                btn.style.width = cw + 'px';
+                btn.style.height = ch + 'px';
+                btn.style.left = Math.max(4, Math.min(vw - cw - 4, ((c.xPct ?? 50) / 100) * vw)) + 'px';
+                btn.style.top = Math.max(4, Math.min(vh - ch - 4, ((c.yPct ?? 20) / 100) * vh)) + 'px';
+                padSurface.appendChild(btn);
+                bindActionButton(btn, c.actions);
+            }
+        }
+    }
+
+    function connectLocalWs() {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const url = `${proto}//${location.host}/ws?role=pad&slot=${slot}`;
+        setStatus('wait', 'Подключение (LAN)...');
+        ws = new WebSocket(url);
+
+        ws.onopen = () => {
+            setStatus('ok', 'Подключено по локальной сети');
+            profileText.textContent = 'Ожидание начала боя (Игрок ' + slot + ')';
+        };
+
+        ws.onmessage = (ev) => {
+            let msg;
+            try { msg = JSON.parse(ev.data); } catch (e) { return; }
+            if (msg.type === 'layout') {
+                currentLayout = msg.layout || DEFAULT_LAYOUT;
+                const profLabel = msg.profile ? `Профиль: ${msg.profile}` : 'Раскладка хоста (Гость)';
+                profileText.textContent = profLabel + ' • Готово к бою';
+                if (battleActive) renderLayout(currentLayout);
+            } else if (msg.type === 'state') {
+                setBattleActive(!!msg.active);
+            }
+        };
+
+        ws.onclose = () => {
+            setBattleActive(false);
+            setStatus('err', 'Связь потеряна. Повтор...');
+            setTimeout(connectLocalWs, 1500);
+        };
+        ws.onerror = () => {
+            try { ws.close(); } catch (e) {}
+        };
+    }
+
+    function sendCloudHeartbeat() {
+        fetch(`${cloudBaseUrl()}/meta.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ connected: true, seen: Date.now() })
+        }).catch(() => {});
+    }
+
+    function connectCloud() {
+        setStatus('wait', 'Подключение (GitHub)...');
+        sendCloudHeartbeat();
+        if (cloudHeartbeatTimer) clearInterval(cloudHeartbeatTimer);
+        cloudHeartbeatTimer = setInterval(sendCloudHeartbeat, 4000);
+
+        if (cloudEs) {
+            try { cloudEs.close(); } catch (e) {}
+        }
+        cloudEs = new EventSource(`${cloudBaseUrl()}/state.json`);
+
+        const applyCloudState = (data) => {
+            if (!data || typeof data !== 'object') return;
+            if (data.layout && typeof data.layout === 'object') {
+                currentLayout = data.layout;
+                const profLabel = data.profile ? `Профиль: ${data.profile}` : 'Раскладка хоста (Гость)';
+                profileText.textContent = profLabel + ` • Код: ${roomCode}`;
+                if (battleActive) renderLayout(currentLayout);
+            }
+            if (typeof data.active === 'boolean' && data.active !== battleActive) {
+                setBattleActive(data.active);
+            }
+        };
+
+        cloudEs.onopen = () => {
+            setStatus('ok', `Подключено • Код ${roomCode}`);
+            profileText.textContent = `Ожидание начала боя (Игрок ${slot})`;
+        };
+
+        cloudEs.addEventListener('put', (ev) => {
+            try {
+                const parsed = JSON.parse(ev.data);
+                if (parsed && parsed.path === '/') {
+                    applyCloudState(parsed.data);
+                } else if (parsed && parsed.path === '/active') {
+                    setBattleActive(!!parsed.data);
+                } else if (parsed && parsed.path === '/layout' && parsed.data) {
+                    currentLayout = parsed.data;
+                    if (battleActive) renderLayout(currentLayout);
+                }
+            } catch (e) {}
+        });
+        cloudEs.addEventListener('patch', (ev) => {
+            try {
+                const parsed = JSON.parse(ev.data);
+                if (parsed && parsed.data) applyCloudState(parsed.data);
+            } catch (e) {}
+        });
+        cloudEs.onerror = () => {
+            setStatus('err', 'Переподключение...');
+        };
+
+        window.addEventListener('beforeunload', () => {
+            try {
+                navigator.sendBeacon(
+                    `${cloudBaseUrl()}/meta.json`,
+                    new Blob([JSON.stringify({ connected: false, seen: Date.now() })], { type: 'application/json' })
+                );
+            } catch (e) {}
+        });
+    }
+
+    btnFullscreen.addEventListener('click', () => requestWakeAndFull(true));
+    btnMiniExit.addEventListener('click', () => setBattleActive(false));
+    window.addEventListener('resize', () => {
+        if (battleActive) renderLayout(currentLayout);
+    });
+
+    if (isCloudMode) connectCloud();
+    else connectLocalWs();
+})();
+</script>
+</body>
+</html>

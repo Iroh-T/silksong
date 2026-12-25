@@ -3021,13 +3021,16 @@
                 ss.mireBossDefeated = false;
                 ss.mireBossTriggered = false;
                 ss.mireBoss = null;
+                ss.mireBossFighters = [];
                 ss.mirePurified = false;
                 ss.mireScrollHealDropped = false;
                 ss.healUnlocked = false;
+                ss.healMaster = null;
                 ss.healRitualStage = 'IDLE';
                 ss.healRitualTimer = 0;
                 ss.spokeToStranger = false;
                 ss.mireLockUnlocked = false;
+                if (typeof window.syncAllStoryPlayersQi === 'function') window.syncAllStoryPlayersQi(false);
                 if (Array.isArray(ss.backpack)) {
                     ss.backpack = ss.backpack.filter(it => it && it.id !== 'scroll_heal');
                 }

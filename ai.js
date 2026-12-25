@@ -603,8 +603,25 @@ function addAiSpeechBubble(speakerType, text, durationFrames = 290, isOffline = 
     }
 
     if (!isOffline) {
-        aiNeuralBrain.recentLines.push(`${speakerType}: ${clean}`);
-        if (aiNeuralBrain.recentLines.length > 6) aiNeuralBrain.recentLines.shift();
+        const spName = getHeroProfile(speakerType).name;
+        aiNeuralBrain.recentLines.push(`${spName}: «${clean}»`);
+        if (aiNeuralBrain.recentLines.length > 12) aiNeuralBrain.recentLines.shift();
+        const lead = (typeof players !== 'undefined' && Array.isArray(players))
+            ? (players.find(pl => pl && !pl.isAi) || players[0])
+            : null;
+        aiNeuralBrain.lastSpeechReaction = {
+            speakerName: spName,
+            text: clean,
+            atTime: Date.now(),
+            startX: lead ? Math.round(lead.x) : 0,
+            startY: lead ? Math.round(lead.y) : 0,
+            jumped: false,
+            dashed: false,
+            attacked: false,
+            healed: false,
+            turned: false,
+            pressedSpace: false
+        };
     }
 }
 window.addAiSpeechBubble = addAiSpeechBubble;
@@ -778,7 +795,27 @@ async function requestCompanionNeuralLine(triggerType, extra = {}) {
             benchAndBossContext,
             personalStyleSummary,
             globalStyleSummary,
-            aiNeuralBrain.recentLines.length > 0 ? `НЕДАВНИЕ РЕПЛИКИ (не повторяйся!): ${aiNeuralBrain.recentLines.join(' | ')}` : '',
+            aiNeuralBrain.recentLines.length > 0
+                ? `ИСТОРИЯ ВАШЕГО ДИАЛОГА (учитывай, что только что сказали ты и другие участники команды, отвечай связно и не повторяйся!):\n${aiNeuralBrain.recentLines.join('\n')}`
+                : '',
+            (() => {
+                const r = aiNeuralBrain.lastSpeechReaction;
+                if (!r || (Date.now() - r.atTime > 45000)) return '';
+                let acts = [];
+                if (r.pressedSpace) acts.push('нажал(а) Пробел (команда скрыть/показать спутников)');
+                if (r.jumped) acts.push('подпрыгнул(а)');
+                if (r.dashed) acts.push('сделал(а) рывок');
+                if (r.attacked) acts.push('взмахнул(а) оружием');
+                if (r.healed) acts.push('подлечился(ась)');
+                if (r.turned) acts.push('обернулся(ась) / крутился(ась)');
+                const leadNow = (typeof players !== 'undefined' && Array.isArray(players))
+                    ? (players.find(pl => pl && !pl.isAi) || players[0])
+                    : null;
+                const movedDist = leadNow ? Math.round(Math.hypot(leadNow.x - r.startX, leadNow.y - r.startY)) : 0;
+                if (movedDist < 28 && acts.length === 0) acts.push('просто промолчал(а) и остался(ась) стоять на месте');
+                else if (movedDist >= 140) acts.push(`побежал(а) дальше (${movedDist} px)`);
+                return `РЕАКЦИЯ ИГРОКА НА ПОСЛЕДНЮЮ ФРАЗУ (${r.speakerName}: «${r.text}»): ${acts.join(', ')}.`;
+            })(),
             `ПРАВИЛА ОТВЕТА:`,
             `1. Ответь ОДНОЙ короткой живой репликой на русском языке (максимум 12–16 слов), без кавычек, без имени в начале и без смайликов.`,
             `2. Говори естественно, по-человечески, с характером своего героя и учётом ситуации/приколов игрока.`,
@@ -1326,13 +1363,16 @@ function toggleStoryAiCompanionsByPlayer() {
     }
     if (typeof playSound === 'function') playSound('step');
 
-    // Manual override stays active until player moves to a different area or 14 seconds pass
+    // Manual override stays active until player presses Space again, moves far away (>520px), or 25 seconds pass
     aiNeuralBrain.manualWispOverride = {
         mode: nextAction,
         anchorX: leader ? leader.x : 0,
         anchorY: leader ? leader.y : 0,
-        expiresAt: now + 14000
+        expiresAt: now + 25000
     };
+    if (aiNeuralBrain.lastSpeechReaction) {
+        aiNeuralBrain.lastSpeechReaction.pressedSpace = true;
+    }
 
     // Record exact situation & coordinates for Groq + Personal Learning!
     if (leader && typeof storyState !== 'undefined') {
@@ -1362,7 +1402,7 @@ function toggleStoryAiCompanionsByPlayer() {
 
         const placeHint = isParkour
             ? 'паркур / сложный участок'
-            : (nearBench ? 'рядом со скамейкой' : (nearNpc ? 'рядом с NPC' : 'ровная дорога'));
+            : (nearEnemy ? 'прямо во время боя (чтобы проскочить/пропустить схватку)' : (nearBench ? 'рядом со скамейкой' : (nearNpc ? 'рядом с NPC' : 'ровная дорога')));
         requestCompanionNeuralLine(nextAction === 'HIDE' ? 'SPACE_TOGGLE_HIDE' : 'SPACE_TOGGLE_SHOW', { placeHint });
     }
 }
@@ -1370,6 +1410,8 @@ window.toggleStoryAiCompanionsByPlayer = toggleStoryAiCompanionsByPlayer;
 
 function handleStorySquadButtonPress() {
     if (typeof storyState === 'undefined' || !storyState.active) return;
+    // Active NPC dialogue ALWAYS has highest priority over Space toggle
+    if (typeof storyDialogue !== 'undefined' && storyDialogue && storyDialogue.active) return;
     // Close modal if already open
     if (storyState.heroSelectOpen) {
         if (typeof closeStoryHeroSelectModal === 'function') closeStoryHeroSelectModal();
@@ -1381,12 +1423,11 @@ function handleStorySquadButtonPress() {
         if (typeof openStoryHeroSelectModal === 'function') openStoryHeroSelectModal();
         return;
     }
-    // Outside bench: Space / Squad button toggles AI companions Hide (Wisps) <-> Show (Physical)!
+    // Everywhere else (including mid-combat!): Space / Squad button toggles AI companions Hide (Wisps) <-> Show (Physical)!
     const hasAiAllies = (typeof players !== 'undefined') && players.some(p => p && p.isAi && p.hp > 0);
     if (hasAiAllies) {
         toggleStoryAiCompanionsByPlayer();
     } else if (typeof storyTrials !== 'undefined' && storyTrials && storyTrials.trialsCleared) {
-        // If no active AI allies (all left at 'NONE'), open Squad modal so player can bring them back
         if (storyState.backpackOpen && typeof closeStoryBackpackModal === 'function') closeStoryBackpackModal();
         if (typeof openStoryHeroSelectModal === 'function') openStoryHeroSelectModal();
     }
@@ -1398,6 +1439,7 @@ function updateStoryCompanionWispsAndAwareness() {
     const leader = (typeof players !== 'undefined') ? (players.find(pl => pl && !pl.isAi && pl.hp > 0) || players[0]) : null;
     if (!leader) return;
 
+    const inDialogueActive = (typeof storyDialogue !== 'undefined' && storyDialogue && storyDialogue.active);
     const inSpecialScene =
         storyState.step === 'BENCH_REST' ||
         storyState.step === 'SCROLL_RITUAL' ||
@@ -1422,11 +1464,10 @@ function updateStoryCompanionWispsAndAwareness() {
     const anyDowned = (typeof players !== 'undefined') && players.some(pl => pl && pl.isDowned && pl.hp > 0);
     const bossArenaLocked = !!(storyState.mireArenaActive || storyState.mireBoss || storyState.guardian);
 
-    // Combat state transitions
+    // Combat state transitions (DO NOT cancel player's Space override!)
     const inCombatNow = !!(nearEnemy || bossArenaLocked);
     if (inCombatNow && !aiNeuralBrain.wasInCombat) {
         aiNeuralBrain.wasInCombat = true;
-        aiNeuralBrain.manualWispOverride = null; // Combat wakes companions up!
         aiNeuralBrain.personal.battlesFought = (aiNeuralBrain.personal.battlesFought || 0) + 1;
         aiNeuralBrain.pendingGlobalDelta.battles++;
         if (nearEnemy && nearEnemy.isBoss) {
@@ -1462,11 +1503,11 @@ function updateStoryCompanionWispsAndAwareness() {
         aiNeuralBrain._lastNpcId = null;
     }
 
-    // Check manual Space override expiration (expires after 14s or when moving > 320px away)
+    // Check manual Space override expiration (expires after 25s or when moving > 520px away)
     const now = Date.now();
     if (aiNeuralBrain.manualWispOverride) {
         const ov = aiNeuralBrain.manualWispOverride;
-        if (now > ov.expiresAt || Math.hypot(leader.x - ov.anchorX, leader.y - ov.anchorY) > 320) {
+        if (now > ov.expiresAt || Math.hypot(leader.x - ov.anchorX, leader.y - ov.anchorY) > 520) {
             aiNeuralBrain.manualWispOverride = null;
         }
     }
@@ -1480,17 +1521,17 @@ function updateStoryCompanionWispsAndAwareness() {
         aiIdx++;
         if (pl._aiMaterializeHoldTimer > 0) pl._aiMaterializeHoldTimer--;
 
+        // Priority: 1. Active NPC dialogue -> 2. Player Space toggle (even mid-combat!) -> 3. Special scenes/combat/NPC -> 4. Learned pattern -> 5. Default
         let shouldBePhysical = false;
-        if (inSpecialScene || inCombatNow || !!nearNpc || anyDowned || pl.isDowned || (pl._aiMaterializeHoldTimer > 0)) {
+        if (inDialogueActive) {
             shouldBePhysical = true;
         } else if (aiNeuralBrain.manualWispOverride) {
             shouldBePhysical = (aiNeuralBrain.manualWispOverride.mode === 'SHOW');
+        } else if (inSpecialScene || inCombatNow || !!nearNpc || anyDowned || pl.isDowned || (pl._aiMaterializeHoldTimer > 0)) {
+            shouldBePhysical = true;
         } else if (learnedPref !== null) {
-            // AI has learned when & where the player presses Space!
             shouldBePhysical = (learnedPref === 'SHOW');
         } else {
-            // Natural default before Space learning:
-            // Hide in parkour areas, appear on flat calm ground & near benches!
             shouldBePhysical = nearBench || !isParkour;
         }
 
@@ -1571,6 +1612,17 @@ function observeHumanPlayerAndAntics(mode) {
     // 1. Detect playful human antics (Primarily out of combat!)
     const jumpedJustNow = (!leader.onGround && leader.vy < -5.5 && aiNeuralBrain.lastLeaderJumping === false);
     aiNeuralBrain.lastLeaderJumping = (!leader.onGround && leader.vy < -2.0);
+    const turnedJustNow = (aiNeuralBrain.lastLeaderFacing !== null && leader.facingRight !== aiNeuralBrain.lastLeaderFacing);
+    const attackedJustNow = ((leader.attackTimer || 0) > (aiNeuralBrain.lastLeaderAttackTimer || 0));
+
+    if (aiNeuralBrain.lastSpeechReaction && (now - aiNeuralBrain.lastSpeechReaction.atTime < 35000)) {
+        const rs = aiNeuralBrain.lastSpeechReaction;
+        if (jumpedJustNow) rs.jumped = true;
+        if (turnedJustNow) rs.turned = true;
+        if (attackedJustNow) rs.attacked = true;
+        if ((leader.dashTimer || 0) > 0) rs.dashed = true;
+        if (leader.isHealing) rs.healed = true;
+    }
 
     if (jumpedJustNow && !nearEnemy && Math.abs(leader.vx || 0) < 2.2) {
         aiNeuralBrain.recentJumpTimes.push(now);

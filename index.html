@@ -325,6 +325,7 @@
                 <div class="menu-btn" onclick="selectInput('KEYBOARD_2', null)">2. Вторая раскладка (Клав.)</div>
                 <div class="menu-btn" onclick="selectInput('GAMEPAD', null)" style="border-color: yellow; color: yellow;">Джойстик (PS4/Xbox/Nintendo)</div>
                 <div class="menu-btn" onclick="selectInput('TOUCH', null)" style="border-color: #ff00ff; color: #ff00ff;">На телефоне (Сенсор)</div>
+                <div class="menu-btn" onclick="selectInput('PHONE_PAD', null); openPhonePadModal(1);" style="border-color: #22c55e; color: #86efac;">📱 Телефон-джойстик (QR, без инета)</div>
             </div>
             <div id="input-2p" style="display: none;">
                 <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px;">
@@ -334,6 +335,8 @@
                         <div style="color: #aaddff; font-size: 11px; margin-bottom: 8px;">Профиль: <b id="duo-p1-label" style="color: #00ffff;">—</b></div>
                         <button id="p1-type-kb" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%;" onclick="setP1Device('KEYBOARD')">Клавиатура</button>
                         <button id="p1-type-gp" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%; border-color: #888; color: #888;" onclick="setP1Device('GAMEPAD')">Джойстик</button>
+                        <button id="p1-type-touch" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%; border-color: #888; color: #888;" onclick="setP1Device('TOUCH')">Телефон (сенсор)</button>
+                        <button id="p1-type-phone" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%; border-color: #888; color: #888;" onclick="setP1Device('PHONE_PAD')">📱 Телефон-джойстик</button>
                     </div>
                     <!-- Player 2 Box -->
                     <div style="background: rgba(255, 200, 0, 0.1); border: 1.5px solid #ffcc00; border-radius: 6px; padding: 10px; width: 45%; min-width: 170px;">
@@ -341,6 +344,8 @@
                         <div style="color: #ffeeaa; font-size: 11px; margin-bottom: 8px;">Профиль: <b id="duo-p2-label" style="color: #ffd700;">Гость</b> <a href="javascript:void(0)" onclick="openP2AccountScreen()" style="color: #00ffff; margin-left: 4px; font-size: 11px; text-decoration: underline;">[Сменить]</a></div>
                         <button id="p2-type-kb" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%;" onclick="setP2Device('KEYBOARD')">Клавиатура</button>
                         <button id="p2-type-gp" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%; border-color: #888; color: #888;" onclick="setP2Device('GAMEPAD')">Джойстик</button>
+                        <button id="p2-type-touch" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%; border-color: #888; color: #888;" onclick="setP2Device('TOUCH')">Телефон (сенсор)</button>
+                        <button id="p2-type-phone" class="menu-btn" style="padding: 6px 10px; font-size: 13px; margin: 4px auto; width: 90%; border-color: #888; color: #888;" onclick="setP2Device('PHONE_PAD')">📱 Телефон-джойстик</button>
                     </div>
                 </div>
                 <!-- Contextual Sub-Selection -->
@@ -1161,21 +1166,21 @@
     </div>
 
     <!-- Modular Game Scripts-->
-    <script src="constants.js?v=99.5"></script>
+    <script src="constants.js?v=99.6"></script>
     <script src="audio.js?v=99.0"></script>
     <script src="controls.js?v=99.3"></script>
-    <script src="ai.js?v=99.4"></script>
-    <script src="player.js?v=99.3"></script>
+    <script src="ai.js?v=99.6"></script>
+    <script src="player.js?v=99.6"></script>
     <script src="gfx_vfx.js?v=92.0"></script>
     <script src="lighting.js?v=92.0"></script>
     <script src="pro_assets.js?v=97.1"></script>
-    <script src="story.js?v=99.5"></script>
+    <script src="story.js?v=99.6"></script>
     <script src="boss.js?v=99.0"></script>
     <script src="game.js?v=99.3"></script>
     <script src="world_custom.js?v=99.0"></script>
     <script src="world_systems.js?v=99.3"></script>
     <script src="official_map.js?v=96.0"></script>
-    <script src="editor.js?v=98.1"></script>
+    <script src="editor.js?v=99.6"></script>
     <script src="silksong_gfx.js?v=94.5"></script>
     <script src="cpp_bridge.js?v=93.2"></script>
     <script src="birthday_event.js?v=99.0"></script>
@@ -1184,5 +1189,9 @@
 
     <!-- Pure Firebase Online Multiplayer Module -->
     <script src="network.js?v=91.0"></script>
+
+    <!-- Offline Phone-Gamepad (QR + Local Wi-Fi / Hotspot / USB-tethering) -->
+    <script src="qrcode_local.js?v=1.0"></script>
+    <script src="phone_pad_bridge.js?v=1.0"></script>
 </body>
 </html>

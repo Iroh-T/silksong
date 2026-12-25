@@ -365,16 +365,86 @@ function triggerWaterStoryDemonManifest(p) {
 }
 window.triggerWaterStoryDemonManifest = triggerWaterStoryDemonManifest;
 
+function computeStoryHeroQiStats(heroType) {
+    let lightQi = 0; // +Ци (светлая энергия)
+    let negQi = 0;   // -Ци (демоническая энергия, у Воды)
+    if (typeof storyState !== 'undefined' && storyState) {
+        // 1. Рывок: всем +5%, мастеру +8% (у Воды: +5 в +Ци, а дополнительные +3 мастера — в демоническую -Ци)
+        if (storyState.dashUnlocked) {
+            const isDashMaster = (storyState.dashMaster === heroType);
+            if (heroType === 'WATER') {
+                lightQi += 5;
+                if (isDashMaster) negQi += 3;
+            } else {
+                lightQi += isDashMaster ? 8 : 5;
+            }
+        }
+        // 2. Победа над Боссом Топи: +5% участникам победного боя (сбрасывается при сбросе босса!)
+        if (storyState.mireBossDefeated) {
+            const fighters = Array.isArray(storyState.mireBossFighters)
+                ? storyState.mireBossFighters
+                : ((storyState.bossFightHistory && storyState.bossFightHistory.lastBossId === 'MIRE_BOSS' && Array.isArray(storyState.bossFightHistory.foughtHeroes))
+                    ? storyState.bossFightHistory.foughtHeroes
+                    : []);
+            if (fighters.includes(heroType)) {
+                lightQi += 5;
+            }
+        }
+        // 3. Свиток Исцеления: всем +7%, мастеру +12% (у Воды-мастера 2% из них идёт в -Ци)
+        if (storyState.healUnlocked) {
+            const isHealMaster = (storyState.healMaster === heroType);
+            if (heroType === 'WATER' && isHealMaster) {
+                lightQi += 10;
+                negQi += 2;
+            } else {
+                lightQi += isHealMaster ? 12 : 7;
+            }
+        }
+    }
+    const maxEnergy = 100 + lightQi + negQi;
+    const demonThreshold = 33 + negQi;
+    return { lightQi, negQi, maxEnergy, demonThreshold };
+}
+window.computeStoryHeroQiStats = computeStoryHeroQiStats;
+
+function applyStoryQiEnergyToPlayer(p, refillDiff = false) {
+    if (!p) return;
+    const stats = computeStoryHeroQiStats(p.type);
+    const oldMax = p.maxEnergy || 100;
+    p.lightQiBonus = stats.lightQi;
+    p.negQiBonus = stats.negQi;
+    p.maxEnergy = stats.maxEnergy;
+    p.demonThreshold = stats.demonThreshold;
+    if (p.energy === undefined) {
+        p.energy = stats.maxEnergy;
+    } else if (refillDiff && stats.maxEnergy > oldMax) {
+        p.energy = Math.min(stats.maxEnergy, p.energy + (stats.maxEnergy - oldMax));
+    } else {
+        p.energy = Math.min(stats.maxEnergy, p.energy);
+    }
+}
+window.applyStoryQiEnergyToPlayer = applyStoryQiEnergyToPlayer;
+
+function syncAllStoryPlayersQi(refillDiff = false) {
+    if (typeof players === 'undefined' || !Array.isArray(players)) return;
+    for (let pl of players) {
+        if (pl) applyStoryQiEnergyToPlayer(pl, refillDiff);
+    }
+}
+window.syncAllStoryPlayersQi = syncAllStoryPlayersQi;
+
 function spendStoryEnergy(p, amount) {
     if (!p || !isStoryEnergyActive() || amount <= 0) return true;
-    if (p.energy === undefined) p.energy = 100;
+    const maxE = p.maxEnergy || 100;
+    const dThresh = (p.demonThreshold !== undefined) ? p.demonThreshold : 33;
+    if (p.energy === undefined) p.energy = maxE;
     p.energy = Math.max(0, p.energy - amount);
     if (p.energy <= 0 && p.lightWeaponActive && usesSolidLightWeapon(p)) {
         p.lightWeaponActive = false;
         p.weaponDissolveTimer = 18;
         p.weaponSummonTimer = 0;
     }
-    if (p.type === 'WATER' && p.energy < 33 && !p.demonCalmed && p.stance !== 'DEMON') {
+    if (p.type === 'WATER' && p.energy < dThresh && !p.demonCalmed && p.stance !== 'DEMON') {
         triggerWaterStoryDemonManifest(p);
     }
     return true;
@@ -384,9 +454,10 @@ window.spendStoryEnergy = spendStoryEnergy;
 function restoreStoryEnergy(p, amount) {
     if (!p) return;
     let maxE = p.maxEnergy || 100;
+    const dThresh = (p.demonThreshold !== undefined) ? p.demonThreshold : 33;
     if (p.energy === undefined) p.energy = maxE;
     p.energy = Math.min(maxE, p.energy + amount);
-    if (p.type === 'WATER' && p.energy >= 33) {
+    if (p.type === 'WATER' && p.energy >= dThresh) {
         if (p.stance === 'DEMON') {
             p.stance = 'LIGHT';
             if (typeof playSound === 'function') playSound('lightChime');
@@ -1478,6 +1549,11 @@ function updatePlayers() {
             kLeft = touchInputs.left; kRight = touchInputs.right; kDown = touchInputs.down; kUp = touchInputs.up;
             kJump = touchInputs.jump; kAttack = touchInputs.atk; kDash = touchInputs.dash; kSpec = touchInputs.spec; 
             kHeal = touchInputs.heal; kLight = touchInputs.light; kStance = touchInputs.stance;
+        } else if (p.inputType === 'PHONE_PAD' && window.phonePadInputs && window.phonePadInputs[p.id]) {
+            const pp = window.phonePadInputs[p.id];
+            kLeft = !!pp.left; kRight = !!pp.right; kDown = !!pp.down; kUp = !!pp.up;
+            kJump = !!pp.jump; kAttack = !!pp.atk; kDash = !!pp.dash; kSpec = !!pp.spec;
+            kHeal = !!pp.heal; kLight = !!pp.light; kStance = !!pp.stance;
         } else {
             const evalKb = (act) => (typeof isSchemeActionPressed === 'function' && p.keys)
                 ? isSchemeActionPressed(p.keys, act)

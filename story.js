@@ -1568,11 +1568,17 @@ function rebuildStoryPartyFromAssignments(anchorX, anchorFloorY) {
         pl.maxHp = storyMaxHp;
         pl.hp = storyMaxHp;
         pl.purpleHp = 0;
-        pl.maxEnergy = 100;
-        pl.energy = (oldEnergies[hType] !== undefined) ? oldEnergies[hType] : 100;
+        if (typeof window.applyStoryQiEnergyToPlayer === 'function') {
+            pl.energy = (oldEnergies[hType] !== undefined) ? oldEnergies[hType] : undefined;
+            window.applyStoryQiEnergyToPlayer(pl, false);
+        } else {
+            pl.maxEnergy = 100;
+            pl.energy = (oldEnergies[hType] !== undefined) ? oldEnergies[hType] : 100;
+        }
+        let dThresh = (pl.demonThreshold !== undefined) ? pl.demonThreshold : 33;
         pl.lightWeaponActive = false;
         pl.stance = (hType === 'WATER')
-            ? (storyState.bluePowerUnlocked ? ((pl.energy < 33) ? (oldStances.WATER || 'DEMON') : 'LIGHT') : (oldStances.WATER || 'LIGHT'))
+            ? (storyState.bluePowerUnlocked ? ((pl.energy < dThresh) ? (oldStances.WATER || 'DEMON') : 'LIGHT') : (oldStances.WATER || 'LIGHT'))
             : 'LIGHT';
         pl.abilities = { top: 'shuriken', mid: 'shuriken', bot: 'shuriken' };
         pl.x = anchorX - 18 + spawnedCount * 22;
@@ -2007,6 +2013,7 @@ function initStoryPrologue(slotData) {
         storyState.savedHeroEnergies = (slotData.savedHeroEnergies && typeof slotData.savedHeroEnergies === 'object') ? Object.assign({}, slotData.savedHeroEnergies) : {};
         storyState.allyMood = (slotData.allyMood && typeof slotData.allyMood === 'object') ? JSON.parse(JSON.stringify(slotData.allyMood)) : null;
         storyState.bossFightHistory = (slotData.bossFightHistory && typeof slotData.bossFightHistory === 'object') ? JSON.parse(JSON.stringify(slotData.bossFightHistory)) : null;
+        storyState.mireBossFighters = Array.isArray(slotData.mireBossFighters) ? slotData.mireBossFighters.slice() : [];
         if (storyState.healUnlocked) {
             sharedHeals = (slotData.sharedHeals !== undefined) ? slotData.sharedHeals : 2;
             sharedHitCount = (slotData.sharedHitCount !== undefined) ? slotData.sharedHitCount : 0;
@@ -3527,6 +3534,7 @@ function autoSaveStoryProgress() {
         collectedPickups: Object.assign({}, storyState.collectedPickups || {}),
         allyMood: storyState.allyMood ? JSON.parse(JSON.stringify(storyState.allyMood)) : null,
         bossFightHistory: storyState.bossFightHistory ? JSON.parse(JSON.stringify(storyState.bossFightHistory)) : null,
+        mireBossFighters: Array.isArray(storyState.mireBossFighters) ? storyState.mireBossFighters.slice() : [],
         updatedAt: Date.now(),
         version: GAME_VERSION
     };
@@ -6577,6 +6585,7 @@ function updateStoryScrollRitual() {
             r.timer = 0;
             storyState.dashUnlocked = true;
             storyState.dashMaster = r.hero;
+            if (typeof window.syncAllStoryPlayersQi === 'function') window.syncAllStoryPlayersQi(true);
             if (storyState.backpack) {
                 let idx = storyState.backpack.findIndex(it => it && it.id === 'dash_scroll');
                 if (idx !== -1) storyState.backpack.splice(idx, 1);
@@ -8403,8 +8412,12 @@ function updateStoryMire() {
 
         // Boss Defeat Check — Scroll drops strictly from X: 1918, Y: 4720!
         if (b.hp <= 0) {
+            storyState.mireBossFighters = (typeof players !== 'undefined' && Array.isArray(players))
+                ? [...new Set(players.filter(pl => pl && pl.hp > 0).map(pl => pl.type))]
+                : ['WATER'];
             storyState.mireBoss = null;
             storyState.mireBossDefeated = true;
+            if (typeof window.syncAllStoryPlayersQi === 'function') window.syncAllStoryPlayersQi(true);
             storyState.mirePurified = true;
             storyState.mireScrollHealDropped = true;
             storyState.mireScrollHealX = 1918;
@@ -8547,6 +8560,7 @@ function updateStoryMire() {
                     storyState.healUnlocked = true;
                     storyState.healBonding = false;
                     storyState.healRitualHeroId = null;
+                    if (typeof window.syncAllStoryPlayersQi === 'function') window.syncAllStoryPlayersQi(true);
                     for (let pl of players) { if (pl) pl.holdingScrollWeapon = false; }
                     if (stabHero && typeof restoreStoryEnergy === 'function') {
                         restoreStoryEnergy(stabHero, 40);

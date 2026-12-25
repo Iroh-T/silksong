@@ -610,6 +610,12 @@ function buildAndStartGame() {
             players.push(p2);
         }
 
+        // Activate Phone-Gamepad(s) in black battle mode with the selected profile's layout
+        if (typeof window.setPhonePadActive === 'function') {
+            if (p1InputType === 'PHONE_PAD') window.setPhonePadActive(1, true);
+            if (numPlayers === 2 && p2InputType === 'PHONE_PAD') window.setPhonePadActive(2, true);
+        }
+
         // Add AI companion if enabled (v74)
         if (typeof hasAiCompanion !== 'undefined' && hasAiCompanion) {
             let aiHero = (typeof aiCompanionConfig !== 'undefined' && aiCompanionConfig && aiCompanionConfig.hero) ? aiCompanionConfig.hero : (p1HeroSelection === 'WATER' ? 'EARTH' : 'WATER');
