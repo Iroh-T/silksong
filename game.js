@@ -3663,10 +3663,12 @@ function drawMasks() {
         if (window.isStoryMode && typeof isStoryEnergyActive === 'function' && isStoryEnergyActive()) {
             let eBarX = brewX - 2;
             let eBarY = yOffset - 4.5 + mShakeY;
-            let eBarW = 114;
-            let eBarH = 9;
             let maxE = p.maxEnergy || 100;
-            let curE = Math.max(0, Math.min(maxE, (p.energy !== undefined ? p.energy : 100)));
+            let dThresh = (p.demonThreshold !== undefined) ? p.demonThreshold : 33;
+            let dRatio = dThresh / maxE;
+            let eBarW = Math.round(114 * (maxE / 100));
+            let eBarH = 9;
+            let curE = Math.max(0, Math.min(maxE, (p.energy !== undefined ? p.energy : maxE)));
             let ratio = curE / maxE;
 
             ctx.save();
@@ -3683,28 +3685,28 @@ function drawMasks() {
                 ctx.clip();
 
                 if (p.type === 'WATER') {
-                    // Water: 0..33% is Purple/Violet (Demon threshold!), 33..100% is Luminous Azure-Cyan
-                    let w33 = eBarW * 0.33;
+                    // Water: 0..demonThreshold (-Ци included!) is Purple/Violet, demonThreshold..maxEnergy (+Ци) is Luminous Azure-Cyan
+                    let wDemon = eBarW * dRatio;
                     let fillW = eBarW * ratio;
-                    let purpleW = Math.min(fillW, w33);
+                    let purpleW = Math.min(fillW, wDemon);
 
-                    let pGrad = ctx.createLinearGradient(eBarX, 0, eBarX + w33, 0);
+                    let pGrad = ctx.createLinearGradient(eBarX, 0, eBarX + wDemon, 0);
                     pGrad.addColorStop(0, "#6b21a8");
                     pGrad.addColorStop(1, "#c084fc");
                     ctx.fillStyle = pGrad;
-                    if (ratio < 0.33) {
+                    if (curE < dThresh) {
                         ctx.shadowColor = "#d946ef";
                         ctx.shadowBlur = 10;
                     }
                     ctx.fillRect(eBarX, eBarY, purpleW, eBarH);
 
-                    if (fillW > w33) {
+                    if (fillW > wDemon) {
                         ctx.shadowBlur = 0;
-                        let bGrad = ctx.createLinearGradient(eBarX + w33, 0, eBarX + eBarW, 0);
+                        let bGrad = ctx.createLinearGradient(eBarX + wDemon, 0, eBarX + eBarW, 0);
                         bGrad.addColorStop(0, "#0284c7");
                         bGrad.addColorStop(1, "#7dd3fc");
                         ctx.fillStyle = bGrad;
-                        ctx.fillRect(eBarX + w33, eBarY, fillW - w33, eBarH);
+                        ctx.fillRect(eBarX + wDemon, eBarY, fillW - wDemon, eBarH);
                     }
                 } else {
                     let cStart = (p.type === 'AIR') ? '#eab308' : ((p.type === 'EARTH') ? '#16a34a' : '#0284c7');
@@ -3722,10 +3724,10 @@ function drawMasks() {
                 ctx.restore();
             }
 
-            // 33% Demon Threshold notch on Water's Energy Bar
+            // Dynamic Demon Threshold notch on Water's Energy Bar (33 + negQi)
             if (p.type === 'WATER') {
-                let tickX = eBarX + eBarW * 0.33;
-                ctx.strokeStyle = (curE < 33) ? "rgba(240, 171, 252, 0.95)" : "rgba(216, 180, 254, 0.65)";
+                let tickX = eBarX + eBarW * dRatio;
+                ctx.strokeStyle = (curE < dThresh) ? "rgba(240, 171, 252, 0.95)" : "rgba(216, 180, 254, 0.65)";
                 ctx.lineWidth = 1.4;
                 ctx.beginPath();
                 ctx.moveTo(tickX, eBarY - 1.5);
@@ -3734,7 +3736,7 @@ function drawMasks() {
             }
 
             // Subtle frame outline (pulses gently when weapon is draining or Water is in Demon zone)
-            ctx.strokeStyle = (p.type === 'WATER' && curE < 33)
+            ctx.strokeStyle = (p.type === 'WATER' && curE < dThresh)
                 ? "rgba(192, 132, 252, 0.85)"
                 : (p.lightWeaponActive ? "rgba(186, 230, 253, 0.72)" : "rgba(255, 255, 255, 0.28)");
             ctx.lineWidth = 1.3;

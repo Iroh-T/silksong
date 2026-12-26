@@ -518,6 +518,10 @@
       "size": 37439
     },
     {
+      "path": "birthday_event.js",
+      "size": 46409
+    },
+    {
       "path": "boss.js",
       "size": 199391
     },
@@ -527,7 +531,7 @@
     },
     {
       "path": "controls.js",
-      "size": 206734
+      "size": 208439
     },
     {
       "path": "cpp_bridge.js",
@@ -559,7 +563,7 @@
     },
     {
       "path": "game.js",
-      "size": 281595
+      "size": 282191
     },
     {
       "path": "gfx_vfx.js",
@@ -567,7 +571,7 @@
     },
     {
       "path": "index.html",
-      "size": 119035
+      "size": 120447
     },
     {
       "path": "lighting.js",
@@ -575,7 +579,7 @@
     },
     {
       "path": "local_server.js",
-      "size": 3055
+      "size": 10917
     },
     {
       "path": "lost_lace.mp3",
@@ -586,8 +590,20 @@
       "size": 51888
     },
     {
+      "path": "new_year_event.js",
+      "size": 41366
+    },
+    {
       "path": "official_map.js",
       "size": 244
+    },
+    {
+      "path": "phone_pad_bridge.js",
+      "size": 22431
+    },
+    {
+      "path": "phone_pad.html",
+      "size": 23372
     },
     {
       "path": "play_local.bat",
@@ -595,11 +611,15 @@
     },
     {
       "path": "player.js",
-      "size": 368912
+      "size": 369325
     },
     {
       "path": "pro_assets.js",
       "size": 25196
+    },
+    {
+      "path": "qrcode_local.js",
+      "size": 12390
     },
     {
       "path": "script.js",
@@ -624,14 +644,6 @@
     {
       "path": "world_systems.js",
       "size": 44946
-    },
-    {
-      "path": "birthday_event.js",
-      "size": 46409
-    },
-    {
-      "path": "new_year_event.js",
-      "size": 41366
     }
   ],
   "models": [
